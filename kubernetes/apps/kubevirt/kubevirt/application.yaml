@@ -14,7 +14,8 @@ spec:
     - repoURL: https://github.com/ajgon/home-ops.git
       path: kubernetes/apps/kubevirt/kubevirt
       targetRevision: master
-      kustomize: {}
+      plugin:
+        name: argocd-vault-plugin-kustomize
 
   syncPolicy:
     automated:
