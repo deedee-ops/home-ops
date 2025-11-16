@@ -7,4 +7,5 @@ resources:
   - ./_namespace.yaml
   - ./cilium.yaml
   - ./coredns.yaml
+  - ./irqbalance.yaml
   - ./spegel.yaml
