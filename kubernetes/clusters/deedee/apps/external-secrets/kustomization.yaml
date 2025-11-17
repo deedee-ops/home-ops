@@ -5,3 +5,4 @@ kind: Kustomization
 namespace: external-secrets
 resources:
   - ./_namespace.yaml
+  - ./external-secrets.yaml
