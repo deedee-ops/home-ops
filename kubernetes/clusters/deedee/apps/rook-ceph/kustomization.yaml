@@ -5,4 +5,5 @@ kind: Kustomization
 namespace: rook-ceph
 resources:
   - ./_namespace.yaml
+  - ./rook-ceph-cluster.yaml
   - ./rook-ceph-operator.yaml
