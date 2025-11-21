@@ -5,5 +5,6 @@ kind: Kustomization
 namespace: observability
 resources:
   - ./_namespace.yaml
+  - ./blackbox-exporter.yaml
   - ./keda.yaml
   - ./kube-prometheus-stack.yaml
