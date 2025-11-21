@@ -7,4 +7,5 @@ resources:
   - ./helmrelease.yaml
   - ./kopiamaintenance.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
   - ./workarounds.yaml
