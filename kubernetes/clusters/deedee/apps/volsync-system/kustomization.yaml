@@ -5,4 +5,5 @@ kind: Kustomization
 namespace: volsync-system
 resources:
   - ./_namespace.yaml
+  - ./kopia.yaml
   - ./volsync.yaml
