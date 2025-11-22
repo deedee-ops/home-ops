@@ -6,5 +6,6 @@ namespace: network
 resources:
   - ./_namespace.yaml
   - ./envoy-gateway.yaml
+  - ./external-dns-cloudflare.yaml
   - ./external-dns-unifi.yaml
   - ./smtp-relay.yaml
