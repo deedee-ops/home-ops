@@ -8,3 +8,4 @@ resources:
   - ./blackbox-exporter.yaml
   - ./keda.yaml
   - ./kube-prometheus-stack.yaml
+  - ./silence-operator.yaml
