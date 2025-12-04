@@ -24,7 +24,7 @@ spec:
   dependsOn:
     - name: cilium
       namespace: kube-system
-  interval: 15m
+  interval: 1h
   path: ./kubernetes/clusters/deedee/apps/kube-system/cilium
   prune: true
   sourceRef:
