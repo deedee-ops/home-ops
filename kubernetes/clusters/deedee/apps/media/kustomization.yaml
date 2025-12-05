@@ -9,3 +9,4 @@ resources:
   - ./_namespace.yaml
   - ./nzbget.yaml
   - ./prowlarr.yaml
+  - ./radarr.yaml
