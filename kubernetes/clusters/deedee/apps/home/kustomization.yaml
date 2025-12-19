@@ -8,3 +8,4 @@ components:
 resources:
   - ./_namespace.yaml
   - ./frigate.yaml
+  - ./mosquitto.yaml
