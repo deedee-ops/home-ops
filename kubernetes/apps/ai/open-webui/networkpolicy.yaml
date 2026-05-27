@@ -12,6 +12,8 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: bifrost
+        - matchLabels:
+            app.kubernetes.io/name: whisper
     - toCIDRSet:
         - cidr: 192.168.2.0/24
       toPorts:
