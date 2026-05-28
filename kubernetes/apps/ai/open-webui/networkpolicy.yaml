@@ -13,7 +13,7 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: bifrost
         - matchLabels:
-            app.kubernetes.io/name: kokoro
+            app.kubernetes.io/name: speaches
         - matchLabels:
             app.kubernetes.io/name: whisper
     - toCIDRSet:
