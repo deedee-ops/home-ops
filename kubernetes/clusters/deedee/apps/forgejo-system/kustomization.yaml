@@ -8,4 +8,5 @@ components:
 resources:
   - ./_namespace.yaml
   - ./forgejo.yaml
+  - ./renovate.yaml
   - ./runner.yaml
