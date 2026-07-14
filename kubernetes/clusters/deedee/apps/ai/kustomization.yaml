@@ -8,4 +8,5 @@ components:
 resources:
   - ./_namespace.yaml
   - ./bifrost.yaml
+  - ./camofox.yaml
   - ./whisper.yaml
