@@ -13,7 +13,7 @@ spec:
   postBuild:
     substitute:
       APP: kiwix-main
-      KEDA_VOLUME: tank
+      NFS_VOLUME: tank
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
