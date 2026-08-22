@@ -5,6 +5,7 @@ kind: PocketIDOIDCClient
 metadata:
   name: ${APP}
 spec:
+  pkceEnabled: true
   launchUrl: https://${APP}.${ROOT_DOMAIN}
   callbackUrls:
     - "https://${APP}.${ROOT_DOMAIN}/oauth2/callback"
