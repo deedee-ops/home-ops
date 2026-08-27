@@ -21,6 +21,11 @@ spec:
             args:
               - --model-id
               - mixedbread-ai/mxbai-embed-large-v1
+              # TEI defaults --hostname from $HOSTNAME, which is the pod name in
+              # a StatefulSet. It fails to bind to that and silently falls back
+              # to 0.0.0.0; bind deliberately instead.
+              - --hostname
+              - 0.0.0.0
             env:
               TZ: Europe/Warsaw
             probes:
