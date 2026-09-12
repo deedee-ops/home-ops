@@ -16,14 +16,14 @@ spec:
           reloader.stakater.com/auto: "true"
           glance/name: SearXNG
           glance/icon: di:searxng
-          glance/url: https://search.${ROOT_DOMAIN}
+          glance/url: &url https://search.${ROOT_DOMAIN}
         containers:
           app:
             image:
               repository: ghcr.io/searxng/searxng
               tag: 2026.9.12-87bf8c86e@sha256:2f3d065068121ea3e366104b409d8a16ba10d9eb95a104dd94c63ccaad64cbc3
             env:
-              SEARXNG_BASE_URL: "https://search.${ROOT_DOMAIN}"
+              SEARXNG_BASE_URL: *url
               SEARXNG_PORT: &port 80
               SEARXNG_VALKEY_URL: "redis://searxng-dragonfly:6379"
               TZ: Europe/Warsaw
