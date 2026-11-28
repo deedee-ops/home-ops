@@ -7,9 +7,11 @@ resources:
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
 configMapGenerator:
   - name: recyclarr-configmap
     files:
       - ./resources/recyclarr.yml
+      - ./resources/settings.yml
 generatorOptions:
   disableNameSuffixHash: true

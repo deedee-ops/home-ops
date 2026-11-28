@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/recyclarr.settings.json
+server:
+  logging:
+    format: json
+    files: false
+  schedule:
+    cron: "0 12 * * *"
