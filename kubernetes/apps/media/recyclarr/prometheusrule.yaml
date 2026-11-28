@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: recyclarr-rules
+spec:
+  groups:
+    - name: recyclarr.rules
+      rules:
+        - alert: RecyclarrSyncFailed
+          expr: |-
+            sum by (recyclarr_sync_job_status, recyclarr_sync_job_trigger) (
+              increase(recyclarr_sync_job_duration_seconds_count{recyclarr_sync_job_status!="succeeded"}[1h])
+            ) > 0
+            or
+            sum by (recyclarr_sync_job_status, recyclarr_sync_job_trigger) (
+              recyclarr_sync_job_duration_seconds_count{recyclarr_sync_job_status!="succeeded"}
+                unless recyclarr_sync_job_duration_seconds_count{recyclarr_sync_job_status!="succeeded"} offset 1h
+            )
+          annotations:
+            summary: >-
+              Recyclarr {{ $labels.recyclarr_sync_job_trigger }} sync ended with status
+              {{ $labels.recyclarr_sync_job_status }}
+          labels:
+            severity: warning
