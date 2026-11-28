@@ -12,25 +12,53 @@ spec:
   values:
     controllers:
       main:
-        type: cronjob
         forceRename: recyclarr
-        cronjob:
-          schedule: 0 12 * * *
-          backoffLimit: 0
-          concurrencyPolicy: Forbid
-          successfulJobsHistory: 1
-          failedJobsHistory: 1
-          ttlSecondsAfterFinished: 86400
+        annotations:
+          reloader.stakater.com/auto: "true"
+        strategy: Recreate
         containers:
           app:
             image:
               repository: ghcr.io/recyclarr/recyclarr
-              tag: 8.8.1@sha256:3e9c41b9ec29bbf65fe846864058730d321a21f7695d8c0d9437b73e34d50ad9
+              tag: 9.0.0@sha256:4973d11b18b5ef09fb226f4161eecb16434ff7e6b43c56d50fceb52fb22c66c7
+            env:
+              TZ: Europe/Warsaw
+              RECYCLARR_DATA_DIR: /data
             envFrom:
               - secretRef:
                   name: "recyclarr-secret"
-            args:
-              - sync
+              - secretRef:
+                  name: "recyclarr-api-key-secret"
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /livez
+                    port: &metricsPort 7983
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /readyz
+                    port: *metricsPort
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /livez
+                    port: *metricsPort
+                  failureThreshold: 60
+                  periodSeconds: 5
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -40,11 +68,9 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 64Mi
+                memory: 192Mi
               limits:
-                memory: 128Mi
-        pod:
-          restartPolicy: Never
+                memory: 512Mi
       cutoff-search:
         type: cronjob
         cronjob:
@@ -112,9 +138,35 @@ spec:
             app:
               - path: /config/recyclarr.yml
                 subPath: recyclarr.yml
+                readOnly: true
+              - path: /config/settings.yml
+                subPath: settings.yml
+                readOnly: true
+      data:
+        type: emptyDir
+        advancedMounts:
+          main:
+            app:
+              - path: /data
       tmp:
         type: emptyDir
         advancedMounts:
           main:
             app:
               - path: /tmp
+    service:
+      app:
+        controller: main
+        forceRename: recyclarr
+        ports:
+          metrics:
+            port: *metricsPort
+    serviceMonitor:
+      app:
+        forceRename: recyclarr
+        endpoints:
+          - port: metrics
+            scheme: http
+            path: /metrics
+            interval: 1m
+            scrapeTimeout: 10s
