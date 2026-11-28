@@ -11,8 +11,11 @@ specs:
     egress:
       - toFQDNs:
           - matchName: api.althub.co.za
+          - matchName: api.nzbgeek.info
           - matchName: artworks.thetvdb.com
           - matchName: discord.com
+          - matchName: drunkenslug.com
+          - matchName: ninjacentral.co.za
           - matchName: services.sonarr.tv
           - matchName: skyhook.sonarr.tv
           - matchName: thexem.info
