@@ -33,8 +33,17 @@ gen-schematic-id:
 
 [doc('Reboot a node')]
 reboot-node node:
-    gum confirm "Reboot node {{ node }}?" --default="No" && \
-        talosctl -n {{ node }} reboot -m powercycle || exit 0
+    #!/usr/bin/env bash
+    set -euo pipefail
+    gum confirm "Reboot node {{ node }}?" --default="No" || exit 0
+    name="$(kubectl get nodes -o json | jq -er --arg n "{{ node }}" \
+        '.items[] | select(.metadata.name == $n or any(.status.addresses[]; .address == $n)) | .metadata.name')"
+    if [ "$(kubectl get node "$name" -o jsonpath='{.spec.unschedulable}')" != "true" ]; then
+        kubectl cordon "$name"
+        trap 'kubectl uncordon "$name"' EXIT
+    fi
+    talosctl -n "{{ node }}" reboot -m powercycle
+    kubectl wait --for=condition=Ready "node/$name" --timeout=10m
 
 [doc('Render Talos config for a node')]
 render-config node:
