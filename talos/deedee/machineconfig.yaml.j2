@@ -204,6 +204,13 @@ parent: multus
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
+kind: EthernetConfig
+name: eth1
+rings:
+  rx: 4096
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
 kind: ResolverConfig
 hostDNS:
   enabled: true
