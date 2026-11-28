@@ -11,9 +11,12 @@ specs:
     egress:
       - toFQDNs:
           - matchName: api.althub.co.za
+          - matchName: api.nzbgeek.info
           - matchName: api.radarr.video
           - matchName: discord.com
+          - matchName: drunkenslug.com
           - matchName: image.tmdb.org
+          - matchName: ninjacentral.co.za
         toPorts:
           - ports:
               - port: "443"

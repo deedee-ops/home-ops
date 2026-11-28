@@ -137,6 +137,19 @@ spec:
           - backendRefs:
               - name: wikijs
                 port: 80
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /_files/
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Cross-Origin-Resource-Policy
+                      value: cross-origin
+          - backendRefs:
+              - name: wikijs
+                port: 80
     persistence:
       config:
         type: configMap
