@@ -132,7 +132,7 @@ spec:
             volumeAttributes:
               server: nas-k8s.internal
               share: "/mnt/fast/cameras"
-              mountOptions: "noac,nfsvers=4.1,nconnect=16,hard,noatime"
+              mountOptions: "noac,nfsvers=4.1,nconnect=4,hard,noatime"
         globalMounts:
           - path: /media/frigate
       config:

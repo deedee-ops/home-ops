@@ -160,7 +160,7 @@ spec:
             volumeAttributes:
               server: nas-k8s.internal
               share: "/mnt/tank/retro/ps5brew"
-              mountOptions: "noac,nfsvers=4.1,nconnect=16,hard,noatime"
+              mountOptions: "noac,nfsvers=4.1,nconnect=4,hard,noatime"
         advancedMounts:
           main:
             app:

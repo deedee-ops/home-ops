@@ -21,7 +21,7 @@ spec:
       mountOptions:
         - noac
         - nfsvers=4.1
-        - nconnect=16
+        - nconnect=4
         - hard
         - noatime
       reclaimPolicy: Delete
