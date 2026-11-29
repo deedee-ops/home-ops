@@ -9,7 +9,9 @@ services:
       ARCANE_AGENT: "true"
       ARCANE_AGENT_TOKEN: "${ARCANE_AGENT_TOKEN}"
       ARCANE_AGENT_TRANSPORT: "auto"
+      ARCANE_ANALYTICS_ENABLED: "false"
       ARCANE_MANAGER_API_URL: http://localhost:9120
+      ARCANE_UPDATE_CHECK_ENABLED: "false"
       EDGE_TRANSPORT: poll
     ports:
       - "127.0.0.1:3553:3553"
