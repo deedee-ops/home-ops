@@ -36,7 +36,7 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /
+                    path: /static.php/program/resources/blank.gif
                     port: 8000
                   initialDelaySeconds: 0
                   periodSeconds: 10
