@@ -45,7 +45,7 @@ spec:
                     path: /health
                     port: 80
                   periodSeconds: 10
-                  timeoutSeconds: 5
+                  timeoutSeconds: 15
                   failureThreshold: 5
               startup:
                 enabled: true
