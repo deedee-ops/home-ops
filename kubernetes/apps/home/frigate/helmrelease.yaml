@@ -23,6 +23,7 @@ spec:
               repository: ghcr.io/blakeblackshear/frigate
               tag: 0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
             env:
+              OPENVINO_TELEMETRY_OPTOUT: "1"
               TZ: Europe/Warsaw
             envFrom:
               - secretRef:
