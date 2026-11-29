@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: fclairamb/ftpserver
-              tag: 0.16.8-alpine@sha256:f7d9ff90af96dd35e4e3ff4f538360d12aed8269647094ac6135c343162d68ba
+              tag: 0.16.9-alpine@sha256:4e48a690d3085bbe7ab785c34a59b458c9caa809042052a2904db51546d2298e
             args:
               - -conf
               - /config/ftpserver.json
