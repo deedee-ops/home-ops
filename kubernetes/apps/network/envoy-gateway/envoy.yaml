@@ -217,11 +217,6 @@ spec:
     initialStreamWindowSize: 2Mi
     initialConnectionWindowSize: 32Mi
     onInvalidMessage: TerminateStream
-  # LAN clients connect straight to the LoadBalancer, so QUIC works and there is
-  # no PROXY header to parse. Enabling proxyProtocol here would make Envoy reject
-  # the https-quic listener ("no registered implementation for
-  # envoy.filters.listener.proxy_protocol"), which is not valid on UDP listeners.
-  http3: {}
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
