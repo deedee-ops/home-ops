@@ -15,6 +15,7 @@ spec:
         enabled: true
         kernelMountOptions:
           ms_mode: prefer-crc
+          recover_session: clean
         name: rook-ceph.cephfs.csi.ceph.com
         snapshotPolicy: volumeSnapshot
       nfs:
