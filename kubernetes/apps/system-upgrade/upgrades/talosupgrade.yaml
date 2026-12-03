@@ -11,6 +11,12 @@ spec:
   policy:
     rebootMode: powercycle
     waitForVolumeDetach: true
+  silences:
+    - matchers:
+        - name: alertname
+          value: Watchdog|InfoInhibitor|TalosUpgrade.*|KubernetesUpgrade.*|Tuppr.*|UpgradeJobRunningTooLong
+          matchType: "!~"
+      maxDuration: 1h
   healthChecks:
     - apiVersion: kopiur.home-operations.com/v1alpha1
       kind: Snapshot
