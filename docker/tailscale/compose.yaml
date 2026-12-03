@@ -18,7 +18,7 @@ services:
       TS_ROUTES: 192.168.42.0/24,192.168.2.0/24
       TS_EXTRA_ARGS: --advertise-tags=tag:router --advertise-exit-node
       TS_NO_LOGS_NO_SUPPORT: "true"
-    image: ghcr.io/tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: ghcr.io/tailscale/tailscale:v1.106.3@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4
     container_name: tailscale
     restart: unless-stopped
     network_mode: host
