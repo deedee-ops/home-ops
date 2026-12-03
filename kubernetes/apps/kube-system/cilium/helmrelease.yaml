@@ -49,11 +49,10 @@ spec:
       enabled: true
       metrics:
         enabled:
-          - dns:query;labelsContext=source_namespace,source_workload
-          - drop:labelsContext=source_namespace,source_workload;destinationContext=dns|workload|reserved-identity
+          - dns:query;labelsContext=source_namespace,source_app
+          - drop:labelsContext=source_namespace,source_app;destinationContext=dns|app|reserved-identity
           - tcp
           - flow
-          - port-distribution
           - icmp
           - http
         dashboards:
