@@ -12,8 +12,8 @@ cd ansible
 export ANSIBLE_USER_PASSWORD='...'    # login + sudo password for the unprivileged user
 export ANSIBLE_VAULT_PASSWORD='...'   # unlocks inventory/group_vars/*/vault.yaml
 
-ansible-playbook site.yaml -e vps_host=1.2.3.4                  # vps group
-ansible-playbook site.yaml -e vps_host=1.2.3.4 --check --diff   # dry run
+ansible-playbook site.yaml -e vps_host=mandark                  # vps group, from a tailnet device
+ansible-playbook site.yaml -e vps_host=mandark --check --diff   # dry run
 
 export VAULT_TOKEN='...'                                        # OpenBao, nut group only
 ansible-playbook site.yaml --limit nut
@@ -37,7 +37,7 @@ missing, rather than silently provisioning something half-configured.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `vps_host` | — | Address to connect to |
+| `vps_host` | — | Address to connect to: the public IP on day zero, then the tailnet name |
 | `vps_root_domain` | — | `ROOT_DOMAIN` in the stacks' `.env` |
 | `vps_authorized_keys` | — | Authoritative content of the user's `authorized_keys` |
 | `docker_compose_stacks` | `[]` | Directory names under `../docker` to deploy |
@@ -164,10 +164,24 @@ forwards, so changing them in the inventory is enough.
 | `tailscale_auto_update` | `false` | Self-updates; off so `tailscale_version` holds |
 | `tailscale_relay_server_port` | `""` | UDP peer relay port; empty disables |
 | `tailscale_serve_tcp` | `{}` | Tailnet port → local `host:port` forwards |
+| `tailscale_ssh_only` | `false` | Drop `tailscale_ssh_port` on every interface but `tailscale_ssh_interface` and `lo` |
+| `tailscale_ssh_port` | `22` | sshd port to restrict |
+| `tailscale_ssh_interface` | `tailscale0` | The only interface ssh is accepted on |
+
+With `tailscale_ssh_only`, once the node is up the play probes ssh on the node's tailnet address
+**from the control node**, moves its own connection there and only then closes the port - a
+control node outside the tailnet fails the play with public ssh still open. The rule is an
+nftables table of its own (`inet ssh_tailnet`, `/etc/ssh-tailnet.nft`), loaded at boot by
+`ssh-tailnet.service`; `nftables.service` stays disabled, as its stock config flushes the whole
+ruleset (docker's and tailscaled's rules included). To undo it on the box:
+`sudo systemctl disable --now ssh-tailnet`.
 
 On `mandark` (see `group_vars/vps/main.yaml`) the node is `tag:edge`, accepts routes, does
 **not** accept DNS (the tailnet DNS server, blocky, is outside what `tag:edge` may reach), runs a
-peer relay on UDP 40000 and forwards tailnet `:3553` to the loopback-only arcane-agent.
+peer relay on UDP 40000, forwards tailnet `:3553` to the loopback-only arcane-agent and takes ssh
+only over the tailnet: day zero runs against the public IP, every run after that from a tailnet
+device with `-e vps_host=mandark`. Break-glass is the DigitalOcean Recovery Console (password
+login); the web Droplet Console connects over public ssh and no longer works.
 
 ### docker
 

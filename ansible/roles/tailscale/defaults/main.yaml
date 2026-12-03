@@ -29,6 +29,12 @@ tailscale_auto_update: false
 # UDP port to serve as a peer relay on; empty disables the relay.
 tailscale_relay_server_port: ""
 
+# Drop ssh on every interface but the tailnet one (and loopback). The play first moves its
+# own connection onto the tailnet, so the control node has to be a tailnet device.
+tailscale_ssh_only: false
+tailscale_ssh_port: 22
+tailscale_ssh_interface: tailscale0
+
 # `tailscale serve` TCP forwards, tailnet port -> local target. Only reachable from the
 # tailnet, and only by whoever the policy grants that port to.
 #   tailscale_serve_tcp:

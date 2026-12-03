@@ -3,7 +3,9 @@
 vps:
   hosts:
     mandark:
-      # override per run: ansible-playbook site.yaml -e vps_host=1.2.3.4
+      # override per run: ansible-playbook site.yaml -e vps_host=<address>
+      # The public IP only on day zero; after that sshd answers only over the tailnet,
+      # so run from a tailnet device with -e vps_host=mandark.
       ansible_host: "{{ vps_host }}"
 
       vps_root_domain: ajgon.casa

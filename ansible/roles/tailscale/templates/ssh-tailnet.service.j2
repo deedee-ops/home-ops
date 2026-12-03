@@ -1,0 +1,17 @@
+[Unit]
+Description=Allow ssh only over the tailnet
+DefaultDependencies=no
+After=local-fs.target
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /etc/ssh-tailnet.nft
+ExecReload=/usr/sbin/nft --file /etc/ssh-tailnet.nft
+ExecStop=/usr/sbin/nft delete table inet ssh_tailnet
+
+[Install]
+WantedBy=sysinit.target

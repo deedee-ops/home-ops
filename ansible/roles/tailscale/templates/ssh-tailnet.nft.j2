@@ -1,0 +1,13 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible - ssh only over the tailnet (and loopback). A table of its own:
+# a drop in any base chain is final, so docker's and tailscaled's tables can't undo it,
+# and reloading this file never touches them.
+table inet ssh_tailnet
+delete table inet ssh_tailnet
+
+table inet ssh_tailnet {
+  chain input {
+    type filter hook input priority filter; policy accept;
+    tcp dport {{ tailscale_ssh_port }} iifname != { "lo", "{{ tailscale_ssh_interface }}" } drop
+  }
+}
