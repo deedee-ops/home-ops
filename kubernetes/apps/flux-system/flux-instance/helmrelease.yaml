@@ -19,6 +19,7 @@ spec:
         registry: ghcr.io/fluxcd
       cluster:
         networkPolicy: false
+        size: medium
       components:
         - source-controller
         - kustomize-controller
@@ -46,42 +47,8 @@ spec:
             target:
               kind: Deployment
               name: (kustomize-controller|helm-controller|source-controller|notification-controller)
-          - # Increase the number of workers
+          - # In-memory builds for kustomize-controller
             patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --concurrent=10
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --requeue-dependency=5s
-            target:
-              kind: Deployment
-              name: (helm-controller|source-controller)
-          - # Increase the memory limits
-            patch: |-
-              apiVersion: apps/v1
-              kind: Deployment
-              metadata:
-                name: all
-              spec:
-                template:
-                  spec:
-                    containers:
-                      - name: manager
-                        resources:
-                          limits:
-                            memory: 2Gi
-            target:
-              kind: Deployment
-              name: (kustomize-controller|helm-controller|source-controller)
-          - # More workers and in-memory builds for kustomize-controller
-            patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --concurrent=20
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --requeue-dependency=5s
               - op: replace
                 path: /spec/template/spec/volumes/0
                 value:
