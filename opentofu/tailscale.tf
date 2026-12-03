@@ -6,6 +6,8 @@ locals {
   # envoy-external LoadBalancer IP. Keep in sync with LB_EXTERNAL_IP in
   # kubernetes/clusters/deedee/apps/network/envoy-gateway.yaml.
   tailscale_edge_ingress = "192.168.42.31"
+  # envoy-external listener that requires the PROXY v2 header (https-proxy).
+  tailscale_edge_ingress_port = 8443
 }
 
 # Members (me) get everything. Tagged devices get only what they need:
@@ -38,10 +40,11 @@ resource "tailscale_acl" "policy" {
         ip  = ["*"]
       },
       # Public ingress: traefik-vps passes TLS through to envoy-external.
+      # TRANSITION: tcp:443 goes once traefik-vps targets the PROXY-only port.
       {
         src = ["tag:edge"]
         dst = [local.tailscale_edge_ingress]
-        ip  = ["tcp:443"]
+        ip  = ["tcp:443", "tcp:${local.tailscale_edge_ingress_port}"]
       },
       # Arcane manager (NAS) -> arcane-agent on mandark, exposed via `tailscale serve`.
       {
@@ -63,8 +66,11 @@ resource "tailscale_acl" "policy" {
     # Evaluated on every policy update - the apply fails if edge access widens.
     tests = [
       {
-        src    = "tag:edge"
-        accept = ["${local.tailscale_edge_ingress}:443"]
+        src = "tag:edge"
+        accept = [
+          "${local.tailscale_edge_ingress}:443",
+          "${local.tailscale_edge_ingress}:${local.tailscale_edge_ingress_port}",
+        ]
         deny = [
           "${local.tailscale_edge_ingress}:80",
           "192.168.42.1:22",
