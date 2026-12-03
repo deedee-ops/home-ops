@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/service-v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy-talos
+spec:
+  # Talos (host network) can't resolve cluster DNS: talos/deedee/machineconfig.yaml.j2 sends to this IP
+  clusterIP: 172.31.0.60
+  internalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/instance: alloy
+  ports:
+    - name: talos-logs
+      port: 6050
+      targetPort: 6050
+      protocol: TCP

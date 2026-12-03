@@ -11,6 +11,11 @@ machine:
     apidCheckExtKeyUsage: true
     diskQuotaSupport: true
     rbac: true
+  # service logs -> kube-system/alloy-talos (fixed ClusterIP, this node's alloy) -> Loki
+  logging:
+    destinations:
+      - endpoint: tcp://172.31.0.60:6050/
+        format: json_lines
   token: '{{ ENV[".machine.token"] }}'
 
 cluster:
@@ -425,6 +430,13 @@ interval: 168h0m0s
 apiVersion: v1alpha1
 kind: FilesystemScrubConfig
 interval: 168h0m0s
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+# kernel logs -> same alloy-talos Service as machine.logging
+kind: KmsgLogConfig
+name: alloy
+url: tcp://172.31.0.60:6050
 
 # {% if ENV.IS_CONTROLPLANE %}
 ---
