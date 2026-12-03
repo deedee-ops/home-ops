@@ -15,6 +15,9 @@ spec:
     - name: envoy-external
       namespace: network
       sectionName: https-id
+    - name: envoy-external
+      namespace: network
+      sectionName: https-id-proxy
   rules:
     - matches:
         - path:
