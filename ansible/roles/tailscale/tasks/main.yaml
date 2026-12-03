@@ -54,6 +54,7 @@
       - "--hostname={{ tailscale_hostname }}"
       - "--accept-routes={{ tailscale_accept_routes | bool | lower }}"
       - "--accept-dns={{ tailscale_accept_dns | bool | lower }}"
+      - "--auto-update={{ tailscale_auto_update | bool | lower }}"
       - "--relay-server-port={{ tailscale_relay_server_port }}"
   changed_when: false
 
