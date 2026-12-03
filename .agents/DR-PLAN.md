@@ -142,10 +142,11 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
 - mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000,
   `tailscale serve` tcp/3553 -> loopback arcane-agent), `traefik-vps` = pure L4: `:443` TLS passthrough + PROXY v2
-  -> `192.168.42.31:443` over the tailnet, `:80` redirect. RustDesk hbbs/hbbr there too (keypair in ansible vault).
-  Policy: `tag:edge` may reach only `192.168.42.31:tcp/443` (policy `tests` enforce it).
-- envoy-external `proxyProtocol.optional: true` on purpose: internet comes via traefik with PROXY, LAN clients hit
-  `.31` directly without it (UniFi DNS resolves external-only hosts to `.31`).
+  -> `192.168.42.31:8443` over the tailnet, `:80` redirect. RustDesk hbbs/hbbr there too (keypair in ansible vault).
+  Policy: `tag:edge` may reach only `192.168.42.31:tcp/8443` (policy `tests` enforce it).
+- envoy-external has two HTTPS ports on purpose: `:8443` (`https-proxy`, `https-id-proxy`) requires the PROXY v2
+  header and is only for traefik; `:443` takes no PROXY header and serves LAN clients that hit `.31` directly (UniFi
+  DNS resolves external-only hosts to `.31`). One port with an optional header let any LAN client forge its address.
 - Public DNS: `external.${ROOT_DOMAIN}` A -> VPS from `kubernetes/apps/network/envoy-gateway/dnsendpoint.yaml`
   (`VPS_IP` in `kubernetes/clusters/deedee/bootstrap/entrypoint.yaml`); `mandark`/`relay` records in tofu.
 - Flux GitHub webhook comes in through this path; with ingress down Flux falls back to its 1h poll.

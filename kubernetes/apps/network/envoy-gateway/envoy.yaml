@@ -289,10 +289,8 @@ spec:
   # HTTP/3 is unreachable through traefik and must stay off — see the comment on
   # envoy-internal for why the two are exclusive.
   #
-  # TRANSITION: optional PROXY on :443 stays until traefik has moved to :8443;
-  # until then anyone reaching :443 can forge their client address.
-  proxyProtocol:
-    optional: true
+  # No PROXY parsing here: anyone who reaches the LB IP could forge the client
+  # address with their own header.
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
