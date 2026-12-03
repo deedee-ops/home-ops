@@ -27,6 +27,9 @@ spec:
       key: KOPIA_PASSWORD
   health:
     indexBlobWarnThreshold: 8000
+  moverDefaults:
+    podLabels:
+      app.kubernetes.io/name: kopiur-mover
   parameters:
     epoch:
       minDuration: 6h
@@ -61,6 +64,9 @@ spec:
       key: KOPIA_PASSWORD
   health:
     indexBlobWarnThreshold: 8000
+  moverDefaults:
+    podLabels:
+      app.kubernetes.io/name: kopiur-mover
   parameters:
     epoch:
       minDuration: 6h
