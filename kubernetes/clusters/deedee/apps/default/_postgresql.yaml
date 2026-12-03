@@ -8,7 +8,7 @@ spec:
   components:
     - ./components/postgresql
   dependsOn:
-    - name: cloudnative-pg
+    - name: cloudnative-pg-catalog
       namespace: database
     - name: plugin-barman-cloud
       namespace: database
@@ -67,11 +67,6 @@ spec:
           postgresql:
             extensions:
               - name: postgis
-                image:
-                  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
-                  reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611301201-18-bookworm@sha256:ffd58f2eb3a5ce882a2dbc5ca09b287ab5bbc21d6f30d8059c59e206e604070d
-                ld_library_path:
-                  - system
       target:
         group: postgresql.cnpg.io
         kind: Cluster
@@ -79,8 +74,7 @@ spec:
   postBuild:
     substitute:
       APP: default
-      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-      PGDB_IMAGE: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:16127a86b16cfb45269aec7c1be34e4d29d347ef505745941aabb2767879b25a
+      PGDB_MAJOR: "18"
       PGDB_SERVER_NAME: default-db
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true

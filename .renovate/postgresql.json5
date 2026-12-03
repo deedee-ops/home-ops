@@ -21,9 +21,9 @@
   },
   customManagers: [
     {
-      description: "PostgreSQL major in the paths of the vchord extension image",
+      description: "PostgreSQL major in the paths of the vchord extension image in the image catalog",
       customType: "regex",
-      managerFilePatterns: ["/_postgresql\\.yaml$/"],
+      managerFilePatterns: ["/clusterimagecatalog\\.yaml$/"],
       matchStringsStrategy: "recursive",
       matchStrings: [
         "ghcr\\.io/home-operations/vchord:(?<packageName>[^@\\s]+)\\S*\\s+dynamic_library_path:\\s+- /usr/lib/postgresql/\\d+/lib\\s+extension_control_path:\\s+- /usr/share/postgresql/\\d+",
@@ -69,12 +69,12 @@
         commitMessageTopic: "{{{groupName}}} group",
       },
       semanticCommitScope: "container",
-      // 5 clusters, pgbackup, postgis, vchord paths, operator support
-      minimumGroupSize: 9,
+      // catalog image, pgbackup, postgis, vchord paths, operator support
+      minimumGroupSize: 5,
       prBodyNotes: [
         "### ⚠️ Don't merge this PR",
-        "A major upgrade takes each cluster offline, and its barman archive has to move (`pg_upgrade` creates a new system ID). Apply it one cluster at a time instead:",
-        "1. **Check** that this PR lists 4 packages, and that the deployed operator supports PostgreSQL {{{newMajor}}}: `kubectl -n database get deploy cloudnative-pg -o jsonpath='{..image}'`\n2. **pgbackup first** (a {{{newMajor}}} client dumps older servers): `git fetch && git checkout origin/{{{branchName}}} -- kubernetes/components/pgbackup/cronjob.yaml`, commit, push.\n3. **Each cluster in turn**: `gaming`, `shelf-system`, `media`, `default`, `immich-system`\n   1. Check for a fresh dump (NAS `databases/<app>/last`) and a completed base backup: `kubectl -n <ns> get backups`\n   2. Stop its apps. For immich: `kubectl -n immich-system scale deploy immich-api immich-microservices --replicas=0`\n   3. `git checkout origin/{{{branchName}}} -- kubernetes/clusters/deedee/apps/<ns>/_postgresql.yaml`, set `PGDB_SERVER_NAME: <cluster>-pg{{{newMajor}}}` (e.g. `gaming-db-pg{{{newMajor}}}`), commit, push. Downtime starts.\n   4. Wait for 3/3 (`kubectl -n <ns> get cluster`) and a completed backup in the new archive.\n   5. On the primary: `kubectl -n <ns> exec <primary> -c postgres -- vacuumdb -U postgres --all --analyze-in-stages`, then `kubectl -n <ns> exec <primary> -c postgres -- sh -c 'f=/var/lib/postgresql/data/pgdata/update_extensions.sql; [ ! -f $f ] || psql -U postgres -f $f'`\n   6. Start the apps (immich: api `--replicas=1`, microservices `--replicas=3`) and test them.\n4. **Finish**: set `CNPG_SUPPORTED_POSTGRESQL={{{newMajor}}}` in `.renovate/watch.env`, commit, push. Nothing is left in this PR then, so Renovate should close it.\n5. **A week later**: delete the old archives `s3://databases/<cluster>/`.",
+        "A major upgrade takes each cluster offline, and its barman archive has to move (`pg_upgrade` creates a new system ID). This PR upgrades the existing image catalog row in place, which would upgrade every cluster at once. Apply it one cluster at a time instead:",
+        "1. **Check** that this PR lists 4 packages, and that the deployed operator supports PostgreSQL {{{newMajor}}}: `kubectl -n database get deploy cloudnative-pg -o jsonpath='{..image}'`\n2. **Catalog and pgbackup** (a {{{newMajor}}} client dumps older servers):\n   1. `git fetch && git show origin/{{{branchName}}}:kubernetes/apps/database/cloudnative-pg-catalog/clusterimagecatalog.yaml`, and add the row this PR upgraded to `kubernetes/apps/database/cloudnative-pg-catalog/clusterimagecatalog.yaml` as a new row with `major: {{{newMajor}}}` (its image, postgis tag and vchord paths say {{{newMajor}}}). Keep the old row.\n   2. `git checkout origin/{{{branchName}}} -- kubernetes/components/pgbackup/cronjob.yaml`, commit, push.\n3. **Each cluster in turn**: `gaming`, `shelf-system`, `media`, `default`, `immich-system`\n   1. Check for a fresh dump (NAS `databases/<app>/last`) and a completed base backup: `kubectl -n <ns> get backups`\n   2. Stop its apps. For immich: `kubectl -n immich-system scale deploy immich-api immich-microservices --replicas=0`\n   3. In `kubernetes/clusters/deedee/apps/<ns>/_postgresql.yaml` set `PGDB_MAJOR: \"{{{newMajor}}}\"` and delete the `PGDB_SERVER_NAME` line if it is still there (the archive moves to `<cluster>-pg{{{newMajor}}}`, e.g. `gaming-db-pg{{{newMajor}}}`), commit, push. Downtime starts.\n   4. Wait for 3/3 (`kubectl -n <ns> get cluster`) and a completed backup in the new archive.\n   5. On the primary: `kubectl -n <ns> exec <primary> -c postgres -- vacuumdb -U postgres --all --analyze-in-stages`, then `kubectl -n <ns> exec <primary> -c postgres -- sh -c 'f=/var/lib/postgresql/data/pgdata/update_extensions.sql; [ ! -f $f ] || psql -U postgres -f $f'`\n   6. Start the apps (immich: api `--replicas=1`, microservices `--replicas=3`) and test them.\n4. **Finish**: delete the old row from the catalog, set `CNPG_SUPPORTED_POSTGRESQL={{{newMajor}}}` in `.renovate/watch.env`, commit, push. Nothing is left in this PR then, so Renovate should close it.\n5. **A week later**: delete each cluster's old archive under `s3://databases/` (named after its old server name: `<cluster>` up to PostgreSQL 18, `<cluster>-pg<old major>` after).",
         "**Rollback**: if `pg_upgrade` fails, revert that cluster's commit. Once it has succeeded, the only way back is restoring a dump into a new cluster.",
       ],
     },

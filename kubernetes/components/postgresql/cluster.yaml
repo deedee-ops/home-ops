@@ -8,7 +8,11 @@ metadata:
     cnpg.io/skipEmptyWalArchiveCheck: "enabled"
 spec:
   instances: 3
-  imageName: ${PGDB_IMAGE:=unset}
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql
+    major: ${PGDB_MAJOR:=unset}
   enableSuperuserAccess: false
   inheritedMetadata:
     labels:
@@ -45,11 +49,11 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: ${APP}-db-store
-        serverName: ${PGDB_SERVER_NAME:=${APP}-db}
+        serverName: ${PGDB_SERVER_NAME:=${APP}-db-pg${PGDB_MAJOR}}
   externalClusters:
     - name: ${APP}-db-restore
       plugin:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: ${APP}-db-store
-          serverName: ${PGDB_SERVER_NAME:=${APP}-db}
+          serverName: ${PGDB_SERVER_NAME:=${APP}-db-pg${PGDB_MAJOR}}
