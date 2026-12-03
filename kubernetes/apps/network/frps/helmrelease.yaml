@@ -75,6 +75,7 @@ spec:
           external-dns.kubernetes.io/hostname: "frp.${ROOT_DOMAIN}"
           lbipam.cilium.io/ips: 192.168.42.36
         externalTrafficPolicy: Cluster
+        allocateLoadBalancerNodePorts: false
         ports:
           control:
             port: 7000

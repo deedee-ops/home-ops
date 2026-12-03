@@ -80,6 +80,7 @@ spec:
         annotations:
           lbipam.cilium.io/ips: 192.168.42.53
         externalTrafficPolicy: Local
+        allocateLoadBalancerNodePorts: false
         ports:
           dns-tcp:
             port: 53
