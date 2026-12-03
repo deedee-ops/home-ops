@@ -109,6 +109,32 @@ spec:
         certificateRefs:
           - kind: Secret
             name: external-tls
+    # Internet path: traefik on mandark, over the tailnet, always with a PROXY v2 header
+    # (ClientTrafficPolicy envoy-external-proxy). Mirrors https/https-id above.
+    - name: https-proxy
+      protocol: HTTPS
+      port: 8443
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        certificateRefs:
+          - kind: Secret
+            name: external-tls
+    - name: https-id-proxy
+      protocol: HTTPS
+      port: 8443
+      hostname: "id.${ROOT_DOMAIN}"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: security
+      tls:
+        certificateRefs:
+          - kind: Secret
+            name: external-tls
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/gateway.networking.k8s.io/gateway_v1.json
 apiVersion: gateway.networking.k8s.io/v1
@@ -255,23 +281,69 @@ spec:
     initialConnectionWindowSize: 32Mi
     onInvalidMessage: TerminateStream
   # Two paths reach this gateway:
-  # - internet: traefik on mandark passes TLS through over the tailnet and
-  #   prepends a PROXY v2 header carrying the real client address (the TCP
-  #   source is the NAS subnet router, after SNAT);
-  # - LAN: UniFi DNS resolves external-only hostnames straight to this LB IP,
-  #   and those clients connect bare, without a PROXY header.
+  # - internet: traefik on mandark passes TLS through over the tailnet to :8443 and
+  #   prepends a PROXY v2 header carrying the real client address (the TCP source
+  #   is the NAS subnet router, after SNAT) - see envoy-external-proxy below;
+  # - LAN: UniFi DNS resolves external-only hostnames straight to this LB IP, and
+  #   those clients connect bare to :443, without a PROXY header.
   # HTTP/3 is unreachable through traefik and must stay off — see the comment on
   # envoy-internal for why the two are exclusive.
   #
-  # optional: true accepts both: the header is parsed when present and the TCP
-  # peer is used otherwise. optional: false would drop every LAN connection
-  # ("connection reset by peer"), so keep it true while the LAN path exists.
+  # TRANSITION: optional PROXY on :443 stays until traefik has moved to :8443;
+  # until then anyone reaching :443 can forge their client address.
   proxyProtocol:
     optional: true
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: envoy-external
+  tcpKeepalive: {}
+  timeout:
+    http:
+      requestReceivedTimeout: 0s
+  tls:
+    minVersion: "1.2"
+    alpnProtocols:
+      - h2
+      - http/1.1
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/gateway.envoyproxy.io/clienttrafficpolicy_v1alpha1.json
+# Internet path only (traefik on mandark): the PROXY v2 header is mandatory here, so
+# the client address can only come from traefik, never from whoever reaches the LB IP.
+# A listener-targeted policy replaces the gateway one instead of merging with it, so
+# everything else repeats envoy-external.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-external-proxy
+spec:
+  clientIPDetection:
+    xForwardedFor:
+      trustedCIDRs:
+        - 172.30.0.0/16
+  connection:
+    bufferLimit: 8Mi
+    maxAcceptPerSocketEvent: 0
+  headers:
+    lateResponseHeaders:
+      add:
+        - name: "Strict-Transport-Security"
+          value: "max-age=31536000; includeSubDomains"
+  http2:
+    initialStreamWindowSize: 2Mi
+    initialConnectionWindowSize: 32Mi
+    onInvalidMessage: TerminateStream
+  proxyProtocol:
+    optional: false
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+      sectionName: https-proxy
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+      sectionName: https-id-proxy
   tcpKeepalive: {}
   timeout:
     http:
