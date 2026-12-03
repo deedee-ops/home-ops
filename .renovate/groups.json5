@@ -93,7 +93,7 @@
     {
       description: "Talos Group",
       groupName: "talos",
-      matchDatasources: ["docker", "custom.talos-factory", "github-releases"],
+      matchDatasources: ["docker", "custom.talos-factory", "github-releases", "github-release-attachments"],
       matchPackageNames: ["/siderolabs\\/talos/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",

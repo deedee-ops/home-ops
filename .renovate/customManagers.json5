@@ -34,6 +34,17 @@
     },
     {
       customType: "regex",
+      description: "Process devenv.nix release attachments (version + sha256 of the asset)",
+      managerFilePatterns: ["/(^|/)devenv\\.nix$/"],
+      matchStrings: [
+        // # renovate: datasource=github-release-attachments depName=siderolabs/talos
+        // version = "v1.14.7";
+        // sha256 = "<sha256 of the release asset>";
+        'datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version = "(?<currentValue>[^"]+)";\\n\\s*sha256 = "(?<currentDigest>[a-f0-9]{64})";',
+      ],
+    },
+    {
+      customType: "regex",
       description: "Process OCI dependencies",
       managerFilePatterns: ["/\\.yaml(?:\\.j2)?$/"],
       matchStrings: ["oci://(?<depName>[^:]+):(?<currentValue>\\S+)"],
