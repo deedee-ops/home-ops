@@ -75,6 +75,16 @@ resource "tailscale_acl" "policy" {
           "192.168.42.53:53",
           "192.168.2.1:443",
           "tag:router:22",
+          # what a compromised edge would go for next
+          "192.168.42.30:443",   # envoy-internal
+          "192.168.42.30:22",    # envoy-internal (forgejo ssh)
+          "192.168.42.20:6443",  # kube-apiserver VIP
+          "192.168.42.21:50000", # talos apid
+          "192.168.42.10:22",    # NAS (k8s VLAN)
+          "192.168.42.10:2049",  # NAS NFS
+          "192.168.42.10:2375",  # NAS docker socket-proxy
+          "192.168.2.10:443",    # NAS (Home VLAN)
+          "192.168.42.36:7000",  # frps control
         ]
       },
       {
