@@ -98,4 +98,5 @@ machine-controlplane node:
 
 [private]
 machine-image:
-    just template talos "{{ cluster_dir }}/machineconfig.yaml.j2" | yq -e 'select(.machine) | .machine.install.image'
+    IS_CONTROLPLANE= just template talos "{{ cluster_dir }}/machineconfig.yaml.j2" | \
+        yq -e 'select(.kind == "UnattendedInstallConfig") | .installer.image'
