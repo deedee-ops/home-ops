@@ -17,10 +17,11 @@ tcp:
       loadBalancer:
         serversTransport: proxyv2
         servers:
-          # envoy-external LB IP, reached through the NAS subnet router. Keep in
-          # sync with local.tailscale_edge_ingress in opentofu/tailscale.tf - the
+          # envoy-external LB IP, reached through the NAS subnet router, on the
+          # listener that requires the PROXY header (https-proxy). Keep in sync with
+          # local.tailscale_edge_ingress{,_port} in opentofu/tailscale.tf - the
           # tailnet policy allows exactly this address and port.
-          - address: "192.168.42.31:443"
+          - address: "192.168.42.31:8443"
 
   serversTransports:
     # envoy-external parses the PROXY header (proxyProtocol, see envoy.yaml),
