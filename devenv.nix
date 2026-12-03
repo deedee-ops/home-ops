@@ -8,6 +8,35 @@
 
 let
   isDevShell = !config.devenv.isTesting;
+
+  # Official static release binary instead of nixpkgs: no rebuild, and Renovate bumps it in the
+  # "talos" group together with the cluster (version + sha256 of the release asset).
+  # Other systems fall back to nixpkgs; scripts/validate-talos.sh tolerates a version mismatch.
+  talosctl =
+    let
+      # renovate: datasource=github-release-attachments depName=siderolabs/talos
+      version = "v1.14.7";
+      sha256 = "823deb86e20d79f08d000b266e63e4bffc772ee80364ce405bad5659bcacfb18";
+    in
+    if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+      pkgs.runCommand "talosctl-${version}"
+        {
+          src = pkgs.fetchurl {
+            url = "https://github.com/siderolabs/talos/releases/download/${version}/talosctl-linux-amd64";
+            inherit sha256;
+          };
+          nativeBuildInputs = [ pkgs.installShellFiles ];
+          meta.mainProgram = "talosctl";
+        }
+        ''
+          install -Dm755 "$src" "$out/bin/talosctl"
+          installShellCompletion --cmd talosctl \
+            --bash <("$out/bin/talosctl" completion bash) \
+            --fish <("$out/bin/talosctl" completion fish) \
+            --zsh <("$out/bin/talosctl" completion zsh)
+        ''
+    else
+      pkgs.talosctl;
 in
 {
   profiles.deedee.module.env = {
@@ -41,15 +70,7 @@ in
     pkgs.openbao
     pkgs.openssl
     pkgs.sops
-    pkgs.talosctl
-    # in case of a need of version override
-    # (pkgs.talosctl.overrideAttrs (prev: {
-    #   version = "1.14.0";
-    #   src = prev.src.override {
-    #     hash = "sha256-zKxP5IM0/c4ntbujIYYe91r7VfdoolHWs/CdkYOOLJU=";
-    #   };
-    #   vendorHash = "sha256-XBqBYg+/yGECsHsmZuJzliyUVcWoby/IHs2WBaMw9jo=";
-    # }))
+    talosctl
     pkgs.yamlfmt
     pkgs.yq-go
   ];
@@ -150,6 +171,17 @@ in
         entry = "./scripts/lint-charts-for-oci.sh";
         args = [
           "-q"
+        ];
+      };
+      validate-talos = {
+        enable = true;
+        entry = "./scripts/validate-talos.sh";
+        files = "^(talos/|devenv\\.nix$)";
+        pass_filenames = false;
+        extraPackages = [
+          pkgs.minijinja
+          pkgs.yq-go
+          talosctl
         ];
       };
       lint-yaml-language-server = {
