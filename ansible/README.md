@@ -161,6 +161,7 @@ forwards, so changing them in the inventory is enough.
 | `tailscale_advertise_tags` | `[]` | Must match the tags of the auth key |
 | `tailscale_accept_routes` | `false` | Install subnet routes (needed to reach the LAN) |
 | `tailscale_accept_dns` | `true` | Use the tailnet DNS config |
+| `tailscale_auto_update` | `false` | Self-updates; off so `tailscale_version` holds |
 | `tailscale_relay_server_port` | `""` | UDP peer relay port; empty disables |
 | `tailscale_serve_tcp` | `{}` | Tailnet port → local `host:port` forwards |
 

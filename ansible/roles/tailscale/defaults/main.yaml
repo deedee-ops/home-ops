@@ -22,6 +22,10 @@ tailscale_accept_routes: false
 # Use the tailnet DNS settings (MagicDNS + global nameserver).
 tailscale_accept_dns: true
 
+# Let tailscaled update itself. Off: the tailnet-wide default (auto-updates on) would
+# otherwise switch it on for apt installs and move the node past tailscale_version.
+tailscale_auto_update: false
+
 # UDP port to serve as a peer relay on; empty disables the relay.
 tailscale_relay_server_port: ""
 
