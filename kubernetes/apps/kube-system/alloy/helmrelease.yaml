@@ -29,6 +29,13 @@ spec:
     alloy:
       storagePath: /var/lib/alloy
       enableReporting: false
+      # loki.source.syslog syslog_format "raw" (Talos json_lines) is an experimental feature
+      stabilityLevel: experimental
+      extraPorts:
+        - name: talos-logs
+          port: 6050
+          targetPort: 6050
+          protocol: TCP
       clustering:
         enabled: true
       mounts:
@@ -127,6 +134,71 @@ spec:
           loki.process "events" {
             stage.label_drop {
               values = ["instance"]
+            }
+
+            forward_to = [loki.write.loki.receiver]
+          }
+
+          // Talos service (machine.logging) and kernel (KmsgLogConfig) logs as json_lines, sent by each node
+          // to the alloy-talos Service (fixed ClusterIP, internalTrafficPolicy Local -> this node's pod)
+          loki.source.syslog "talos" {
+            listener {
+              address            = "0.0.0.0:6050"
+              protocol           = "tcp"
+              syslog_format      = "raw"
+              max_message_length = 262144
+              labels             = { job = "talos", node = sys.env("HOSTNAME") }
+            }
+
+            forward_to = [loki.process.talos.receiver]
+          }
+
+          loki.process "talos" {
+            stage.json {
+              expressions = {
+                service  = "\"talos-service\"",
+                level    = "\"talos-level\"",
+                time     = "\"talos-time\"",
+                facility = "",
+                priority = "",
+                msg      = "",
+              }
+            }
+
+            // machined logs every API call of the node console dashboard (~2 lines/s per node)
+            stage.drop {
+              source              = "service,msg"
+              expression          = "machined;.*service \"dashboard\".*"
+              drop_counter_reason = "talos_dashboard"
+            }
+
+            // the "kernel" service stream repeats what KmsgLogConfig sends
+            stage.drop {
+              source              = "service"
+              value               = "kernel"
+              drop_counter_reason = "talos_kernel_dup"
+            }
+
+            stage.labels {
+              values = { service = "" }
+            }
+
+            // KmsgLogConfig lines carry no talos-service
+            stage.match {
+              selector = "{job=\"talos\", service=\"\"}"
+
+              stage.static_labels {
+                values = { service = "kernel" }
+              }
+            }
+
+            stage.structured_metadata {
+              values = { level = "", facility = "", priority = "" }
+            }
+
+            stage.timestamp {
+              source = "time"
+              format = "RFC3339Nano"
             }
 
             forward_to = [loki.write.loki.receiver]
