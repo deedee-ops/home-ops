@@ -22,6 +22,10 @@ spec:
         enabled: true
       serviceMonitor:
         enabled: true
+    silences:
+      enabled: true
+      alertmanager:
+        address: http://kube-prometheus-stack-alertmanager.observability.svc.cluster.local:9093
     podLabels:
       egress.cilium.io/kube-apiserver: "true"
       egress.cilium.io/nas: "true"
