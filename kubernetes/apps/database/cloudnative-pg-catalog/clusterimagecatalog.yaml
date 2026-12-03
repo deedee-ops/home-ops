@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/postgresql.cnpg.io/clusterimagecatalog_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: ClusterImageCatalog
+metadata:
+  name: postgresql
+spec:
+  images:
+    - major: 18
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:16127a86b16cfb45269aec7c1be34e4d29d347ef505745941aabb2767879b25a
+      extensions:
+        - name: postgis
+          image:
+            # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611301201-18-bookworm@sha256:ffd58f2eb3a5ce882a2dbc5ca09b287ab5bbc21d6f30d8059c59e206e604070d
+          ld_library_path:
+            - system
+        - name: vchord
+          image:
+            # renovate: datasource=docker depName=ghcr.io/home-operations/vchord
+            reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
+          dynamic_library_path:
+            - /usr/lib/postgresql/18/lib
+          extension_control_path:
+            - /usr/share/postgresql/18

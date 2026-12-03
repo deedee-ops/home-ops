@@ -7,6 +7,7 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
+  - ./cloudnative-pg-catalog.yaml
   - ./cloudnative-pg.yaml
   - ./dragonfly-operator.yaml
   - ./plugin-barman-cloud.yaml
