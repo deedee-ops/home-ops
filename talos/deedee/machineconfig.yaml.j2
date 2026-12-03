@@ -437,6 +437,12 @@ apiVersion: v1alpha1
 kind: KmsgLogConfig
 name: alloy
 url: tcp://172.31.0.60:6050
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: WatchdogTimerConfig
+device: /dev/watchdog0
+timeout: 5m
 
 # {% if ENV.IS_CONTROLPLANE %}
 ---
