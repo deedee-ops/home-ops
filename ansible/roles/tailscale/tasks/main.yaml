@@ -85,3 +85,7 @@
   vars:
     tailscale_serve_tcp_current: >-
       {{ (tailscale_serve_status.stdout | default('{}', true) | from_json).TCP | default({}) }}
+
+- name: Restrict ssh to the tailnet
+  ansible.builtin.include_tasks: ssh-only.yaml
+  when: tailscale_ssh_only

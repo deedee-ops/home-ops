@@ -26,6 +26,9 @@ tailscale_accept_routes: true
 tailscale_accept_dns: false
 # Peer relay for devices stuck behind NAT (home is CGNAT). Open on UDP, publicly.
 tailscale_relay_server_port: 40000
+# sshd answers only over the tailnet once tailscale is up; break-glass is the provider's
+# recovery console.
+tailscale_ssh_only: true
 # arcane-agent listens on loopback only; the manager on the NAS reaches it here.
 tailscale_serve_tcp:
   3553: 127.0.0.1:3553

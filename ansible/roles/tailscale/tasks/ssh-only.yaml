@@ -1,0 +1,101 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Close ssh everywhere but the tailnet. The play moves its own connection onto the tailnet
+# first, and refuses to go on if the control node cannot follow - closing the port it is
+# connected through would cut it off mid-run and leave only the provider's console.
+- name: Read the node state after login
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - status
+      - --json
+  register: tailscale_ssh_status
+  changed_when: false
+  check_mode: false
+
+- name: Assert the node is on the tailnet before closing public ssh
+  ansible.builtin.assert:
+    that:
+      - (tailscale_ssh_status.stdout | from_json).BackendState == 'Running'
+    fail_msg: >-
+      tailscaled on {{ inventory_hostname }} is not running on the tailnet - public ssh stays
+      open until it is.
+    quiet: true
+
+- name: Pick the tailnet address
+  ansible.builtin.set_fact:
+    tailscale_ssh_address: >-
+      {{ (tailscale_ssh_status.stdout | from_json).Self.TailscaleIPs | select('match', '^[0-9.]+$') | first }}
+
+- name: Probe ssh over the tailnet from the control node
+  ansible.builtin.command:
+    argv: >-
+      {{ ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'StrictHostKeyChecking=accept-new',
+          '-p', ansible_port | default(22) | string]
+         + (['-i', ansible_ssh_private_key_file] if ansible_ssh_private_key_file is defined else [])
+         + [ansible_user ~ '@' ~ tailscale_ssh_address, 'true'] }}
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  failed_when: false
+  register: tailscale_ssh_probe
+
+- name: Refuse to close public ssh the control node cannot replace
+  ansible.builtin.assert:
+    that:
+      - tailscale_ssh_probe.rc == 0
+    fail_msg: >-
+      The control node cannot ssh to {{ inventory_hostname }} over the tailnet
+      ({{ ansible_user }}@{{ tailscale_ssh_address }}: {{ tailscale_ssh_probe.stderr | trim }}).
+      Run ansible from a tailnet device; public ssh stays open until then.
+    quiet: true
+
+- name: Connect over the tailnet # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    ansible_host: "{{ tailscale_ssh_address }}"
+
+# An extra var (-e ansible_host=...) outranks set_fact: the play would stay on the public
+# address and cut itself off below. Pass the address as vps_host instead.
+- name: Assert the connection really moved to the tailnet
+  ansible.builtin.assert:
+    that:
+      - ansible_host == tailscale_ssh_address
+    fail_msg: >-
+      ansible_host is pinned to {{ ansible_host }} (an extra var?), so the play cannot move to
+      {{ tailscale_ssh_address }}. Pass the address with -e vps_host=... instead.
+    quiet: true
+
+- name: Reset the connection onto the tailnet
+  ansible.builtin.meta: reset_connection
+
+# Only the nft binary: nftables.service stays disabled, its stock /etc/nftables.conf
+# starts with `flush ruleset` and would wipe docker's and tailscaled's rules.
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Write the tailnet-only ssh ruleset
+  ansible.builtin.template:
+    src: ssh-tailnet.nft.j2
+    dest: /etc/ssh-tailnet.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft --check --file %s
+  notify: Reload the tailnet-only ssh rules
+
+- name: Install the tailnet-only ssh unit
+  ansible.builtin.template:
+    src: ssh-tailnet.service.j2
+    dest: /etc/systemd/system/ssh-tailnet.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enforce the tailnet-only ssh rules
+  ansible.builtin.systemd_service:
+    name: ssh-tailnet
+    enabled: true
+    state: started
+    daemon_reload: true
