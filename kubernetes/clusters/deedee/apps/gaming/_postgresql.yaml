@@ -8,7 +8,7 @@ spec:
   components:
     - ./components/postgresql
   dependsOn:
-    - name: cloudnative-pg
+    - name: cloudnative-pg-catalog
       namespace: database
     - name: plugin-barman-cloud
       namespace: database
@@ -61,8 +61,7 @@ spec:
   postBuild:
     substitute:
       APP: gaming
-      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-      PGDB_IMAGE: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:16127a86b16cfb45269aec7c1be34e4d29d347ef505745941aabb2767879b25a
+      PGDB_MAJOR: "18"
       PGDB_SERVER_NAME: gaming-db
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true

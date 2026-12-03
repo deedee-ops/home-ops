@@ -8,7 +8,7 @@ spec:
   components:
     - ./components/postgresql
   dependsOn:
-    - name: cloudnative-pg
+    - name: cloudnative-pg-catalog
       namespace: database
     - name: plugin-barman-cloud
       namespace: database
@@ -51,13 +51,6 @@ spec:
               - "vchord.so"
             extensions:
               - name: vchord
-                image:
-                  # renovate: datasource=docker depName=ghcr.io/home-operations/vchord
-                  reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
-                dynamic_library_path:
-                  - /usr/lib/postgresql/18/lib
-                extension_control_path:
-                  - /usr/share/postgresql/18
       target:
         group: postgresql.cnpg.io
         kind: Cluster
@@ -65,8 +58,7 @@ spec:
   postBuild:
     substitute:
       APP: immich
-      # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-      PGDB_IMAGE: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:16127a86b16cfb45269aec7c1be34e4d29d347ef505745941aabb2767879b25a
+      PGDB_MAJOR: "18"
       PGDB_SERVER_NAME: immich-db
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
