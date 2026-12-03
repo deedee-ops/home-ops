@@ -113,6 +113,7 @@ spec:
         annotations:
           lbipam.cilium.io/ips: *lbIP
         externalTrafficPolicy: Local
+        allocateLoadBalancerNodePorts: false
         ports:
           http:
             appProtocol: kubernetes.io/wss

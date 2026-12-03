@@ -67,6 +67,7 @@ spec:
           lbipam.cilium.io/ips: 192.168.42.37
           lbipam.cilium.io/sharing-key: gaming
         externalTrafficPolicy: Cluster
+        allocateLoadBalancerNodePorts: false
         ports:
           ftp:
             port: 2121

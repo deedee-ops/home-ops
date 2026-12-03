@@ -144,6 +144,7 @@ spec:
           external-dns.kubernetes.io/hostname: "proxy.${ROOT_DOMAIN}"
           lbipam.cilium.io/ips: 192.168.42.69
         externalTrafficPolicy: Cluster
+        allocateLoadBalancerNodePorts: false
         ports:
           http:
             primary: true
