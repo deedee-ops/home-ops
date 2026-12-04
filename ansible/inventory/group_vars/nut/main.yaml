@@ -3,13 +3,16 @@
 ansible_user: "{{ nut_user | default('ajgon') }}"
 ansible_python_interpreter: /usr/bin/python3
 
+openbao_secrets_path: deedee/ansible/nut
+
 user_password: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') }}"
 ansible_become_password: "{{ user_password }}"
 
 nut_mode: netserver
 
-nut_admin_password: "{{ vault_nut_admin_password }}"
-nut_monitor_password: "{{ vault_nut_primary_password }}"
-nut_secondary_password: "{{ vault_nut_secondary_password }}"
+nut_admin_password: "{{ openbao_secrets.NUT_ADMIN_PASSWORD }}"
+nut_monitor_password: "{{ openbao_secrets.NUT_PRIMARY_PASSWORD }}"
+nut_secondary_password: "{{ openbao_secrets.NUT_SECONDARY_PASSWORD }}"
 
-ups_cascade_nas_private_key: "{{ vault_ups_cascade_nas_private_key }}"
+ups_cascade_nas_private_key: "{{ openbao_secrets.UPS_CASCADE_NAS_PRIVATE_KEY }}"
+ups_cascade_vault_addr: "{{ openbao_addr }}"

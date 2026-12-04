@@ -5,8 +5,8 @@
     that:
       - nut_monitor_password | length > 0
     fail_msg: >-
-      nut_monitor_password is empty - set vault_nut_primary_password in
-      inventory/group_vars/nut/vault.yaml and export ANSIBLE_VAULT_PASSWORD
+      nut_monitor_password is empty - set NUT_PRIMARY_PASSWORD in OpenBao
+      {{ openbao_secrets_path }}
     quiet: true
 
 - name: Install NUT

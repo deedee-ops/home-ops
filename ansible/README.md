@@ -10,19 +10,15 @@ orchestrates the ordered shutdown of the rest of the homelab.
 ```sh
 cd ansible
 export ANSIBLE_USER_PASSWORD='...'    # login + sudo password for the unprivileged user
-export ANSIBLE_VAULT_PASSWORD='...'   # unlocks inventory/group_vars/*/vault.yaml
+export VAULT_TOKEN='...'              # OpenBao, see "Secrets"
 
 ansible-playbook site.yaml -e vps_host=mandark                  # vps group, from a tailnet device
 ansible-playbook site.yaml -e vps_host=mandark --check --diff   # dry run
-
-export VAULT_TOKEN='...'                                        # OpenBao, nut group only
 ansible-playbook site.yaml --limit nut
 ```
 
 `vps_host` has no default and must be passed for the `vps` plays; `--limit nut`
-skips them, so it is not needed there. The `nut` group additionally needs
-`VAULT_TOKEN`, because `ups-cascade` pulls the cluster credentials from OpenBao
-at provision time.
+skips them, so it is not needed there.
 
 The control node needs the `community.docker` collection (bundled with
 `pkgs.ansible`, otherwise `ansible-galaxy collection install -r
@@ -57,31 +53,28 @@ The `user` role switches the live connection to the unprivileged user as soon as
 keys are in place, so everything after that point, including the sshd lockdown, runs
 through `sudo` and proves it works.
 
-## Vault
+## Secrets
 
-Stack secrets live in `inventory/group_vars/vps/vault.yaml`, encrypted with
-ansible-vault. `ansible.cfg` points `vault_password_file` at `vault-pass.sh`, which is
-executable, so ansible runs it and takes its stdout as the password. Ansible has no
-environment variable for the password itself — only `ANSIBLE_VAULT_PASSWORD_FILE`, a
-path — so the script bridges `$ANSIBLE_VAULT_PASSWORD`. With the variable unset every
-command fails loudly instead of trying an empty password.
+No secret is kept in git, encrypted or not. Each group has one KV v2 entry in OpenBao
+(`openbao_addr`, `inventory/group_vars/all/`), named by `openbao_secrets_path` in its
+`group_vars/<group>/main.yaml`. The first play of `site.yaml` (tagged `always`) reads it
+on the control node with the `bao` CLI and `$VAULT_TOKEN` and keeps it as the
+`openbao_secrets` fact; `main.yaml` maps each key to the variable a role expects, so you
+can see which secret feeds what without reading OpenBao.
 
-```sh
-ansible-vault view inventory/group_vars/vps/vault.yaml
-ansible-vault edit inventory/group_vars/vps/vault.yaml   # needs $EDITOR; vi is the default
-```
-
-Keys are prefixed `vault_` and mapped to their real names in `group_vars/vps/main.yaml`,
-so you can see which secret feeds what without decrypting anything.
-
-Changing the password: the old one comes from the environment, the new one has to be a
-file, so chain it — a half-applied rekey leaves the file undecryptable.
+| Path | Keys |
+| --- | --- |
+| `deedee/ansible/vps` | `TAILSCALE_AUTH_KEY`, `RUSTDESK_PRIVATE_KEY`, `RUSTDESK_PUBLIC_KEY` |
+| `deedee/ansible/nut` | `NUT_ADMIN_PASSWORD`, `NUT_PRIMARY_PASSWORD`, `NUT_SECONDARY_PASSWORD`, `UPS_CASCADE_NAS_PRIVATE_KEY` |
 
 ```sh
-printf '%s\n' 'newpass' > /tmp/np && chmod 600 /tmp/np \
-  && ansible-vault rekey --new-vault-password-file /tmp/np inventory/group_vars/vps/vault.yaml \
-  && export ANSIBLE_VAULT_PASSWORD=newpass && rm -f /tmp/np
+bao kv get deedee/ansible/vps
+bao kv patch deedee/ansible/vps TAILSCALE_AUTH_KEY=-                 # value from stdin
+bao kv patch deedee/ansible/vps RUSTDESK_PRIVATE_KEY=@id_ed25519     # value from a file
 ```
+
+Neither group is on the path that brings OpenBao itself back (NAS, borg restore, the
+`openbao` stack and its `UNSEAL_KEY`), so reading their secrets from it is not circular.
 
 ## Roles
 
@@ -136,20 +129,20 @@ as `docker/tailscale` on the NAS, so both move in one PR. A pinned version never
 an apt upgrade.
 
 The first run logs in with `tailscale_auth_key` — a tagged, preauthorized, single-use key
-minted by opentofu, stored in the vault. Once logged in, the node identity lives in
-`/var/lib/tailscale` and the key is never used again; a spent key in the vault is harmless.
+minted by opentofu, stored in OpenBao. Once logged in, the node identity lives in
+`/var/lib/tailscale` and the key is never used again; a spent key in OpenBao is harmless.
 
-The tailnet has Tailnet Lock on, so the key must be **signed before it goes into the
-vault** — an unsigned key joins the node locked out. On a signing device (liadtop, work):
+The tailnet has Tailnet Lock on, so the key must be **signed before it goes into
+OpenBao** — an unsigned key joins the node locked out. On a signing device (liadtop, work):
 
 ```sh
-tofu output -raw tailscale_mandark_auth_key | xargs tailscale lock sign   # prints the signed key
-ansible-vault edit inventory/group_vars/vps/vault.yaml                   # vault_tailscale_auth_key
+tofu output -raw tailscale_mandark_auth_key | xargs tailscale lock sign \
+  | bao kv patch deedee/ansible/vps TAILSCALE_AUTH_KEY=-
 ```
 
 Keys expire 7 days after they are minted. To rebuild the VPS later, or after losing
 `/var/lib/tailscale`, remove the old `mandark` device from the tailnet, mint a fresh key with
-`tofu apply -replace=tailscale_tailnet_key.mandark`, sign it and put it in the vault as above.
+`tofu apply -replace=tailscale_tailnet_key.mandark`, sign it and put it in OpenBao as above.
 
 Every run then applies the preferences with `tailscale set`, so changing them in the inventory
 is enough.
@@ -213,12 +206,12 @@ Writes the RustDesk server keypair (`id_ed25519`, `id_ed25519.pub`) into
 `<DATA_DOCKER_DIR>/rustdesk`, owned by the container user. It runs before the `docker` role,
 which starts the stack, so `hbbs` reuses the identity every client already pins
 (`-k _`) instead of generating a new one. Take them from the old server's data directory
-the first time, and keep them in the vault.
+the first time, and keep them in OpenBao.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `rustdesk_private_key` | `""` | Content of `id_ed25519`, from the vault |
-| `rustdesk_public_key` | `""` | Content of `id_ed25519.pub`, from the vault |
+| `rustdesk_private_key` | `""` | Content of `id_ed25519`, from OpenBao |
+| `rustdesk_public_key` | `""` | Content of `id_ed25519.pub`, from OpenBao |
 | `rustdesk_data_dir` | `<DATA_DOCKER_DIR>/rustdesk` | Must match the stack's volume |
 
 ### asn_firewall
@@ -298,16 +291,16 @@ its own moment to trigger FSD; see the `ups-cascade` README.
 rather than a variable in one.
 
 The three `upsd` accounts — `admin` (SET + instcmds), `upsmon` (primary), `secondary` —
-take their passwords from `inventory/group_vars/nut/vault.yaml` (ansible-vault,
-`vault_`-prefixed and mapped in `group_vars/nut/main.yaml`) exactly like the vps group —
-nothing in git. The role asserts `nut_monitor_password` is non-empty before doing anything.
+take their passwords from OpenBao `deedee/ansible/nut` (mapped in
+`group_vars/nut/main.yaml`) exactly like the vps group — nothing in git. The role
+asserts `nut_monitor_password` is non-empty before doing anything.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `nut_mode` | `standalone` | `standalone`, or `netserver` to serve secondaries |
-| `nut_admin_password` | — | upsrw/upscmd admin, from `vault_nut_admin_password` |
-| `nut_monitor_password` | — | primary upsmon, from `vault_nut_primary_password` |
-| `nut_secondary_password` | — | secondary clients, from `vault_nut_secondary_password` |
+| `nut_admin_password` | — | upsrw/upscmd admin, from `NUT_ADMIN_PASSWORD` |
+| `nut_monitor_password` | — | primary upsmon, from `NUT_PRIMARY_PASSWORD` |
+| `nut_secondary_password` | — | secondary clients, from `NUT_SECONDARY_PASSWORD` |
 
 Who actually attaches as a secondary:
 
@@ -349,7 +342,7 @@ also deploys `scripts/talos-shutdown.sh`, which it invokes with `--ups`.
 | `ups_cascade_nodes` | blossom/bubbles/buttercup | Name → address, used when the API is down |
 | `ups_cascade_nas_user` | `truenas_admin` | SSH account on the NAS |
 | `ups_cascade_nas_shutdown_cmd` | `sudo midclt call system.shutdown` | Run over SSH |
-| `ups_cascade_nas_private_key` | — | SSH key for the NAS, from `vault_ups_cascade_nas_private_key` |
+| `ups_cascade_nas_private_key` | — | SSH key for the NAS, from `UPS_CASCADE_NAS_PRIVATE_KEY` |
 
 Paths (`/var/lib/ups-cascade`, `/usr/local/lib/ups-cascade`, `/etc/ups-cascade`) and the
 Ceph namespace are constants in the tasks and in `ups_cascade.py`, not variables.
@@ -361,8 +354,7 @@ point of no return, and the list of things that fail silently and must be verifi
 host after the first apply.
 
 ```sh
-export ANSIBLE_VAULT_PASSWORD='...'   # unlocks inventory/group_vars/nut/vault.yaml
-export VAULT_TOKEN='...'              # OpenBao, for the Talos credentials
+export VAULT_TOKEN='...'              # OpenBao: group secrets + the Talos credentials
 ansible-playbook site.yaml --limit nut
 ```
 

@@ -45,7 +45,6 @@ in
 
   env = lib.optionalAttrs isDevShell {
     ANSIBLE_USER_PASSWORD = config.secretspec.secrets.ANSIBLE_USER_PASSWORD;
-    ANSIBLE_VAULT_PASSWORD = config.secretspec.secrets.ANSIBLE_VAULT_PASSWORD;
     AWS_ACCESS_KEY_ID = config.secretspec.secrets.AWS_ACCESS_KEY_ID;
     AWS_SECRET_ACCESS_KEY = config.secretspec.secrets.AWS_SECRET_ACCESS_KEY;
     TOFU_TFVARS = config.secretspec.secrets.TOFU_TFVARS;
@@ -69,7 +68,6 @@ in
     pkgs.minijinja
     pkgs.openbao
     pkgs.openssl
-    pkgs.sops
     talosctl
     pkgs.yamlfmt
     pkgs.yq-go

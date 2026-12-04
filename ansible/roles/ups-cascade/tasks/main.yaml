@@ -18,8 +18,8 @@
       - ups_cascade_nas_private_key is defined
       - ups_cascade_nas_private_key | length > 0
     fail_msg: >-
-      ups_cascade_nas_private_key is empty - set vault_ups_cascade_nas_private_key
-      in inventory/group_vars/nut/vault.yaml to the private key authorised for
+      ups_cascade_nas_private_key is empty - set UPS_CASCADE_NAS_PRIVATE_KEY in
+      OpenBao {{ openbao_secrets_path | default('deedee/ansible/nut') }} to the private key authorised for
       {{ ups_cascade_nas_user }}@{{ ups_cascade_nas_host }}
     quiet: true
 

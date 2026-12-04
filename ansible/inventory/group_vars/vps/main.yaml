@@ -11,9 +11,11 @@ user_authorized_keys: "{{ vps_authorized_keys }}"
 ansible_port: "{{ vps_port | default(22) }}"
 ansible_python_interpreter: /usr/bin/python3
 
+openbao_secrets_path: deedee/ansible/vps
+
 # Internet facing, so tag:edge: the tailnet policy (opentofu/tailscale.tf) lets it reach
 # envoy-external:8443 and nothing else.
-tailscale_auth_key: "{{ vault_tailscale_auth_key }}"
+tailscale_auth_key: "{{ openbao_secrets.TAILSCALE_AUTH_KEY }}"
 tailscale_advertise_tags:
   - tag:edge
 # envoy-external sits behind the NAS subnet router.
@@ -27,5 +29,5 @@ tailscale_relay_server_port: 40000
 # recovery console.
 tailscale_ssh_only: true
 
-rustdesk_private_key: "{{ vault_rustdesk_private_key }}"
-rustdesk_public_key: "{{ vault_rustdesk_public_key }}"
+rustdesk_private_key: "{{ openbao_secrets.RUSTDESK_PRIVATE_KEY }}"
+rustdesk_public_key: "{{ openbao_secrets.RUSTDESK_PUBLIC_KEY }}"

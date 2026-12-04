@@ -8,7 +8,7 @@
     that:
       - rustdesk_private_key | length > 0
       - rustdesk_public_key | length > 0
-    fail_msg: rustdesk_private_key and rustdesk_public_key must be set - see inventory/group_vars/vps/vault.yaml
+    fail_msg: rustdesk_private_key and rustdesk_public_key must be set - see inventory/group_vars/vps/main.yaml
     quiet: true
 
 - name: Create the RustDesk data directory

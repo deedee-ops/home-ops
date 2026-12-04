@@ -41,7 +41,7 @@ docker_compose_env:
   DATA_DOCKER_DIR: /opt/docker
   ROOT_DOMAIN: "{{ vps_root_domain }}"
 
-# Same, but kept out of logs - fed from the vault, see inventory/group_vars/vps/.
+# Same, but kept out of logs - fed from OpenBao, see inventory/group_vars/vps/.
 docker_compose_secret_env: {}
 
 # Debian family only - see tasks/repository/Debian.yaml. `stable` is the only

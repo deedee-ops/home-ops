@@ -33,7 +33,7 @@
           mint one (`tofu apply -replace=tailscale_tailnet_key.{{ inventory_hostname }}`), sign it
           for Tailnet Lock on a signing device
           (`tofu output -raw tailscale_{{ inventory_hostname }}_auth_key | xargs tailscale lock sign`)
-          and put the signed key in the vault.
+          and put the signed key in OpenBao ({{ openbao_secrets_path | default('the group secrets') }}).
         quiet: true
 
     - name: Bring the node up
