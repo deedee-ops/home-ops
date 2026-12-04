@@ -12,6 +12,16 @@
   become: false
   run_once: true
 
+- name: Assert the NAS host key is set
+  ansible.builtin.assert:
+    that:
+      - ups_cascade_nas_host_key is defined
+      - ups_cascade_nas_host_key | length > 0
+    fail_msg: >-
+      ups_cascade_nas_host_key is empty - set it to the "<type> <base64>" public host key of
+      {{ ups_cascade_nas_host }} (ssh-keyscan -t ed25519, checked against the NAS console)
+    quiet: true
+
 - name: Assert the NAS private key is set
   ansible.builtin.assert:
     that:
@@ -134,21 +144,15 @@
     mode: "0600"
   no_log: true
 
-# Best effort: the orchestrator connects with StrictHostKeyChecking=accept-new,
-# so a NAS that is powered off at provision time costs nothing here.
-- name: Seed the NAS host key
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      umask 077
-      ssh-keyscan -H {{ ups_cascade_nas_host | quote }} > /var/lib/ups-cascade/.ssh/known_hosts.new
-      test -s /var/lib/ups-cascade/.ssh/known_hosts.new
-      mv /var/lib/ups-cascade/.ssh/known_hosts.new /var/lib/ups-cascade/.ssh/known_hosts
-    executable: /bin/bash
-    creates: /var/lib/ups-cascade/.ssh/known_hosts
-  register: ups_cascade_keyscan
-  failed_when: false
-  changed_when: ups_cascade_keyscan.rc | default(1) == 0
+# Authoritative and pinned: the orchestrator connects with StrictHostKeyChecking=yes, so
+# its first contact with the NAS - mid power cut - cannot trust whatever key answers.
+- name: Pin the NAS host key
+  ansible.builtin.copy:
+    content: "{{ ups_cascade_nas_host }} {{ ups_cascade_nas_host_key }}\n"
+    dest: /var/lib/ups-cascade/.ssh/known_hosts
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Deploy the Talos shutdown script
   ansible.builtin.copy:

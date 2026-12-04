@@ -31,6 +31,8 @@ ups_cascade_nodes:
     addr: 192.168.42.23
 
 ups_cascade_nas_host: nas-k8s.internal
+# "<type> <base64>" host key of ups_cascade_nas_host, pinned into known_hosts; required
+ups_cascade_nas_host_key: ""
 ups_cascade_nas_user: truenas_admin
 # TrueNAS 25.04+ made the reason a required positional argument; without it the
 # job is created and then fails validation, so ssh still exits 0. -j makes midclt

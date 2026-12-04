@@ -14,5 +14,7 @@ nut_admin_password: "{{ openbao_secrets.NUT_ADMIN_PASSWORD }}"
 nut_monitor_password: "{{ openbao_secrets.NUT_PRIMARY_PASSWORD }}"
 nut_secondary_password: "{{ openbao_secrets.NUT_SECONDARY_PASSWORD }}"
 
+# public host key of nas-k8s.internal (TrueNAS), pinned for the cascade's ssh
+ups_cascade_nas_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIINBCEk37pY8s8jr26qsPFSDbBmIzkINVw4bjnbIrnUX"
 ups_cascade_nas_private_key: "{{ openbao_secrets.UPS_CASCADE_NAS_PRIVATE_KEY }}"
 ups_cascade_vault_addr: "{{ openbao_addr }}"

@@ -553,7 +553,7 @@ class Cascade:
             "ssh",
             "-i", str(NAS_SSH_KEY),
             "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "StrictHostKeyChecking=yes",
             "-o", f"UserKnownHostsFile={NAS_KNOWN_HOSTS}",
             "-o", "ConnectTimeout=10",
             f"{self.cfg.nas_user}@{self.cfg.nas_host}",
