@@ -58,34 +58,6 @@
       - "--relay-server-port={{ tailscale_relay_server_port }}"
   changed_when: false
 
-- name: Read the serve configuration
-  ansible.builtin.command:
-    argv:
-      - tailscale
-      - serve
-      - status
-      - --json
-  register: tailscale_serve_status
-  changed_when: false
-  check_mode: false
-
-- name: Forward tailnet ports with tailscale serve
-  ansible.builtin.command:
-    argv:
-      - tailscale
-      - serve
-      - --bg
-      - "--tcp={{ item.key }}"
-      - "tcp://{{ item.value }}"
-  loop: "{{ tailscale_serve_tcp | dict2items }}"
-  loop_control:
-    label: "{{ item.key }} -> {{ item.value }}"
-  when: tailscale_serve_tcp_current[item.key | string].TCPForward | default('') != item.value
-  changed_when: true
-  vars:
-    tailscale_serve_tcp_current: >-
-      {{ (tailscale_serve_status.stdout | default('{}', true) | from_json).TCP | default({}) }}
-
 - name: Restrict ssh to the tailnet
   ansible.builtin.include_tasks: ssh-only.yaml
   when: tailscale_ssh_only
