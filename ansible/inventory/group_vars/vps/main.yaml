@@ -11,11 +11,8 @@ user_authorized_keys: "{{ vps_authorized_keys }}"
 ansible_port: "{{ vps_port | default(22) }}"
 ansible_python_interpreter: /usr/bin/python3
 
-docker_compose_secret_env:
-  ARCANE_AGENT_TOKEN: "{{ vault_arcane_agent_token }}"
-
 # Internet facing, so tag:edge: the tailnet policy (opentofu/tailscale.tf) lets it reach
-# envoy-external:443 and nothing else.
+# envoy-external:8443 and nothing else.
 tailscale_auth_key: "{{ vault_tailscale_auth_key }}"
 tailscale_advertise_tags:
   - tag:edge
@@ -29,9 +26,6 @@ tailscale_relay_server_port: 40000
 # sshd answers only over the tailnet once tailscale is up; break-glass is the provider's
 # recovery console.
 tailscale_ssh_only: true
-# arcane-agent listens on loopback only; the manager on the NAS reaches it here.
-tailscale_serve_tcp:
-  3553: 127.0.0.1:3553
 
 rustdesk_private_key: "{{ vault_rustdesk_private_key }}"
 rustdesk_public_key: "{{ vault_rustdesk_public_key }}"

@@ -114,13 +114,13 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   `siderolabs/imager` (`internal/artifacts/versions.go:35`). Unknown: does it serve cached PXE/installer offline
   when version listing fails? -> must test (task T6).
 - tuppr (system-upgrade) uses factory installer refs.
-- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, arcane agent, ncps, openbao, image-factory,
+- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory,
   docker-socket-proxy, traefik-to-unifi, tailscale), docker.io implicit (alpine, garage-ui, ftpserver),
   quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik),
   registry.gitlab.com (tftpd), registry.${ROOT_DOMAIN} (cameras).
 - NAS docker daemon: `Mirrors: null`, insecure CIDRs `127.0.0.0/8`, `::1/128` => `localhost:5010` works over http
   with NO daemon change. Only docker.io supports daemon `registry-mirrors`.
-- VPS (mandark) stacks: `traefik-vps`, `arcane-agent` (ansible `docker_compose_stacks`), `rustdesk` (arcane).
+- VPS (mandark) stacks: `traefik-vps`, `rustdesk`, both deployed by ansible (`docker_compose_stacks`).
   Everything else under `docker/` runs on the NAS.
 - Renovate: `.renovate/homeOpsBase.json5` has `registryAliases: {"mirror.gcr.io": "docker.io"}` and customManager
   regex `oci://(?<depName>[^:]+):(?<currentValue>\S+)`. flux/kubernetes managers scan `*.yaml(.j2)`.
@@ -140,13 +140,12 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   `tag:router`. State `/mnt/fast/docker/tailscale` IS in borg -> restored NAS keeps its identity, no new key needed.
 - NAS host routes (TrueNAS boot script, NOT in git): `ip route replace 192.168.42.{20,30,31,35,53}/32 via 192.168.2.1`.
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
-- mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000,
-  `tailscale serve` tcp/3553 -> loopback arcane-agent, ssh only over the tailnet: day-zero run against the public IP,
-  later runs from a tailnet device with `-e vps_host=mandark`; LAN hosts off the tailnet jump through the NAS (`ssh
-  mandark-nas` = ProxyJump nas -> 100.113.15.15, needs TrueNAS SSH "Allow TCP Port Forwarding"); break-glass = DO
-  Recovery Console), `traefik-vps` = pure L4: `:443` TLS passthrough + PROXY v2 -> `192.168.42.31:8443` over the
-  tailnet, `:80` redirect. RustDesk hbbs/hbbr there too (keypair in ansible vault). Policy: `tag:edge` may reach only
-  `192.168.42.31:tcp/8443` (policy `tests` enforce it).
+- mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000, ssh
+  only over the tailnet: day-zero run against the public IP, later runs from a tailnet device with `-e
+  vps_host=mandark`; LAN hosts off the tailnet jump through the NAS (`ssh mandark-nas` = ProxyJump nas -> 100.113.15.15,
+  needs TrueNAS SSH "Allow TCP Port Forwarding"); break-glass = DO Recovery Console), `traefik-vps` = pure L4: `:443`
+  TLS passthrough + PROXY v2 -> `192.168.42.31:8443` over the tailnet, `:80` redirect. RustDesk hbbs/hbbr there too
+  (keypair in ansible vault). Policy: `tag:edge` may reach only `192.168.42.31:tcp/8443` (policy `tests` enforce it).
 - envoy-external has two HTTPS ports on purpose: `:8443` (`https-proxy`, `https-id-proxy`) requires the PROXY v2
   header and is only for traefik; `:443` takes no PROXY header and serves LAN clients that hit `.31` directly (UniFi
   DNS resolves external-only hosts to `.31`). One port with an optional header let any LAN client forge its address.
@@ -193,7 +192,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   `docker/zot/config/cache.yaml`.
 - what: rewrite `image:` in NAS stacks to `localhost:5010/<host>/<repo>...`; implicit docker.io ->
   `localhost:5010/docker.io/library/<x>` or `.../docker.io/<ns>/<x>`.
-- exclude: `docker/zot`, `docker/garage`, VPS stacks (`traefik-vps`, `arcane-agent`, `rustdesk`; mandark has no
+- exclude: `docker/zot`, `docker/garage`, VPS stacks (`traefik-vps`, `rustdesk`; mandark has no
   zot), images from `registry.${ROOT_DOMAIN}` (local).
 - renovate: add `registryAliases` `"localhost:5010/ghcr.io": "ghcr.io"` etc. per host. VERIFY docker-compose manager
   honours registryAliases with path prefix (renovate docs) before mass rewrite; test with `renovate --dry-run` or
@@ -311,8 +310,8 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
 
 - Q1: ANSWERED - see VPS stacks in section 1.
 - Q2: PARTLY ANSWERED: Arcane manager = TrueNAS app `ix-arcane` on the NAS, deploys stacks by GitOps sync of
-  `docker/<stack>/compose.yaml` from git (logs: `GitOps sync completed ... composePath=docker/...`); also manages
-  mandark via arcane-agent over the tailnet. STILL OPEN: which git remote it syncs from -> offline deploy path.
+  `docker/<stack>/compose.yaml` from git (logs: `GitOps sync completed ... composePath=docker/...`); NAS only -
+  mandark is ansible-managed. STILL OPEN: which git remote it syncs from -> offline deploy path.
 - Q3: OK to relax cache retention (T8)?
 - Q4: T5 option A (runbook) or B (CI artifact)?
 - Q5: local offline copy of borg repos acceptable/possible?

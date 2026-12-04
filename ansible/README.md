@@ -151,8 +151,8 @@ Keys expire 7 days after they are minted. To rebuild the VPS later, or after los
 `/var/lib/tailscale`, remove the old `mandark` device from the tailnet, mint a fresh key with
 `tofu apply -replace=tailscale_tailnet_key.mandark`, sign it and put it in the vault as above.
 
-Every run then applies the preferences with `tailscale set` and the `tailscale serve` TCP
-forwards, so changing them in the inventory is enough.
+Every run then applies the preferences with `tailscale set`, so changing them in the inventory
+is enough.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -163,7 +163,6 @@ forwards, so changing them in the inventory is enough.
 | `tailscale_accept_dns` | `true` | Use the tailnet DNS config |
 | `tailscale_auto_update` | `false` | Self-updates; off so `tailscale_version` holds |
 | `tailscale_relay_server_port` | `""` | UDP peer relay port; empty disables |
-| `tailscale_serve_tcp` | `{}` | Tailnet port → local `host:port` forwards |
 | `tailscale_ssh_only` | `false` | Drop `tailscale_ssh_port` on every interface but `tailscale_ssh_interface` and `lo` |
 | `tailscale_ssh_port` | `22` | sshd port to restrict |
 | `tailscale_ssh_interface` | `tailscale0` | The only interface ssh is accepted on |
@@ -177,11 +176,11 @@ ruleset (docker's and tailscaled's rules included). To undo it on the box:
 `sudo systemctl disable --now ssh-tailnet`.
 
 On `mandark` (see `group_vars/vps/main.yaml`) the node is `tag:edge`, accepts routes, does
-**not** accept DNS (the tailnet DNS server, blocky, is outside what `tag:edge` may reach), runs a
-peer relay on UDP 40000, forwards tailnet `:3553` to the loopback-only arcane-agent and takes ssh
-only over the tailnet: day zero runs against the public IP, every run after that from a tailnet
-device with `-e vps_host=mandark`. Break-glass is the DigitalOcean Recovery Console (password
-login); the web Droplet Console connects over public ssh and no longer works.
+**not** accept DNS (the tailnet DNS server, blocky, is outside what `tag:edge` may reach), runs
+a peer relay on UDP 40000 and takes ssh only over the tailnet: day zero runs against the public
+IP, every run after that from a tailnet device with `-e vps_host=mandark`. Break-glass is the
+DigitalOcean Recovery Console (password login); the web Droplet Console connects over public ssh
+and no longer works.
 
 ### docker
 

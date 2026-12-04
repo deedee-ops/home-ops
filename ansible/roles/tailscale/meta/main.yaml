@@ -3,7 +3,7 @@
 galaxy_info:
   role_name: tailscale
   author: ajgon
-  description: Join a host to the tailnet, optionally as a peer relay with tailscale serve forwards
+  description: Join a host to the tailnet, optionally as a peer relay with ssh accepted only over it
   license: MIT
   min_ansible_version: "2.15"
   platforms:
