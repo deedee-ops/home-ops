@@ -38,8 +38,9 @@
     - role: user
     - role: swapfile
     - role: tailscale
-    - role: docker
+    # before docker: the keypair has to be in place when the docker role starts the stack
     - role: rustdesk
+    - role: docker
 
 - name: Provision NUT server
   hosts: nut

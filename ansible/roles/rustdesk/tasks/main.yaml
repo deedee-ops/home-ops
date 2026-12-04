@@ -1,7 +1,8 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
-# The stack itself is deployed by arcane; this only puts the keypair in place before it
-# starts, so hbbs picks it up instead of generating a fresh identity.
+# The stack itself is started by the docker role (docker_compose_stacks); this role runs
+# before it and only puts the keypair in place, so hbbs picks it up instead of generating
+# a fresh identity.
 - name: Assert the keypair is set
   ansible.builtin.assert:
     that:
