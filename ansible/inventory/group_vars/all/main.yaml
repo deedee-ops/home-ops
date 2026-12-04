@@ -1,0 +1,3 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+openbao_addr: https://bao.ajgon.casa
