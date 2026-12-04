@@ -21,7 +21,7 @@ spec:
           app:
             image: &img
               repository: ghcr.io/tchapi/davis
-              tag: 5.6.3@sha256:0433255cdbb0442f1b0bea1caf2151e5865f7624704aebdf76323903491a50ab
+              tag: 5.6.4@sha256:8bdc61b42a035101618ba74482ac9f844c3998e562f6aa054bd0a1313c19dbd1
             env: &env
               ADMIN_AUTH_BYPASS: "true"
               APP_ENV: prod
