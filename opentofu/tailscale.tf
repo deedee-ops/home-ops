@@ -11,7 +11,8 @@ locals {
 }
 
 # Members (me) get everything. Tagged devices get only what they need:
-# - tag:router (NAS) - subnet router + exit node; initiates nothing but arcane.
+# - tag:router (NAS) - subnet router + exit node; initiates nothing but arcane and the
+#   emergency ssh jump to mandark (ProxyJump from LAN hosts that aren't on the tailnet).
 # - tag:edge (mandark) - internet facing, so treat as hostile: it can reach
 #   envoy-external:443 and nothing else on the LAN or the tailnet.
 resource "tailscale_acl" "policy" {
@@ -45,11 +46,13 @@ resource "tailscale_acl" "policy" {
         dst = [local.tailscale_edge_ingress]
         ip  = ["tcp:${local.tailscale_edge_ingress_port}"]
       },
-      # Arcane manager (NAS) -> arcane-agent on mandark, exposed via `tailscale serve`.
+      # Arcane manager (NAS) -> arcane-agent on mandark, exposed via `tailscale serve`, and
+      # sshd on mandark for LAN hosts jumping through the NAS (ssh -J nas). The NAS only relays
+      # the session - the key stays on the client - and arcane already makes the NAS root there.
       {
         src = ["tag:router"]
         dst = ["tag:edge"]
-        ip  = ["tcp:3553"]
+        ip  = ["tcp:3553", "tcp:22"]
       },
       # mandark is a peer relay: roaming devices and the NAS are both behind
       # NAT (home is CGNAT), so without it they fall back to DERP.
@@ -89,9 +92,9 @@ resource "tailscale_acl" "policy" {
       },
       {
         src    = "tag:router"
-        accept = ["tag:edge:3553"]
+        accept = ["tag:edge:3553", "tag:edge:22"]
         deny = [
-          "tag:edge:22",
+          "tag:edge:80",
           "${local.tailscale_edge_ingress}:443",
           "${local.tailscale_edge_ingress}:${local.tailscale_edge_ingress_port}",
         ]
