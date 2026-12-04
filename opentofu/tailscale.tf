@@ -124,7 +124,9 @@ resource "tailscale_tailnet_settings" "settings" {
   # need the extra networking_settings / logs:network OAuth scopes. Keep HTTPS
   # off anyway - `tailscale serve` certs would publish machine names in CT logs.
   posture_identity_collection_on = false
-  regional_routing_on            = false
+  # Classic failover between subnet routers, not regional routing (the old
+  # regional_routing_on = false). One router (the NAS) today, so it changes nothing.
+  route_selection = "active-passive-failover"
 }
 
 # All tailnet DNS goes to blocky (it forwards local zones to UniFi itself), reached through
