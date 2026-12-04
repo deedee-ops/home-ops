@@ -210,8 +210,8 @@ so compose will not create them and `up` would fail.
 ### rustdesk
 
 Writes the RustDesk server keypair (`id_ed25519`, `id_ed25519.pub`) into
-`<DATA_DOCKER_DIR>/rustdesk`, owned by the container user. The stack itself is deployed by
-Arcane; seeding the keys first makes `hbbs` reuse the identity every client already pins
+`<DATA_DOCKER_DIR>/rustdesk`, owned by the container user. It runs before the `docker` role,
+which starts the stack, so `hbbs` reuses the identity every client already pins
 (`-k _`) instead of generating a new one. Take them from the old server's data directory
 the first time, and keep them in the vault.
 
