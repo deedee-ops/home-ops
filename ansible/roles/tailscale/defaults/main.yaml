@@ -35,12 +35,6 @@ tailscale_ssh_only: false
 tailscale_ssh_port: 22
 tailscale_ssh_interface: tailscale0
 
-# `tailscale serve` TCP forwards, tailnet port -> local target. Only reachable from the
-# tailnet, and only by whoever the policy grants that port to.
-#   tailscale_serve_tcp:
-#     3553: 127.0.0.1:3553
-tailscale_serve_tcp: {}
-
 # Debian family only - see tasks/repository/Debian.yaml.
 tailscale_apt_repo_uri: "https://pkgs.tailscale.com/stable/{{ ansible_facts['distribution'] | lower }}"
 tailscale_apt_repo_suite: "{{ ansible_facts['distribution_release'] }}"
