@@ -142,10 +142,11 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
 - mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000,
   `tailscale serve` tcp/3553 -> loopback arcane-agent, ssh only over the tailnet: day-zero run against the public IP,
-  later runs from a tailnet device with `-e vps_host=mandark`; break-glass = DO Recovery Console), `traefik-vps` = pure
-  L4: `:443` TLS passthrough + PROXY v2 -> `192.168.42.31:8443` over the tailnet, `:80` redirect. RustDesk hbbs/hbbr
-  there too (keypair in ansible vault). Policy: `tag:edge` may reach only `192.168.42.31:tcp/8443` (policy `tests`
-  enforce it).
+  later runs from a tailnet device with `-e vps_host=mandark`; LAN hosts off the tailnet jump through the NAS (`ssh
+  mandark-nas` = ProxyJump nas -> 100.113.15.15, needs TrueNAS SSH "Allow TCP Port Forwarding"); break-glass = DO
+  Recovery Console), `traefik-vps` = pure L4: `:443` TLS passthrough + PROXY v2 -> `192.168.42.31:8443` over the
+  tailnet, `:80` redirect. RustDesk hbbs/hbbr there too (keypair in ansible vault). Policy: `tag:edge` may reach only
+  `192.168.42.31:tcp/8443` (policy `tests` enforce it).
 - envoy-external has two HTTPS ports on purpose: `:8443` (`https-proxy`, `https-id-proxy`) requires the PROXY v2
   header and is only for traefik; `:443` takes no PROXY header and serves LAN clients that hit `.31` directly (UniFi
   DNS resolves external-only hosts to `.31`). One port with an optional header let any LAN client forge its address.
