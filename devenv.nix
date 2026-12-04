@@ -182,6 +182,13 @@ in
           talosctl
         ];
       };
+      lint-secrets = {
+        enable = true;
+        entry = "./scripts/lint-secrets.sh";
+        always_run = true;
+        pass_filenames = false;
+        extraPackages = [ pkgs.gitleaks ];
+      };
       lint-yaml-language-server = {
         enable = true;
         entry = "./scripts/lint-yaml-language-server.sh";
