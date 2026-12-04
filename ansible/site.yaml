@@ -1,5 +1,53 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/playbook
+# Secrets never live in git: each group reads its KV entry from OpenBao on the control node.
+- name: Load secrets from OpenBao
+  hosts: all
+  gather_facts: false
+  become: false
+  tags:
+    - always
+  tasks:
+    - name: Assert VAULT_TOKEN is set
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'VAULT_TOKEN') | length > 0
+        fail_msg: VAULT_TOKEN is empty - secrets are read from {{ openbao_addr }} at provision time
+        quiet: true
+      delegate_to: localhost
+      run_once: true
+
+    - name: Read the group secrets
+      ansible.builtin.command:
+        argv:
+          - bao
+          - kv
+          - get
+          - -format=json
+          - "{{ openbao_secrets_path }}"
+      environment:
+        VAULT_ADDR: "{{ openbao_addr }}"
+        VAULT_TOKEN: "{{ lookup('env', 'VAULT_TOKEN') }}"
+      delegate_to: localhost
+      register: openbao_read
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    # stderr is bao's own error message and carries no secret values
+    - name: Assert the secrets were read
+      ansible.builtin.assert:
+        that:
+          - openbao_read.rc == 0
+        fail_msg: "bao kv get {{ openbao_secrets_path }} failed: {{ openbao_read.stderr }}"
+        quiet: true
+
+    - name: Keep the group secrets
+      ansible.builtin.set_fact:
+        openbao_secrets: "{{ (openbao_read.stdout | from_json).data.data }}"
+      no_log: true
+
 - name: Detect the connection user
   hosts: vps
   gather_facts: false

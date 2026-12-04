@@ -337,10 +337,10 @@ Three secrets reach the Pi at provision time and never at runtime:
   the `envconsul`/`bao` pattern in `devenv.nix`. Requires `VAULT_TOKEN` in the
   environment; the role asserts on it.
 - `ups_cascade_nas_private_key` — the private key authorised for
-  `truenas_admin@nas-k8s.internal`. Stored as `vault_ups_cascade_nas_private_key` in
-  `inventory/group_vars/nut/vault.yaml` and mapped to its real name in
-  `group_vars/nut/main.yaml`, following the same `vault_`-prefix convention as
-  the `nut` passwords. The role asserts it is set and writes it to
+  `truenas_admin@nas-k8s.internal`. Stored as `UPS_CASCADE_NAS_PRIVATE_KEY` in
+  OpenBao `deedee/ansible/nut` (read by the first play of `site.yaml`) and mapped
+  to its real name in `group_vars/nut/main.yaml`, like the `nut` passwords. The
+  role asserts it is set and writes it to
   `/var/lib/ups-cascade/.ssh/id_ed25519` (0600). The matching public key and the
   passwordless sudo rule for `midclt call system.shutdown` are configured on the
   TrueNAS side by hand.
@@ -425,7 +425,7 @@ None of these can be checked from the repo, and each fails silently:
    flawless shutdown that needs four power buttons pressed is a poor outcome.
    Confirmed working 2026-08-09: all four booted unattended after the bank was
    re-energised.
-5. The NAS accepts the vaulted key and the sudo rule. Note `system.shutdown`
+5. The NAS accepts the provisioned key and the sudo rule. Note `system.shutdown`
    takes a **mandatory reason** since TrueNAS 25.04, and plain `midclt call`
    returns a job id and exits 0 even when the job then fails validation — hence
    `-j` in `ups_cascade_nas_shutdown_cmd`.
