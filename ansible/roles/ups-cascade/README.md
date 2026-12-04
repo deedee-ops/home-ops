@@ -345,6 +345,15 @@ Three secrets reach the Pi at provision time and never at runtime:
   passwordless sudo rule for `midclt call system.shutdown` are configured on the
   TrueNAS side by hand.
 
+The NAS **host** key is not a secret: `ups_cascade_nas_host_key` in
+`group_vars/nut/main.yaml` pins it, the role writes it as the whole
+`/var/lib/ups-cascade/.ssh/known_hosts` on every run, and the orchestrator
+connects with `StrictHostKeyChecking=yes`. Its first ssh to the NAS happens mid
+power cut, so it must not trust whatever key answers then. Changing
+`ups_cascade_nas_host` or reinstalling TrueNAS means updating the pin
+(`ssh-keyscan -t ed25519 <host>`, fingerprint checked on the NAS console with
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
+
 The Pi therefore holds cluster-admin, Talos `os:admin` and NAS shutdown rights.
 It is the most privileged host on the network, and that is the standing cost of
 this design.
