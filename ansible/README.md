@@ -343,6 +343,7 @@ also deploys `scripts/talos-shutdown.sh`, which it invokes with `--ups`.
 | `ups_cascade_nas_user` | `truenas_admin` | SSH account on the NAS |
 | `ups_cascade_nas_shutdown_cmd` | `sudo midclt call system.shutdown` | Run over SSH |
 | `ups_cascade_nas_private_key` | — | SSH key for the NAS, from `UPS_CASCADE_NAS_PRIVATE_KEY` |
+| `ups_cascade_nas_host_key` | — | Pinned `<type> <base64>` host key of the NAS, written as `known_hosts` |
 
 Paths (`/var/lib/ups-cascade`, `/usr/local/lib/ups-cascade`, `/etc/ups-cascade`) and the
 Ceph namespace are constants in the tasks and in `ups_cascade.py`, not variables.
