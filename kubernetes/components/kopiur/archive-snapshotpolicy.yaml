@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: ${APP}-archive
+spec:
+  compression:
+    compressor: zstd
+  identity:
+    username: ${APP}
+  mover:
+    cache:
+      capacity: ${KOPIUR_CACHE_CAPACITY:=4Gi}
+      mode: Persistent
+      storageClassName: openebs-hostpath
+    securityContext:
+      runAsUser: ${KOPIUR_PUID:=1000}
+      runAsGroup: ${KOPIUR_PGID:=1000}
+  repositories:
+    - kind: ClusterRepository
+      name: archive
+  retention:
+    keepDaily: 14
+    keepWeekly: 8
+    keepMonthly: 12
+  sources:
+    - pvc:
+        name: ${APP}
+  staging:
+    storageClassName: ${KOPIUR_STAGING_STORAGECLASS:=null}
+    accessModes: ${KOPIUR_STAGING_ACCESSMODES:=[]}
+    timeout: ${KOPIUR_STAGING_TIMEOUT:=10m}
+  verification:
+    deep:
+      schedule:
+        cron: H 5 1 * *
+    quick:
+      schedule:
+        cron: H 3 */3 * *
+  volumeSnapshotClassName: ${KOPIUR_SNAPSHOTCLASS:=csi-ceph-blockpool}

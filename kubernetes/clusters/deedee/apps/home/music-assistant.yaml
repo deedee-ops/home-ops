@@ -13,7 +13,21 @@ spec:
     - name: rook-ceph-cluster
       namespace: rook-ceph
   interval: 1h
-  patches: []
+  patches:
+    - target:
+        group: kopiur.home-operations.com
+        kind: SnapshotPolicy
+        name: .+-archive
+      patch: |-
+        apiVersion: kopiur.home-operations.com/v1alpha1
+        kind: SnapshotPolicy
+        metadata:
+          name: _
+        spec:
+          files:
+            ignoreRules:
+              - /lost+found
+              - /.cache/
   path: ./kubernetes/apps/home/music-assistant
   postBuild:
     substitute:

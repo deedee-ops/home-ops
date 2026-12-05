@@ -19,7 +19,21 @@ spec:
       name: forgejo
       namespace: forgejo-system
   interval: 1h
-  patches: []
+  patches:
+    - target:
+        group: kopiur.home-operations.com
+        kind: SnapshotPolicy
+        name: .+-archive
+      patch: |-
+        apiVersion: kopiur.home-operations.com/v1alpha1
+        kind: SnapshotPolicy
+        metadata:
+          name: _
+        spec:
+          files:
+            ignoreRules:
+              - /lost+found
+              - /indexers/
   path: ./kubernetes/apps/forgejo-system/forgejo
   postBuild:
     substitute:

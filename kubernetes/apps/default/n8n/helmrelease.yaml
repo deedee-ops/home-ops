@@ -24,11 +24,12 @@ spec:
               repository: ghcr.io/n8n-io/n8n
               tag: stable@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
             env:
-              DB_SQLITE_POOL_SIZE: "1000"
+              DB_SQLITE_POOL_SIZE: "4"
               DB_SQLITE_VACUUM_ON_STARTUP: "true"
               EXECUTIONS_DATA_MAX_AGE: "168" # hours - 7 days
               EXECUTIONS_DATA_PRUNE: "true"
               EXECUTIONS_DATA_PRUNE_MAX_COUNT: "1000"
+              EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
               GENERIC_TIMEZONE: &tz Europe/Warsaw
               N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
               N8N_DIAGNOSTICS_ENABLED: "false"
