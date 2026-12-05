@@ -24,6 +24,26 @@ spec:
   interval: 1h
   patches:
     - target:
+        group: kopiur.home-operations.com
+        kind: SnapshotPolicy
+        name: .+-archive
+      patch: |-
+        $patch: delete
+        apiVersion: kopiur.home-operations.com/v1alpha1
+        kind: SnapshotPolicy
+        metadata:
+          name: _
+    - target:
+        group: kopiur.home-operations.com
+        kind: SnapshotSchedule
+        name: .+-archive
+      patch: |-
+        $patch: delete
+        apiVersion: kopiur.home-operations.com/v1alpha1
+        kind: SnapshotSchedule
+        metadata:
+          name: _
+    - target:
         group: helm.toolkit.fluxcd.io
         kind: HelmRelease
       patch: |-
@@ -50,7 +70,6 @@ spec:
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_ACCESSMODES: ReadWriteMany
       KOPIUR_CAPACITY: 50Gi
-      KOPIUR_REPOSITORY: nas-ephemeral
       KOPIUR_SCHEDULE: "0 1 * * *"
       KOPIUR_SNAPSHOTCLASS: csi-ceph-filesystem
       KOPIUR_STAGING_ACCESSMODES: '["ReadOnlyMany"]'
