@@ -78,7 +78,7 @@ resources:
         just log fatal "Failed to get the external-secrets OpenBao token" "stage" "$0"; \
     fi; \
     export ESO_VAULT_TOKEN; \
-    if ! just template kubernetes "{{ bootstrap_dir }}/resources.yaml.j2" | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
+    if ! minijinja-cli --strict "{{ bootstrap_dir }}/resources.yaml.j2" | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
         just log fatal "Failed to apply resources" "stage" "$0"; \
     fi;
 
