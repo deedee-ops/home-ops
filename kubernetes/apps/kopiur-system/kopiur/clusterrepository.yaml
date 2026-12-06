@@ -7,6 +7,9 @@ metadata:
 spec:
   allowedNamespaces:
     all: true
+  catalog:
+    periodicRefresh: true
+    refreshInterval: 24h
   backend:
     s3:
       auth:
@@ -52,6 +55,9 @@ metadata:
 spec:
   allowedNamespaces:
     all: true
+  catalog:
+    periodicRefresh: true
+    refreshInterval: 24h
   backend:
     s3:
       auth:
