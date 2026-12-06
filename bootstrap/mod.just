@@ -74,9 +74,27 @@ namespaces:
 [doc('Apply Kubernetes resources')]
 resources:
     just log info "Running stage..." "stage" "$0"
+    if ! ESO_VAULT_TOKEN="$(just bootstrap eso-token)"; then \
+        just log fatal "Failed to get the external-secrets OpenBao token" "stage" "$0"; \
+    fi; \
+    export ESO_VAULT_TOKEN; \
     if ! just template kubernetes "{{ bootstrap_dir }}/resources.yaml.j2" | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
         just log fatal "Failed to apply resources" "stage" "$0"; \
     fi;
+
+# Prints the external-secrets OpenBao token: the one in the cluster while it is valid and carries the eso policy,
+# otherwise a new one from the "eso" token role (docker/openbao/README.md).
+[private]
+eso-token:
+    old="$({{ kubectl_cmd }} -n external-secrets get secret openbao-secret -o jsonpath='{.data.token}' 2>/dev/null \
+        | base64 -d || true)"; \
+    if [[ -n "$old" ]] && VAULT_TOKEN="$old" bao token lookup -format=json 2>/dev/null \
+        | jq -e '.data.policies | index("eso")' >/dev/null; then \
+        printf '%s' "$old"; \
+    else \
+        just log info "Minting a new external-secrets OpenBao token" "stage" "resources" >&2; \
+        bao token create -role=eso -ttl=87600h -display-name=external-secrets -field=token; \
+    fi
 
 [doc('Apply Helmfile CRDs')]
 crds:

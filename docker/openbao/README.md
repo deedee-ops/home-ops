@@ -58,3 +58,38 @@ path "/sys/metrics" {
 EOF
 bao token create -orphan -ttl=87600h -policy=metrics
 ```
+
+## Tokens
+
+Policies live in `policies/`, written with the OIDC admin login. Two long-lived tokens exist besides the metrics one:
+
+| Token | Policy | Where it lives |
+| --- | --- | --- |
+| devenv `VAULT_TOKEN` | `devenv` | KeePassXC (secretspec) |
+| external-secrets | `eso` | `external-secrets/openbao-secret`, minted by `just bootstrap resources` |
+
+```bash
+# the server keeps the 768h default max_lease_ttl (config.hcl sets none): raise it for token auth only
+bao auth tune -max-lease-ttl=87600h token/
+
+bao policy write devenv docker/openbao/policies/devenv.hcl
+bao policy write eso docker/openbao/policies/eso.hcl
+
+# orphan: revoking the devenv token that minted it does not take the cluster's token with it
+bao write auth/token/roles/eso allowed_policies=eso orphan=true renewable=false
+
+# the devenv token
+bao token create -orphan -policy=devenv -ttl=8760h -display-name=devenv
+```
+
+external-secrets checks its token but never renews it, so it gets a fixed 10 year TTL instead of a period. Without the
+tune above every TTL is silently capped at 768h, and the cluster loses its secrets a month later; check `expire_time`
+with `bao token lookup -accessor <accessor>` after minting.
+
+`just bootstrap resources` keeps the current external-secrets token while it is valid and carries the `eso` policy,
+and mints a new one otherwise. To rotate it, revoke the old one and re-run the stage:
+
+```bash
+bao token revoke -accessor <accessor>
+just bootstrap resources
+```
