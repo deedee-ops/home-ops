@@ -29,7 +29,9 @@ borg_base_directory: /config/nas/borg
 encryption_passphrase: "${BORGMATIC_NAS_ENCRYPTION_PASSPHRASE}"
 retries: 5
 compression: auto,zstd
-ssh_command: ssh -i /config/nas/ssh.key -o StrictHostKeyChecking=no
+ssh_command: >-
+  ssh -i /config/nas/ssh.key -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile=/etc/ssh/borgbase_known_hosts
 lock_wait: 5
 archive_name_format: 'nas-{now:%Y-%m-%d-%H%M%S}'
 
