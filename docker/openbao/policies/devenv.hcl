@@ -1,4 +1,4 @@
-# devenv VAULT_TOKEN: envconsul (deedee/talos, deedee/kubernetes), ansible (deedee/ansible/<group>),
+# devenv VAULT_TOKEN: envconsul (deedee/talos), ansible (deedee/ansible/<group>),
 # ups-cascade (deedee/talos). Read only - secrets are written through the OIDC admin login.
 path "deedee/data/*" {
   capabilities = ["read"]
