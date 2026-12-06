@@ -23,6 +23,8 @@ services:
         target: /etc/borgmatic.d/homelab.yaml
       - source: nas
         target: /etc/borgmatic.d/nas.yaml
+      - source: borgbase-known-hosts
+        target: /etc/ssh/borgbase_known_hosts
     volumes:
       - /mnt/fast:/mnt/fast:ro
       - type: bind
@@ -38,3 +40,5 @@ configs:
     file: ./config/homelab.yaml
   nas:
     file: ./config/nas.yaml
+  borgbase-known-hosts:
+    file: ./config/borgbase_known_hosts

@@ -1,0 +1,9 @@
+# BorgBase host keys, shared by every repo of a region (EU / US), pinned 2026-12-06.
+# A new repo needs no change; only a BorgBase host key rotation does (borgmatic then logs
+# "Host key verification failed"): ssh-keyscan <repo-id>.repo.borgbase.com
+*.repo.borgbase.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHYDOAh9uJnuVsYEZHDORpMbLHPWUoNSFTA84/Q4U/d99rDp2LE4Kr+kHHpuR6IXOSpoiTAg500CX+Q6IWJybHE=
+*.repo.borgbase.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOstKfBbwVOYQh3J7X4nzd6/VYgLfaucP9z5n4cpSzcZAOKGh6jH8e1mhQ4YupthlsdPKyFFZ3pKo4mTaRRuiJo=
+*.repo.borgbase.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGU0mISTyHBw9tBs6SuhSq8tvNM8m9eifQxM+88TowPO
+*.repo.borgbase.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMS3185JdDy7ffnr0nLWqVy8FaAQeVh1QYUSiNpW5ESq
+*.repo.borgbase.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC6r8zHXR11Xja/o7HLIlrfo1L9i6RR1NDJUQB93hsVcD0Vh+rZB2yqHPt3xpgEGbKfxBaELcENms/GB1QgBJXLBSNwk7+0xaGTTYJWasyy9KMP6W51KkM97pCy3INzdZBT5jpY5awbSuns6ekcl5UALGroAkXnDMzgWLE7DyAp1ZNdcRYGzT7lPFFxfyczDkTeNBoNwFdqheZLO+LcX80Ds4H2Maj/04lfzVXDWShdvEPH04pazzcxidUysqNOc5MNMCqTmzLw8aiUZuc4k7MubpQ/soRPSVOq6iPB+Aw47fBzzpB0/I5Z6cAANNY0pRYbjyFZHIPcMKYIZLgbcWuj
+*.repo.borgbase.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCwHsO5g7kAEpqcK4bpHCUKYV1cKCUNwVEVsDQyfj7N8L92E21n+aEhIX2Nh/kFs1W9D/pgsWQBAbco9e/ORuagHrO8hUQtbda5Z31PAo4eipwP17VQr5rF3seaJJNFV72v89PGwMOWQwvoJte+yngC6PYGKJ+w63SRtflihAmf4xa5Tci/f6jbX6t32m2F3bnephVzQO6anGXvGPR8QYQXzSu/27+LaKnLd2Kugb1Ytbo0+6kioa60HWejIZ/mCrCHXYpi0jAllaYEuAsTqFWf/OFUHrKWwRAJD0TV43O1++vLlxY85oQxIgc4oUbm93dXmDBssrTnqqq2jqonteUr
