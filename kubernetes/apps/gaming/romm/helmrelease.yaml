@@ -17,11 +17,32 @@ spec:
           glance/name: RomM
           glance/icon: di:romm
           glance/url: https://romm.${ROOT_DOMAIN}
+        initContainers:
+          run-dir:
+            image:
+              repository: ghcr.io/home-operations/busybox
+              tag: 1.38.0@sha256:ff88728f0d5fe50a9984f6cc04d7d1185590b628f29ef4e6a3ec8cae7169e0c8
+            command:
+              - mkdir
+              - -p
+              - /scratch/run
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 8Mi
+              limits:
+                memory: 32Mi
         containers:
           app:
             image:
               repository: ghcr.io/rommapp/romm
-              tag: 5.4.1@sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf
+              tag: 5.5.1@sha256:9cf791699654b73f94de5bb4d2433561023f2038738e9b484fe531a54980264b
             env:
               DISABLE_USERPASS_LOGIN: "true"
               DISABLE_DOWNLOAD_ENDPOINT_AUTH: "true"
@@ -215,5 +236,9 @@ spec:
                 subPath: home
               - path: /romm/config
                 subPath: config
+              - path: /run
+                subPath: run
               - path: /tmp
                 subPath: tmp
+            run-dir:
+              - path: /scratch
