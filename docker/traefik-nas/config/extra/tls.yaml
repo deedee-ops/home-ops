@@ -5,7 +5,3 @@ tls:
     default:
       defaultGeneratedCert:
         resolver: openbao-ecdsa
-  options:
-    rsa-kex:
-      maxVersion: VersionTLS12
-      minVersion: VersionTLS12
