@@ -9,6 +9,10 @@ spec:
   issuerRef:
     name: openbao
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   commonName: smtp-relay.network.svc.cluster.local
   dnsNames:
     - smtp-relay.network.svc.cluster.local
