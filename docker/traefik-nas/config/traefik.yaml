@@ -46,15 +46,6 @@ certificatesResolvers:
       httpChallenge:
         entryPoint: http
       keyType: EC384
-  openbao-rsa:
-    acme:
-      storage: /certs/openbao-rsa.json
-      caServer: 'https://openbao/v1/pki_fallback_int_traefik/acme/directory'
-      caCertificates:
-        - /openbao-internal.pem
-      httpChallenge:
-        entryPoint: http
-      keyType: RSA4096
 
 metrics:
   prometheus:
