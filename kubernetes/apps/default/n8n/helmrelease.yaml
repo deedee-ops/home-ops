@@ -122,6 +122,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       labels:
+        egress.cilium.io/ai: "true"
         egress.cilium.io/auth: "true"
         egress.cilium.io/smtp-relay: "true"
       securityContext:
