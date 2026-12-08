@@ -22,12 +22,6 @@
       registryUrls: ["https://registry.opentofu.org"],
     },
     {
-      description: "borgmatic 2.2.1 re-runs every action `retries` times even on success (#1399); skip it, 2.2.2 has the fix",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["ghcr.io/borgmatic-collective/borgmatic"],
-      allowedVersions: "!/^2\\.2\\.1$/",
-    },
-    {
       description: "karakeep-chrome: tags are `<chrome version>-r<revision>` (plus per-arch `-amd64`/`-arm64`)",
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/karakeep-app/karakeep-chrome"],
