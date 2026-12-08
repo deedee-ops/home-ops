@@ -9,6 +9,10 @@ spec:
   issuerRef:
     name: openbao
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   commonName: "${ROOT_DOMAIN}"
   dnsNames:
     - "${ROOT_DOMAIN}"
