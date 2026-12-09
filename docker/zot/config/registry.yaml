@@ -39,7 +39,9 @@ http:
         defaultPolicy:
           - read
         policies:
-          - groups:
+          - users:
+              - ajgon
+            groups:
               - admins
             actions:
               - read
