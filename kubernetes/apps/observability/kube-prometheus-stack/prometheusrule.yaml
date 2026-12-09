@@ -47,3 +47,137 @@ spec:
               OpenBao vault instance is sealed on {{ $labels.instance }}
                 VALUE = {{ $value }}
                 LABELS = {{ $labels }}
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nutpi-rules
+spec:
+  groups:
+    - name: nutpi.rules
+      rules:
+        - alert: NutPiDown
+          expr: up{job="node-exporter",node="nutpi"} == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: nutpi (UPS controller) is not reachable, the UPS cascade state is unknown.
+        - alert: NutPiServiceDown
+          expr: >-
+            node_systemd_unit_state{node="nutpi",state="active",name=~"nut-server.service|nut-monitor.service|nut-driver@.+[.]service|ups-cascade.service|ups-cascade-route.service|ups-cascade-check.timer"}
+            == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.name }} is not active on nutpi."
+        - alert: UpsCascadeCheckFailing
+          expr: ups_cascade_check_success{node="nutpi"} == 0
+          for: 90m
+          labels:
+            severity: critical
+          annotations:
+            summary: "UPS cascade check {{ $labels.check }} is failing on nutpi."
+            description: The UPS cascade may not be able to shut the homelab down (see the alert labels).
+        - alert: UpsCascadeCheckStale
+          expr: >-
+            (up{job="node-exporter",node="nutpi"} == 1)
+            unless on (node) (time() - ups_cascade_check_timestamp_seconds{node="nutpi"} < 3 * 3600)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The UPS cascade check on nutpi has not reported for 3 hours.
+        - alert: UpsCascadeCertExpiringSoon
+          expr: ups_cascade_cert_expiry_timestamp_seconds{node="nutpi"} - time() < 30 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.file }} {{ $labels.cert }} cert on nutpi expires in {{ $value | humanizeDuration }}."
+        - alert: UpsCascadeCertExpiring
+          expr: ups_cascade_cert_expiry_timestamp_seconds{node="nutpi"} - time() < 7 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.file }} {{ $labels.cert }} cert on nutpi expires in {{ $value | humanizeDuration }}."
+        - alert: NutPiUnderVoltage
+          expr: rpi_throttled{node="nutpi",flag="under_voltage",when="since_boot"} == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: nutpi has seen under-voltage since its last boot.
+            description: >-
+              The Pi firmware saw the supply drop below about 4.63 V. Check the power supply, its cable and
+              what draws from the USB ports. The flag stays set until the next reboot.
+        - alert: NutPiThrottleFlagsStale
+          expr: >-
+            (up{job="node-exporter",node="nutpi"} == 1)
+            unless on (node) (time() - rpi_throttled_timestamp_seconds{node="nutpi"} < 600)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The under-voltage flags on nutpi have not been read for 10 minutes.
+        - alert: UpsOnBattery
+          expr: nut_ups_status{node="nutpi",flag="OB"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UPS {{ $labels.ups }} is on battery."
+            description: The UPS cascade starts shutting the homelab down after its ride-through window.
+        - alert: UpsOverload
+          expr: nut_ups_status{node="nutpi",flag="OVER"} == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "UPS {{ $labels.ups }} reports an overload."
+        - alert: UpsReplaceBattery
+          expr: nut_ups_status{node="nutpi",flag="RB"} == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UPS {{ $labels.ups }} asks for its battery to be replaced."
+        - alert: UpsLoadHigh
+          expr: avg_over_time(nut_ups_load_percent{node="nutpi"}[1h]) > 60
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "UPS {{ $labels.ups }} load averaged {{ $value | humanize }}% over the last hour."
+            description: The cascade budget assumes about 40-50% load; more load means less runtime.
+        - alert: UpsRuntimeMarginLow
+          expr: >-
+            quantile_over_time(0.5, nut_battery_runtime_seconds{node="nutpi"}[6h]) <= 360
+            and min_over_time(nut_battery_charge_percent{node="nutpi"}[6h]) == 100
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "UPS {{ $labels.ups }} estimates only {{ $value | humanizeDuration }} of runtime at full charge."
+            description: >-
+              The firmware raises low battery at 300 s, and the cascade needs the runtime to drain the nodes and
+              shut down the NAS. Check the load and the battery.
+        - alert: NutUpsUnavailable
+          expr: nut_ups_up{node="nutpi"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "upsd on nutpi does not answer for UPS {{ $labels.ups }}."
+            description: Without UPS data the cascade cannot see a power outage.
+        - alert: NutUpsMetricsStale
+          expr: >-
+            (up{job="node-exporter",node="nutpi"} == 1)
+            unless on (node) (time() - nut_ups_timestamp_seconds{node="nutpi"} < 600)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The UPS readings on nutpi have not been updated for 10 minutes.

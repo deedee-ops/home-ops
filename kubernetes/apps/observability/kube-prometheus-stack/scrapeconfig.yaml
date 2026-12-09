@@ -22,6 +22,25 @@ spec:
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: ScrapeConfig
 metadata:
+  name: node-exporter-nutpi
+spec:
+  scheme: HTTP
+  staticConfigs:
+    - targets:
+        - nutpi.internal:9100
+  metricsPath: /metrics
+  relabelings:
+    - action: replace
+      targetLabel: job
+      replacement: node-exporter
+    - action: replace
+      targetLabel: node
+      replacement: nutpi
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/scrapeconfig_v1alpha1.json
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
   name: smartctl-exporter
 spec:
   scheme: HTTP
