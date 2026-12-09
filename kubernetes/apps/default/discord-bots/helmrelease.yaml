@@ -82,7 +82,7 @@ spec:
           type: RuntimeDefault
     persistence:
       db-data:
-        existingClaim: discord-bots
+        existingClaim: discord-bots-db
         advancedMounts:
           fix-tweet-bot:
             db:
