@@ -46,6 +46,7 @@ spec:
               PAPERLESS_DATE_PARSER_LANGUAGES: "pl+en"
               PAPERLESS_DB_OPTIONS: "timeout=60"
               PAPERLESS_DISABLE_REGULAR_LOGIN: "false"
+              PAPERLESS_EMAIL_TASK_CRON: "disable"
               PAPERLESS_EXPORT_DIR: &export "/data/export"
               PAPERLESS_MEDIA_ROOT: &media "/data/media"
               PAPERLESS_OCR_MODE: "auto"
