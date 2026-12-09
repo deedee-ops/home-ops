@@ -1,0 +1,6 @@
+# Managed by Ansible.
+{% set args = ['--collector.textfile.directory=' ~ node_exporter_textfile_directory] %}
+{% if node_exporter_systemd_unit_include %}
+{%   set args = args + ['--collector.systemd', '--collector.systemd.unit-include=' ~ node_exporter_systemd_unit_include] %}
+{% endif %}
+ARGS="{{ args | join(' ') }}"

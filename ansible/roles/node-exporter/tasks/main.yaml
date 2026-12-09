@@ -1,0 +1,127 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Install the node exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+
+- name: Keep the textfile directory on tmpfs across reboots
+  ansible.builtin.template:
+    src: textfile-tmpfiles.conf.j2
+    dest: /etc/tmpfiles.d/prometheus-node-exporter-textfile.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the textfile directory
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Remove textfiles left in the Debian default directory
+  ansible.builtin.file:
+    path: "/var/lib/prometheus/node-exporter/{{ item }}"
+    state: absent
+  loop:
+    - rpi_throttled.prom
+    - nut_ups.prom
+    - ups_cascade.prom
+  when: node_exporter_textfile_directory != '/var/lib/prometheus/node-exporter'
+
+- name: Configure the node exporter
+  ansible.builtin.template:
+    src: prometheus-node-exporter.j2
+    dest: /etc/default/prometheus-node-exporter
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node exporter
+
+- name: Enable and start the node exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started
+
+- name: Create the node exporter script directory
+  ansible.builtin.file:
+    path: /usr/local/lib/node-exporter
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: node_exporter_rpi_throttled | bool or node_exporter_nut_ups | length > 0
+
+- name: Publish the Raspberry Pi throttling flags
+  when: node_exporter_rpi_throttled | bool
+  block:
+    - name: Install the throttling flags script
+      ansible.builtin.copy:
+        src: rpi-throttled
+        dest: /usr/local/lib/node-exporter/rpi-throttled
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the throttling flags units
+      ansible.builtin.template:
+        src: "rpi-throttled.{{ item }}.j2"
+        dest: "/etc/systemd/system/rpi-throttled.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - service
+        - timer
+
+    - name: Enable and start the throttling flags timer
+      ansible.builtin.systemd_service:
+        name: rpi-throttled.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Publish the throttling flags now
+      ansible.builtin.systemd_service:
+        name: rpi-throttled.service
+        state: started
+      when: not ansible_check_mode
+
+- name: Publish the NUT UPS readings
+  when: node_exporter_nut_ups | length > 0
+  block:
+    - name: Install the UPS readings script
+      ansible.builtin.copy:
+        src: nut-ups
+        dest: /usr/local/lib/node-exporter/nut-ups
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the UPS readings units
+      ansible.builtin.template:
+        src: "nut-ups.{{ item }}.j2"
+        dest: "/etc/systemd/system/nut-ups.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - service
+        - timer
+
+    - name: Enable and start the UPS readings timer
+      ansible.builtin.systemd_service:
+        name: nut-ups.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Publish the UPS readings now
+      ansible.builtin.systemd_service:
+        name: nut-ups.service
+        state: started
+      when: not ansible_check_mode

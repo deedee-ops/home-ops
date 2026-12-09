@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the readings of UPS {{ node_exporter_nut_ups }} every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

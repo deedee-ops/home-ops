@@ -1,0 +1,3 @@
+# Managed by Ansible. The textfile collector's directory lives on tmpfs: the timers rewrite
+# their files every minute, which should not wear the SD card.
+d {{ node_exporter_textfile_directory }} 0755 root root -

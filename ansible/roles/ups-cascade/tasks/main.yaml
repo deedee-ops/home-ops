@@ -12,6 +12,16 @@
   become: false
   run_once: true
 
+- name: Assert the cascade declares FSD before the driver raises LB
+  ansible.builtin.assert:
+    that:
+      - ups_cascade_fsd_charge | int > nut_battery_charge_low | default(0) | int
+    fail_msg: >-
+      ups_cascade_fsd_charge ({{ ups_cascade_fsd_charge }}) must be above nut_battery_charge_low
+      ({{ nut_battery_charge_low | default(0) }}) - otherwise LB fires first and upsmon shuts down
+      on its own
+    quiet: true
+
 - name: Assert the NAS host key is set
   ansible.builtin.assert:
     that:
@@ -57,7 +67,9 @@
       - jq
       - logrotate
       - openssh-client
+      - openssl
       - python3
+      - python3-yaml
     state: present
 
 - name: Create the directories
@@ -65,17 +77,37 @@
     path: "{{ item.path }}"
     state: directory
     owner: root
-    group: root
+    group: "{{ item.group | default('root') }}"
     mode: "{{ item.mode }}"
   loop:
     - path: /var/lib/ups-cascade
+      group: debug
       mode: "0750"
     - path: /var/lib/ups-cascade/.ssh
       mode: "0700"
     - path: /usr/local/lib/ups-cascade
       mode: "0755"
     - path: /etc/ups-cascade
+      group: debug
       mode: "0750"
+
+- name: Find the event log and state files
+  ansible.builtin.find:
+    paths: /var/lib/ups-cascade
+    patterns:
+      - events.jsonl*
+      - state.json
+  register: ups_cascade_data_files
+
+- name: Restrict the event log and state files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: debug
+    mode: "0640"
+  loop: "{{ ups_cascade_data_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
 
 - name: Install talosctl
   ansible.builtin.get_url:
@@ -176,7 +208,7 @@
     src: ups-cascade.env.j2
     dest: /etc/ups-cascade/ups-cascade.env
     owner: root
-    group: root
+    group: debug
     mode: "0640"
   notify: Restart ups-cascade
 
@@ -195,6 +227,23 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: Create the journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep the journal across reboots
+  ansible.builtin.template:
+    src: journald.conf.j2
+    dest: /etc/systemd/journald.conf.d/50-ups-cascade.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
 
 - name: Assert the API VIP has next hops
   ansible.builtin.assert:
@@ -217,6 +266,8 @@
     - ups-cascade-route.service
     - ups-cascade.service
     - ups-cascade-recover.service
+    - ups-cascade-check.service
+    - ups-cascade-check.timer
   notify: Restart ups-cascade
 
 # NetworkManager owns the link on Raspberry Pi OS and drops routes it does not
@@ -249,3 +300,10 @@
     - ups-cascade-route.service
     - ups-cascade.service
     - ups-cascade-recover.service
+    - ups-cascade-check.timer
+
+- name: Check the credentials just written
+  ansible.builtin.systemd_service:
+    name: ups-cascade-check.service
+    state: started
+  when: not ansible_check_mode

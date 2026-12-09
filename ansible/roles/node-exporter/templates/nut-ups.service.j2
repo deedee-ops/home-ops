@@ -1,0 +1,14 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the readings of UPS {{ node_exporter_nut_ups }}
+After=nut-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/node-exporter/nut-ups {{ node_exporter_nut_ups }}
+Environment=TEXTFILE_DIR={{ node_exporter_textfile_directory }}
+Nice=10
+# Runs every minute: keep systemd's per-run start/finish lines out of the journal on the SD card,
+# while the script's own errors still land at warning.
+LogLevelMax=notice
+SyslogLevel=warning

@@ -9,9 +9,12 @@ rather than commenting this file.
 from __future__ import annotations
 
 import argparse
+import base64
 import errno
+import grp
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -33,6 +36,17 @@ NAS_SSH_KEY = STATE_DIR / ".ssh" / "id_ed25519"
 NAS_KNOWN_HOSTS = STATE_DIR / ".ssh" / "known_hosts"
 TALOS_SCRIPT = LIB_DIR / "talos-shutdown.sh"
 CEPH_NAMESPACE = "rook-ceph"
+DATA_MODE = 0o640
+DATA_GROUP = "debug"
+RECOVER_POLL = 300
+TEXTFILE = Path("/run/prometheus-node-exporter/ups_cascade.prom")
+TALOS_ROLES = ("os:admin", "os:operator")
+KUBE_PERMISSIONS = (
+    ("patch", "nodes", []),
+    ("list", "pods", ["--all-namespaces"]),
+    ("delete", "pods", ["--all-namespaces"]),
+    ("get", "cephclusters.ceph.rook.io", ["--namespace", CEPH_NAMESPACE]),
+)
 
 # Always name the credentials explicitly. Relying on the environment reaching the
 # subprocess cost a whole Phase 7 run: talosctl fell back to $HOME/.talos/config,
@@ -50,6 +64,19 @@ HANDOFF = "handoff"
 
 def iso_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def open_data(path: Path, flags: int) -> int:
+    fd = os.open(path, flags | os.O_WRONLY | os.O_CREAT, DATA_MODE)
+    try:
+        os.fchown(fd, -1, grp.getgrnam(DATA_GROUP).gr_gid)
+    except (KeyError, OSError):
+        pass
+    try:
+        os.fchmod(fd, DATA_MODE)
+    except OSError:
+        pass
+    return fd
 
 
 def env_str(name: str, default: str = "") -> str:
@@ -165,7 +192,7 @@ class EventLog:
 
     def _append(self, record: dict) -> None:
         line = json.dumps(record, separators=(",", ":"), sort_keys=False)
-        with open(self.path, "a", encoding="utf-8") as handle:
+        with os.fdopen(open_data(self.path, os.O_APPEND), "a", encoding="utf-8") as handle:
             handle.write(line + "\n")
             handle.flush()
             os.fsync(handle.fileno())
@@ -195,10 +222,17 @@ class State:
             except (OSError, ValueError):
                 pass
 
+    def reload(self) -> None:
+        try:
+            self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data), encoding="utf-8")
+        with os.fdopen(open_data(tmp, os.O_TRUNC), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(self.data))
         os.replace(tmp, self.path)
 
     @property
@@ -259,11 +293,15 @@ class Cascade:
 
         self.proc: subprocess.Popen | None = None
         self.proc_buffer = b""
+        self.nas_begun = False
         self.nas_fired = False
+        self.nas_unreachable_logged = False
         self.nodes_down_escalated = False
         self.handoff_logged = False
         self.fsd_sent = False
         self.ups_unreachable_logged = False
+        self.recover_checked = time.monotonic()
+        self.recover_detail = ""
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -272,7 +310,9 @@ class Cascade:
     def reset_run(self) -> None:
         self.committed = False
         self.allow_abort = True
+        self.nas_begun = False
         self.nas_fired = False
+        self.nas_unreachable_logged = False
         self.nodes_down_escalated = False
         self.handoff_logged = False
         self.fsd_sent = False
@@ -330,6 +370,7 @@ class Cascade:
 
     def tick_idle(self, snap: dict, ob: bool) -> None:
         if not ob:
+            self.recover_if_pending(snap)
             return
         in_cooldown = (time.time() - self.state.last_abort) < self.cfg.abort_cooldown
         self.allow_abort = not in_cooldown
@@ -338,6 +379,26 @@ class Cascade:
         if in_cooldown:
             self.log.event("ride_through_skipped", snap, phase=RIDE_THROUGH)
             self.start_talos(snap)
+
+    def recover_if_pending(self, snap: dict) -> None:
+        if self.cfg.dry_run or (time.monotonic() - self.recover_checked) < RECOVER_POLL:
+            return
+        self.recover_checked = time.monotonic()
+        self.state.reload()
+        if not self.state.committed:
+            self.recover_detail = ""
+            return
+        ok, detail = nodes_ready(self.cfg, timeout=20)
+        if not ok:
+            if detail != self.recover_detail:
+                self.log.event("recover_waiting", snap, phase=IDLE, stage="nodes", detail=detail, source="monitor")
+                self.recover_detail = detail
+            return
+        self.log.event("recover_nodes_ready", snap, phase=IDLE, source="monitor")
+        if self.uncordon(snap):
+            self.state.committed = False
+            self.recover_detail = ""
+            self.log.event("recover_done", snap, phase=IDLE, source="monitor")
 
     def tick_ride_through(self, snap: dict, ob: bool) -> None:
         if not ob:
@@ -528,14 +589,25 @@ class Cascade:
         self.set_phase(NAS)
 
     def tick_nas(self, snap: dict, ob: bool) -> None:
-        if not self.nas_fired:
-            self.nas_fired = True
+        if not self.nas_begun:
+            self.nas_begun = True
             self.log.event("nas_begin", snap, phase=NAS, host=self.cfg.nas_host)
             if self.cfg.dry_run:
                 self.log.event("nas_shutdown_skipped", snap, phase=NAS, reason="dry_run")
                 self.log.event("nas_down", snap, phase=HANDOFF, reason="dry_run")
                 self.set_phase(HANDOFF)
                 return
+
+        if not self.nas_fired:
+            if not tcp_open(self.cfg.nas_host, SSH_PORT):
+                if not self.nas_unreachable_logged:
+                    self.nas_unreachable_logged = True
+                    self.log.event("nas_unreachable", snap, phase=NAS, host=self.cfg.nas_host)
+                if self.elapsed() >= self.cfg.nas_deadline:
+                    self.log.event("nas_timeout", snap, phase=HANDOFF, reason="unreachable")
+                    self.set_phase(HANDOFF)
+                return
+            self.nas_fired = True
             rc, out = run(self.nas_ssh_argv(), timeout=60)
             self.log.event("nas_shutdown_issued", snap, phase=NAS, rc=rc, output=out[:200])
             return
@@ -549,16 +621,7 @@ class Cascade:
             self.set_phase(HANDOFF)
 
     def nas_ssh_argv(self) -> list[str]:
-        return [
-            "ssh",
-            "-i", str(NAS_SSH_KEY),
-            "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=yes",
-            "-o", f"UserKnownHostsFile={NAS_KNOWN_HOSTS}",
-            "-o", "ConnectTimeout=10",
-            f"{self.cfg.nas_user}@{self.cfg.nas_host}",
-            self.cfg.nas_shutdown_cmd,
-        ]
+        return ["ssh"] + nas_ssh_options(self.cfg) + [self.cfg.nas_shutdown_cmd]
 
     def tick_handoff(self, snap: dict, ob: bool) -> None:
         if not self.handoff_logged:
@@ -567,8 +630,9 @@ class Cascade:
             return
 
         # Normally the Pi is shut down moments from here and this state dies with
-        # it. If mains comes back first the cascade is over but nothing powered
-        # off, so return to IDLE rather than wedging until someone restarts us.
+        # it. If mains comes back first the bank is never cut, so the servers stay
+        # off and the Pi stays up: return to IDLE rather than wedging, and leave
+        # the committed marker for recover_if_pending to uncordon once they are back.
         if not ob and self.ol_since is not None:
             if (time.monotonic() - self.ol_since) >= self.cfg.ol_stable:
                 self.log.event("cascade_ended", snap, phase=IDLE, reason="mains_restored_after_handoff")
@@ -622,8 +686,8 @@ def ceph_health(cfg: Config) -> tuple[bool, str]:
     return False, health or "no health reported"
 
 
-def nodes_ready(cfg: Config) -> tuple[bool, str]:
-    rc, out = run(KUBECTL + ["get", "nodes", "-o", "json"], env=cfg.kube_env(), timeout=60)
+def nodes_ready(cfg: Config, timeout: int = 60) -> tuple[bool, str]:
+    rc, out = run(KUBECTL + ["get", "nodes", "-o", "json"], env=cfg.kube_env(), timeout=timeout)
     if rc != 0:
         return False, f"api unreachable (rc={rc})"
     try:
@@ -695,15 +759,149 @@ def cmd_recover(cfg: Config, log: EventLog, state: State) -> int:
     return 0
 
 
+def cert_info(pem: bytes) -> tuple[float | None, list[str]]:
+    try:
+        proc = subprocess.run(
+            ["openssl", "x509", "-noout", "-enddate", "-subject", "-dateopt", "iso_8601", "-nameopt", "RFC2253"],
+            input=pem,
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None, []
+    if proc.returncode != 0:
+        return None, []
+    expiry, orgs = None, []
+    for line in proc.stdout.decode(errors="replace").splitlines():
+        key, _, value = line.partition("=")
+        if key == "notAfter":
+            expiry = datetime.strptime(value.strip(), "%Y-%m-%d %H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+        elif key == "subject":
+            orgs = re.findall(r"(?:^|,)O=([^,]+)", value.strip())
+    return expiry, orgs
+
+
+def load_certs(name: str) -> dict[str, bytes]:
+    import yaml
+
+    if name == "talosconfig":
+        data = yaml.safe_load(TALOSCONFIG.read_text(encoding="utf-8"))
+        ctx = data["contexts"][data["context"]]
+        pems = {"client": ctx.get("crt"), "ca": ctx.get("ca")}
+    else:
+        data = yaml.safe_load(KUBECONFIG.read_text(encoding="utf-8"))
+        ctx = next(c["context"] for c in data["contexts"] if c["name"] == data["current-context"])
+        user = next(u["user"] for u in data["users"] if u["name"] == ctx["user"])
+        cluster = next(c["cluster"] for c in data["clusters"] if c["name"] == ctx["cluster"])
+        pems = {"client": user.get("client-certificate-data"), "ca": cluster.get("certificate-authority-data")}
+    return {kind: base64.b64decode(value) for kind, value in pems.items() if value}
+
+
+def nas_ssh_authenticates(cfg: Config) -> bool:
+    argv = ["ssh", "-v", "-N", "-o", "ClearAllForwardings=yes"] + nas_ssh_options(cfg)
+    try:
+        proc = subprocess.run(argv, capture_output=True, timeout=20)
+        stderr = proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        stderr = exc.stderr or b""
+    except OSError:
+        return False
+    return b"Authenticated to" in stderr
+
+
+def nas_ssh_options(cfg: Config) -> list[str]:
+    return [
+        "-i", str(NAS_SSH_KEY),
+        "-o", "BatchMode=yes",
+        "-o", "StrictHostKeyChecking=yes",
+        "-o", f"UserKnownHostsFile={NAS_KNOWN_HOSTS}",
+        "-o", "ConnectTimeout=10",
+        f"{cfg.nas_user}@{cfg.nas_host}",
+    ]
+
+
+def prom_labels(labels: dict[str, str]) -> str:
+    if not labels:
+        return ""
+    inner = ",".join(f'{key}="{value}"' for key, value in labels.items())
+    return "{" + inner + "}"
+
+
+def cmd_check(cfg: Config) -> int:
+    checks: list[tuple[dict[str, str], bool]] = []
+    expiries: list[tuple[dict[str, str], float]] = []
+
+    def record(ok: bool, **labels: str) -> None:
+        checks.append((labels, ok))
+        print(f"{'ok  ' if ok else 'FAIL'} {' '.join(f'{k}={v}' for k, v in labels.items())}", file=sys.stderr)
+
+    for name in ("talosconfig", "kubeconfig"):
+        try:
+            certs = load_certs(name)
+        except (OSError, ValueError, KeyError, StopIteration, TypeError) as exc:
+            print(f"{name}: {exc!r}", file=sys.stderr)
+            certs = {}
+        record(bool(certs), check="config_readable", file=name)
+        for kind, pem in certs.items():
+            expiry, orgs = cert_info(pem)
+            record(expiry is not None, check="cert_parsable", file=name, cert=kind)
+            if expiry is not None:
+                expiries.append(({"file": name, "cert": kind}, expiry))
+            if name == "talosconfig" and kind == "client":
+                record(any(org in TALOS_ROLES for org in orgs), check="talos_role")
+
+    env = cfg.kube_env()
+    for name, addr in cfg.nodes:
+        rc, _ = run(TALOSCTL + ["-e", addr, "-n", addr, "version", "--short"], env=env, timeout=30)
+        record(rc == 0, check="talos_api", target=name)
+
+    rc, _ = run(KUBECTL + ["--request-timeout=20s", "get", "--raw=/readyz"], env=env, timeout=30)
+    record(rc == 0, check="kube_api")
+    for verb, resource, extra in KUBE_PERMISSIONS:
+        # --quiet: answer by exit code only. kubectl warns on stderr for cluster-scoped resources.
+        rc, _ = run(KUBECTL + ["--request-timeout=20s", "auth", "can-i", "--quiet", verb, resource] + extra, env=env, timeout=30)
+        record(rc == 0, check="kube_rbac", verb=verb, resource=resource)
+
+    record(nas_ssh_authenticates(cfg), check="nas_ssh")
+
+    lines = [
+        "# HELP ups_cascade_check_success 1 if a check of the UPS cascade's credentials and reach passed.",
+        "# TYPE ups_cascade_check_success gauge",
+    ]
+    lines += [f"ups_cascade_check_success{prom_labels(labels)} {int(ok)}" for labels, ok in checks]
+    lines += [
+        "# HELP ups_cascade_cert_expiry_timestamp_seconds notAfter of a certificate the UPS cascade uses.",
+        "# TYPE ups_cascade_cert_expiry_timestamp_seconds gauge",
+    ]
+    lines += [f"ups_cascade_cert_expiry_timestamp_seconds{prom_labels(labels)} {int(ts)}" for labels, ts in expiries]
+    lines += [
+        "# HELP ups_cascade_check_timestamp_seconds When the UPS cascade check last ran.",
+        "# TYPE ups_cascade_check_timestamp_seconds gauge",
+        f"ups_cascade_check_timestamp_seconds {int(time.time())}",
+    ]
+
+    TEXTFILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = TEXTFILE.with_suffix(".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, TEXTFILE)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="mode", required=True)
     sub.add_parser("monitor")
     sub.add_parser("recover")
+    sub.add_parser("check")
     note = sub.add_parser("note")
     note.add_argument("event")
     args = parser.parse_args()
 
+    if args.mode == "check":
+        return cmd_check(Config())
+
+    os.umask(0o027)
     cfg = Config()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     log = EventLog(EVENTS_PATH)

@@ -100,9 +100,11 @@ NODES_DOWN   poll TCP 50000 on .21/.22/.23 until all refuse, or 120s
         │  still answering at the deadline → retry talosctl shutdown from here,
         │  where the per-node exit status is logged, then wait one more window
         ▼   talos_nodes_down | talos_nodes_down_timeout → talos_nodes_down_giving_up
-NAS     ssh truenas_admin@nas-k8s.internal 'midclt call -j system.shutdown <reason>'
-        │    poll TCP 22 until it refuses, or 300s
+NAS     wait for TCP 22 to answer, then
+        ssh truenas_admin@nas-k8s.internal 'midclt call -j system.shutdown <reason>'
+        │    poll TCP 22 until it stops answering, or 300s
         ▼                          nas_begin → nas_down | nas_timeout
+                                   nas_begin → nas_unreachable → nas_timeout
 HANDOFF                            handoff
         │  The daemon stops here permanently and only samples telemetry.
         │  ~55W left: switch, APs and ISP router stay up for another 10+ min.
@@ -146,8 +148,22 @@ not work on this hardware, established over two runs on 2026-08-09:
 So the final trigger is gated on `battery.charge`, which is monotonic and well
 behaved, at `ups_cascade_fsd_charge` (default 20). `upsmon` still performs every
 part of the shutdown — FSD, `POWERDOWNFLAG`, `SHUTDOWNCMD`, killpower — we only
-choose the moment. The device's own LB remains as a backstop if the orchestrator
-never gets there.
+choose the moment.
+
+The device's own LB was first left in place as the backstop for a dead
+orchestrator. That was wrong, and became visible in December 2026: with the load
+at ~50% and an ageing battery, `battery.runtime` read 480–660 at full charge, so
+`runtime <= 300` was a few minutes into an outage, mid-drain. OB+LB is critical
+for `upsmon`, which would have shut the Pi down and cut the bank with Ceph mounts
+live, and the NAS, a NUT secondary that shuts down on LB, would have gone with
+NFS still mounted. The `nut` role now runs the driver with `ignorelb`, which drops
+the device's LB and raises LB from `battery.charge < battery.charge.low`
+(`nut_battery_charge_low`, default 15) instead. The firmware rejects writes to the
+threshold, but with `ignorelb` the driver compares against the `override.` value
+in `ups.conf` itself (`drivers/dstate.c` `status_commit()`), so the override is
+the mechanism rather than a cosmetic change of the reported value.
+`ups_cascade_fsd_charge` must stay above it, which the role asserts: in a healthy
+run FSD is declared at 20% after `handoff` and LB never matters.
 
 This does not reintroduce the two-decision-makers problem described above,
 because the trigger arms strictly after `handoff`: by then Talos and the NAS are
@@ -189,6 +205,27 @@ jq -r 'select(.type=="sample") | [.ts, .charge, .runtime, .load] | @csv' events.
 Rotation is size-based with 24 generations kept — this is outage history worth
 keeping for years, at a few KB per event.
 
+### The journal is kept across reboots
+
+Raspberry Pi OS ships `Storage=volatile`, which loses the journal on every reboot,
+including the Pi's own shutdown at the end of a cascade. The role overrides it with
+`/etc/systemd/journald.conf.d/50-ups-cascade.conf` (`Storage=persistent`, capped at
+`ups_cascade_journal_max_use`). SD card wear is negligible: an idle Pi writes a few
+entries an hour, and journald's sync interval would not batch them anyway, because the
+kernel writes dirty pages back after about 30 s. A RAM log copied out periodically
+(log2ram) would only lose the logs of a crash.
+
+## An unreachable NAS is not a NAS that is down
+
+The NAS counts as down when TCP 22 stops answering, and a host that cannot be
+reached at all does not answer either. On 2026-09-19 the cascade still pointed at
+`nas.internal`, a VLAN the Pi cannot reach: ssh timed out, the port read as
+closed, and the log said `nas_down` while the NAS kept running. The NAS is now
+shut down only once port 22 has answered; until then the phase waits for it, logs
+`nas_unreachable` once, and gives up with `nas_timeout reason=unreachable` at
+`ups_cascade_nas_deadline`. `nas_down` is only logged for a NAS that answered and
+then went away.
+
 ## Boot recovery
 
 `ups-cascade-recover.service` runs once at boot. It is gated on a marker in
@@ -218,6 +255,18 @@ storage is itself made of pods. Ceph health is now reported after the fact via t
 cold start took. `recover_ceph_timeout` is informational and does not fail the
 unit.
 
+### Without a reboot of the Pi
+
+If mains returns after `handoff` but before the bank is cut, the servers are
+already off and the Pi never reboots, so the boot unit never runs and the marker
+stays set. That happened after the 2026-09-19 outage and the marker sat there for
+40 days. The daemon therefore also checks, every 5 minutes while `IDLE`, whether
+the marker is set (re-read from `state.json`, so it sees the boot unit's work).
+If it is, it waits for all nodes `Ready` exactly like the boot unit, uncordons and
+clears the marker, logging the same `recover_*` events with `source=monitor`. The
+servers still have to be powered on by hand in that case: nothing cut their power,
+so "power on after AC loss" never fires.
+
 ## Fixed paths
 
 These are constants, hardcoded in `tasks/main.yaml` and in `ups_cascade.py`
@@ -232,6 +281,14 @@ made two places to keep in sync:
 | `/usr/local/sbin/ups-cascade-shutdown` | `upsmon` `SHUTDOWNCMD` wrapper |
 
 The Ceph namespace (`rook-ceph`) is fixed for the same reason.
+
+`/var/lib/ups-cascade` and `/etc/ups-cascade` are `root:debug` `0750`, and
+`events.jsonl`, `state.json` and `ups-cascade.env` are `root:debug` `0640`, so members of
+`debug` can read the outage history and the configuration without sudo. The script sets
+the mode and group itself on every write rather than trusting the umask: the same files
+are also written by `ups-cascade-shutdown`, which runs from `upsmon`, not from systemd.
+The credentials (`kubeconfig`, `talosconfig`, `.ssh/`) stay `root`-only. The group is
+created by the `user` role, which runs first on the Pi.
 
 ## The API VIP host route
 
@@ -358,6 +415,35 @@ The Pi therefore holds cluster-admin, Talos `os:admin` and NAS shutdown rights.
 It is the most privileged host on the network, and that is the standing cost of
 this design.
 
+## Credential check
+
+The cascade runs a couple of times a year, so broken credentials would otherwise be
+found mid power cut. `ups-cascade-check.timer` runs `ups_cascade.py check` hourly
+(`ups_cascade_check_interval`), and the role runs it once at the end of every apply,
+right after writing fresh credentials. It changes nothing and writes
+`/run/prometheus-node-exporter/ups_cascade.prom` for the `node-exporter` role's
+textfile collector (tmpfs, its `node_exporter_textfile_directory`):
+
+| Metric | Labels | Meaning |
+| --- | --- | --- |
+| `ups_cascade_check_success` | `check`, plus `file`/`cert`/`target`/`verb`/`resource` | 1 = passed |
+| `ups_cascade_cert_expiry_timestamp_seconds` | `file` (talosconfig/kubeconfig), `cert` (client/ca) | `notAfter` |
+| `ups_cascade_check_timestamp_seconds` | — | Last run |
+
+Checks: both files parse and hold parsable certificates; the Talos client certificate
+carries `os:admin` or `os:operator`; apid answers `version` on every node with that
+node as its own endpoint (the path `force_shutdown_all` takes); the API server's
+`/readyz` answers; `kubectl auth can-i` allows what the drain needs (patch nodes,
+list/delete pods everywhere, get the `CephCluster`); and the NAS key authenticates.
+
+The NAS check never runs a command there: `ssh -N` opens no session, so no command and
+no forced `command=` in `authorized_keys` can run. It succeeds only if ssh logs
+`Authenticated to`, which also proves the pinned host key still matches. It cannot prove
+the `sudo` rule for `midclt` on the NAS; only the dry run below or a real run does.
+
+Alerts live in `kubernetes/apps/observability/kube-prometheus-stack/prometheusrule.yaml`
+(`nutpi-rules`). To renew, update `deedee/talos` in OpenBao and re-run the playbook.
+
 ## Dry run
 
 Set `ups_cascade_dry_run: true` (or `UPS_CASCADE_DRY_RUN=1`) and the full state
@@ -410,11 +496,13 @@ None of these can be checked from the repo, and each fails silently:
    later, and everything powered back on when mains was restored. Note this only
    works **on battery** — with mains present `shutdown.return` re-energises
    immediately, so testing it on line power proves nothing.
-3. `ups.conf` contains **no** `override.battery.*` lines. They are not a way to
-   set LB thresholds — they change only the reported value and make the variable
-   immutable, blocking `upsrw`. `upsc server-room-rack battery.charge.low` should
-   show the device's own value (0 here), and `LIST RW` should still include it.
-   Note that any real `ups.conf` change needs a genuine restart of
+3. `ups.conf` has `ignorelb`, `override.battery.charge.low` and
+   `override.battery.runtime.low = 0`. `upsc server-room-rack driver.flag.ignorelb`
+   should be set, `battery.charge.low` should read `nut_battery_charge_low` and
+   `battery.runtime.low` 0, and neither appears in `upsrw` any more (overrides
+   are immutable, which is the point). Without `ignorelb` these overrides would
+   change only the reported value and the device's runtime-based LB would still
+   rule. Note that any real `ups.conf` change needs a genuine restart of
    `nut-driver@server-room-rack`: `nut-driver-enumerator` only reconciles
    *sections*, so in-section edits never reach a running driver
    (networkupstools/nut#2410). The `nut` role's handler does this.

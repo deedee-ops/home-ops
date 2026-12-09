@@ -1,0 +1,13 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the Raspberry Pi under-voltage and throttling flags
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/node-exporter/rpi-throttled
+Environment=TEXTFILE_DIR={{ node_exporter_textfile_directory }}
+Nice=10
+# Runs every minute: keep systemd's per-run start/finish lines out of the journal on the SD card,
+# while the script's own errors still land at warning.
+LogLevelMax=notice
+SyslogLevel=warning

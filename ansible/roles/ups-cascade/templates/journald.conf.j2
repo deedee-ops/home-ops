@@ -1,0 +1,4 @@
+# Managed by Ansible. Overrides Raspberry Pi OS's 40-rpi-volatile-storage.conf.
+[Journal]
+Storage=persistent
+SystemMaxUse={{ ups_cascade_journal_max_use }}

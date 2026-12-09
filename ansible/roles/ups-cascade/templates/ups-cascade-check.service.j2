@@ -1,0 +1,14 @@
+[Unit]
+# Managed by Ansible.
+Description=UPS cascade credential and reachability check
+Documentation=file:///usr/local/lib/ups-cascade/README.md
+After=network-online.target ups-cascade-route.service
+Wants=network-online.target ups-cascade-route.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+EnvironmentFile=/etc/ups-cascade/ups-cascade.env
+ExecStart=/usr/local/lib/ups-cascade/ups_cascade.py check
+TimeoutStartSec=600
+Nice=10

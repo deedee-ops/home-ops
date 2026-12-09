@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: node_exporter
+  author: ajgon
+  description: Prometheus node exporter from the distribution, with the textfile collector
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - prometheus
+    - monitoring
+dependencies: []

@@ -8,3 +8,13 @@
     state: restarted
     daemon_reload: true
   when: not ansible_check_mode
+
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald.service
+    state: restarted
+  notify: Flush the journal
+
+- name: Flush the journal
+  ansible.builtin.command: journalctl --flush
+  changed_when: true
