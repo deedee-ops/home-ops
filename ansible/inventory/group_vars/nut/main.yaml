@@ -1,6 +1,7 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
-ansible_user: "{{ nut_user | default('ajgon') }}"
+user_name: "{{ nut_user | default('ajgon') }}"
+ansible_user: "{{ user_name }}"
 ansible_python_interpreter: /usr/bin/python3
 
 openbao_secrets_path: deedee/ansible/nut
@@ -8,7 +9,17 @@ openbao_secrets_path: deedee/ansible/nut
 user_password: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') }}"
 ansible_become_password: "{{ user_password }}"
 
+user_authorized_keys: "{{ nut_authorized_keys }}"
+user_extra_groups:
+  - debug
+user_remove_packages:
+  - avahi-daemon
+
 nut_mode: netserver
+
+node_exporter_systemd_unit_include: "(nut-.+|ups-cascade.*)[.](service|timer)"
+node_exporter_rpi_throttled: true
+node_exporter_nut_ups: server-room-rack
 
 nut_admin_password: "{{ openbao_secrets.NUT_ADMIN_PASSWORD }}"
 nut_monitor_password: "{{ openbao_secrets.NUT_PRIMARY_PASSWORD }}"

@@ -1,0 +1,34 @@
+#!/bin/sh
+# Publishes the Raspberry Pi firmware's get_throttled flags for the node exporter's
+# textfile collector. The since_boot bits are sticky, so a dip between two runs is kept.
+set -eu
+
+out="${TEXTFILE_DIR:?}/rpi_throttled.prom"
+raw="$(vcgencmd get_throttled)"
+case "${raw}" in
+  throttled=0x*) value=$((${raw#throttled=})) ;;
+  *)
+    echo "unexpected vcgencmd output: ${raw}" >&2
+    exit 1
+    ;;
+esac
+
+tmp="$(mktemp "${out}.XXXXXX")"
+trap 'rm -f "${tmp}"' EXIT
+{
+  echo "# HELP rpi_throttled Raspberry Pi firmware get_throttled flag, 1 if set."
+  echo "# TYPE rpi_throttled gauge"
+  for spec in 0:under_voltage:now 1:freq_capped:now 2:throttled:now 3:soft_temp_limit:now \
+    16:under_voltage:since_boot 17:freq_capped:since_boot 18:throttled:since_boot \
+    19:soft_temp_limit:since_boot; do
+    bit="${spec%%:*}"
+    rest="${spec#*:}"
+    echo "rpi_throttled{flag=\"${rest%%:*}\",when=\"${rest#*:}\"} $(((value >> bit) & 1))"
+  done
+  echo "# HELP rpi_throttled_timestamp_seconds When the get_throttled flags were last read."
+  echo "# TYPE rpi_throttled_timestamp_seconds gauge"
+  echo "rpi_throttled_timestamp_seconds $(date +%s)"
+} >"${tmp}"
+chmod 0644 "${tmp}"
+mv "${tmp}" "${out}"
+trap - EXIT

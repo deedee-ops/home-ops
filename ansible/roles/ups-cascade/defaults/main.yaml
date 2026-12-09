@@ -64,5 +64,8 @@ ups_cascade_kubectl_arch:
   armv7l: arm
   x86_64: amd64
 
+ups_cascade_check_interval: hourly
+
 ups_cascade_logrotate_size: 8M
 ups_cascade_logrotate_keep: 24
+ups_cascade_journal_max_use: 64M

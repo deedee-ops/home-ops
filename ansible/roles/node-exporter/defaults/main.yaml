@@ -1,0 +1,6 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+node_exporter_textfile_directory: /run/prometheus-node-exporter
+node_exporter_systemd_unit_include: ""
+node_exporter_rpi_throttled: false
+node_exporter_nut_ups: ""

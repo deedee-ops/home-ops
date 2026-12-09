@@ -1,0 +1,12 @@
+[Unit]
+# Managed by Ansible.
+Description=Run the UPS cascade credential check {{ ups_cascade_check_interval }}
+
+[Timer]
+OnBootSec=10min
+OnCalendar={{ ups_cascade_check_interval }}
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

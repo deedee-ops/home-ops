@@ -3,7 +3,8 @@
 Provisioning for plain (non-Talos) machines: the `vps` group (`mandark`) and the
 `nut` group (`nutpi`). The VPS gets the unprivileged user, a swapfile, Tailscale, Docker
 and its compose stacks, and the RustDesk server keypair. The Pi owns the UPS over USB and
-orchestrates the ordered shutdown of the rest of the homelab.
+orchestrates the ordered shutdown of the rest of the homelab; it gets the same unprivileged
+user and sshd lockdown, with the user in a `debug` group that can read its diagnostics.
 
 ## Usage
 
@@ -40,6 +41,8 @@ missing, rather than silently provisioning something half-configured.
 | `vps_user` | `ajgon` | Unprivileged user to create and connect as |
 | `vps_root_user` | `root` | Bootstrap user, used only until `vps_user` exists |
 | `vps_port` | `22` | SSH port |
+| `nut_authorized_keys` | — | Authoritative content of the Pi user's `authorized_keys` |
+| `nut_user` | `ajgon` | Unprivileged user on the Pi, connected as and managed |
 
 ## Connection user
 
@@ -83,18 +86,46 @@ Neither group is on the path that brings OpenBao itself back (NAS, borg restore,
 Creates the user, sets its password from `$ANSIBLE_USER_PASSWORD` (hashed on the control
 node with a salt derived from the user name, so re-runs are idempotent), grants sudo that
 **requires that password** via `/etc/sudoers.d/<name>`, and writes `authorized_keys`.
+The same file sets `timestamp_timeout=0`, so the password is asked on every `sudo`, not
+cached: Raspberry Pi OS ships `timestamp_type=global` (`010_global-tty`), which would
+otherwise let every session of the user, including non-interactive ssh, reuse one
+password entry for 15 minutes. Ansible is unaffected, it passes the password on each
+`become`.
+
+The hash uses `user_password_rounds` (5000, glibc's default for sha512-crypt). Left
+unset, `password_hash` with passlib picks 656000 rounds, which costs 8 s per hash on the
+Pi 2, and `pam_unix` hashes twice before it even prompts: every `sudo` took ~24 s and
+Ansible gave up waiting for the prompt after 12 s.
 
 Then it hardens sshd through a `/etc/ssh/sshd_config.d/` drop-in — `PermitRootLogin no`,
 `PasswordAuthentication no` — and reloads rather than restarts, so live sessions survive.
-Hardening refuses to run with no authorized key, which would lock everyone out.
+Hardening refuses to run with no authorized key, which would lock everyone out. Packages in
+`user_remove_packages` are removed: on the Pi that is `avahi-daemon`, the mDNS responder the
+image ships (UDP 5353), which nothing uses there - the Pi is reached as `nutpi.internal` through
+UniFi DNS. `libnss-mdns` stays; without the daemon it fails over to DNS for `.local` names.
+
+Groups in `user_extra_groups` are created as regular groups when missing, so don't list
+one a package creates later (`nut`, `docker`): those must be system groups, and the
+package's `adduser --system` refuses an existing regular group.
+
+On the Pi the role runs **first** and puts the user in `debug`, which the later roles use
+for read-only access: an ACL on the `/etc/nut` files that hold no credentials (not
+`upsd.users` or `upsmon.conf`), and group ownership of `/etc/ups-cascade` and
+`/var/lib/ups-cascade` (credentials there stay `root`-only). It is deliberately not the
+`nut` group: that one reaches the driver socket in `/run/nut` and the UPS USB device,
+which is enough to switch the whole rack off. The Pi user already exists (it comes with
+the image and is the one ansible connects as), so there is no bootstrap fallback like the
+VPS has.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `user_password` | — | From `$ANSIBLE_USER_PASSWORD` |
 | `user_authorized_keys` | `[]` | Authoritative — keys not listed are removed |
-| `user_extra_groups` | `[]` | Appended, never replaces existing membership |
+| `user_extra_groups` | `[]` | Created if missing, appended, never replaces existing membership |
+| `user_password_rounds` | `5000` | sha512-crypt rounds of the password hash |
 | `user_shell` | `/bin/bash` | Login shell |
 | `user_harden_ssh` | `true` | Write the sshd drop-in |
+| `user_remove_packages` | `[]` | Packages removed from the host (the Pi drops `avahi-daemon`) |
 
 The user is deliberately **not** in the `docker` group: socket access to a root daemon is
 root, which would make the sudo password decorative. Use `sudo docker`, or set
@@ -275,15 +306,18 @@ the `0764:0601` USB IDs, `upsd.conf.j2` listens on `0.0.0.0:3493`, and `upsd.use
 declares a fixed three-account block. There is one UPS and it is not moving; a variable
 per field would only be a second place to edit.
 
-Two knobs are genuinely tunable, and both are `override.<key>` lines the driver applies
-on top of what the hardware reports:
-
-This role sets **no** LB thresholds, deliberately. On this UPS the `LB` flag comes only
-from the device's own HID status bits, never from `battery.charge.low` or
-`battery.runtime.low`, and the firmware rejects any attempt to write them. `override.` in
-`ups.conf` is worse than useless — it changes the reported value only, and makes the
-variable immutable, blocking the write that might have worked. The cascade therefore picks
-its own moment to trigger FSD; see the `ups-cascade` README.
+The driver runs with `ignorelb`: the UPS's own `LB` flag is dropped and the driver raises
+`LB` itself once `battery.charge` falls below `nut_battery_charge_low`. Left alone, this UPS
+raises `LB` from its HID status bits at `battery.runtime <= 300`, a reading that is
+quantised to 60 s steps, jumps around, and with today's load and battery can be crossed a
+few minutes into an outage, mid-drain. `upsmon` (and the NAS, a secondary) would then shut
+down and cut the bank with Ceph mounts live. The firmware rejects writes to both thresholds,
+so `ignorelb` with `override.battery.charge.low` is the only way to move the trigger;
+`override.battery.runtime.low = 0` takes runtime out of it. The overrides make both
+variables read-only in `upsrw`, which is intended. Keep `nut_battery_charge_low` below
+`ups_cascade_fsd_charge` (the `ups-cascade` role asserts it), so in a healthy run the
+cascade has already shut the servers down and declared FSD before `LB` appears; `LB` is the
+backstop for when the orchestrator is dead.
 
 `SHUTDOWNCMD` and `POWERDOWNFLAG` are hardcoded in `upsmon.conf.j2`, pointing at
 `/usr/local/sbin/ups-cascade-shutdown` and `/etc/killpower`. The wrapper is deployed by
@@ -298,6 +332,7 @@ asserts `nut_monitor_password` is non-empty before doing anything.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `nut_mode` | `standalone` | `standalone`, or `netserver` to serve secondaries |
+| `nut_battery_charge_low` | `15` | `battery.charge` below which the driver raises `LB` |
 | `nut_admin_password` | — | upsrw/upscmd admin, from `NUT_ADMIN_PASSWORD` |
 | `nut_monitor_password` | — | primary upsmon, from `NUT_PRIMARY_PASSWORD` |
 | `nut_secondary_password` | — | secondary clients, from `NUT_SECONDARY_PASSWORD` |
@@ -311,6 +346,40 @@ Who actually attaches as a secondary:
   rejected: its `SHUTDOWNCMD` is locked to `/sbin/poweroff`, which triggers Talos' own
   uncustomisable simultaneous drain on all three nodes and deadlocks Ceph exactly as
   `scripts/CLAUDE.talos-shutdown.md` documents. They are driven from the Pi instead.
+
+### node-exporter
+
+Installs Debian's `prometheus-node-exporter` (without the `-collectors` package and its
+timers) on `:9100`, scraped by the cluster's Prometheus as `job="node-exporter"`. Its
+textfile collector reads `node_exporter_textfile_directory/*.prom`, which is how
+`ups-cascade` publishes its credential check. The directory is on tmpfs
+(`/run/prometheus-node-exporter`, recreated by tmpfiles at boot): the timers below rewrite their
+files every minute, and on ext4 that alone was a few hundred MiB a day on the SD card. The files
+are regenerated within minutes of a boot (the credential check 10 minutes after).
+
+With `node_exporter_systemd_unit_include` set the systemd collector is enabled for matching units
+only, so their state can be alerted on.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `node_exporter_textfile_directory` | `/run/prometheus-node-exporter` | Textfile directory (tmpfs), also for `ups-cascade` |
+| `node_exporter_systemd_unit_include` | `""` | Regex of units for the systemd collector; empty disables it |
+| `node_exporter_rpi_throttled` | `false` | Publish the Raspberry Pi firmware's under-voltage and throttling flags |
+| `node_exporter_nut_ups` | `""` | NUT UPS (on the local `upsd`) whose readings to publish; empty disables it |
+
+With `node_exporter_rpi_throttled` a timer runs `vcgencmd get_throttled` every minute and writes
+`rpi_throttled{flag, when}` (`when="now"` or `"since_boot"`) to the textfile directory. The
+`since_boot` bits are sticky until the next reboot, so a dip shorter than a scrape is still seen;
+the kernel's own `node_hwmon_in_lcrit_alarm_volts` only shows the live state. Both minute timers
+run with `LogLevelMax=notice`, so systemd's start/finish lines for every run stay out of the
+(persistent) journal; the scripts' own errors are logged at warning.
+
+With `node_exporter_nut_ups` another timer reads `upsc <ups>@localhost` every minute and writes
+`nut_battery_*`, `nut_input_*`, `nut_ups_load_percent`, `nut_ups_status{flag}` (one series per
+`ups.status` flag), `nut_ups_info` and `nut_ups_up` (0 when `upsd` does not answer). Debian packages
+no NUT exporter, and a one-minute resolution is enough for load and runtime trends; the cascade
+itself polls `upsc` on its own and does not depend on this. `output.voltage` is left out: the
+PowerWalker reports a bogus ~11 V there.
 
 ### ups-cascade
 
@@ -339,6 +408,7 @@ also deploys `scripts/talos-shutdown.sh`, which it invokes with `--ups`.
 | `ups_cascade_abort_cooldown` | `900` | After an abort, re-triggers run straight through |
 | `ups_cascade_recover_deadline` | `1200` | Boot recovery gives up after this |
 | `ups_cascade_dry_run` | `false` | Run the state machine, stub every destructive call |
+| `ups_cascade_check_interval` | `hourly` | `OnCalendar` of the credential check |
 | `ups_cascade_nodes` | blossom/bubbles/buttercup | Name → address, used when the API is down |
 | `ups_cascade_nas_user` | `truenas_admin` | SSH account on the NAS |
 | `ups_cascade_nas_shutdown_cmd` | `sudo midclt call system.shutdown` | Run over SSH |

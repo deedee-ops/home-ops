@@ -94,5 +94,7 @@
   hosts: nut
   gather_facts: true
   roles:
+    - role: user
     - role: nut
+    - role: node-exporter
     - role: ups-cascade

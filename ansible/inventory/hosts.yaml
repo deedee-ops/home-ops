@@ -21,3 +21,7 @@ nut:
   hosts:
     nutpi:
       ansible_host: nutpi.internal
+
+      nut_authorized_keys:
+        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"

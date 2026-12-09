@@ -12,10 +12,16 @@
     name: sudo
     state: present
 
+- name: Create the extra groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ user_extra_groups }}"
+
 - name: Create the unprivileged user
   ansible.builtin.user:
     name: "{{ user_name }}"
-    password: "{{ user_password | password_hash('sha512', user_password_salt[:16]) }}"
+    password: "{{ user_password | password_hash('sha512', user_password_salt[:16], rounds=user_password_rounds) }}"
     shell: "{{ user_shell }}"
     groups: "{{ user_extra_groups }}"
     append: true
@@ -25,7 +31,9 @@
 
 - name: Grant sudo with password
   ansible.builtin.copy:
-    content: "{{ user_name }} ALL=(ALL:ALL) ALL\n"
+    content: |
+      Defaults:{{ user_name }} timestamp_timeout=0
+      {{ user_name }} ALL=(ALL:ALL) ALL
     dest: "/etc/sudoers.d/{{ user_name }}"
     owner: root
     group: root
@@ -62,6 +70,12 @@
 - name: Harden sshd
   ansible.builtin.include_tasks: sshd.yaml
   when: user_harden_ssh
+
+- name: Remove unneeded packages
+  ansible.builtin.apt:
+    name: "{{ user_remove_packages }}"
+    state: absent
+  when: user_remove_packages | length > 0
 
 - name: Verify key based login and sudo
   ansible.builtin.command: id --user

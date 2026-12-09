@@ -1,0 +1,84 @@
+#!/bin/sh
+# Publishes a NUT UPS's readings for the node exporter's textfile collector.
+# Usage: nut-ups <ups name on the local upsd>
+set -eu
+
+ups="$1"
+out="${TEXTFILE_DIR:?}/nut_ups.prom"
+
+up=1
+vars="$(upsc "${ups}@localhost" 2>/dev/null)" || {
+  echo "upsc ${ups}@localhost failed" >&2
+  up=0
+  vars=""
+}
+
+tmp="$(mktemp "${out}.XXXXXX")"
+trap 'rm -f "${tmp}"' EXIT
+printf '%s\n' "${vars}" | awk -v ups="${ups}" -v up="${up}" -v now="$(date +%s)" '
+function metric(var, name, help) {
+  n++
+  order[n] = var
+  names[var] = name
+  helps[var] = help
+}
+function esc(s) {
+  gsub(/\\/, "\\\\", s)
+  gsub(/"/, "\\\"", s)
+  return s
+}
+function gauge(name, help) {
+  print "# HELP " name " " help
+  print "# TYPE " name " gauge"
+}
+BEGIN {
+  metric("battery.charge", "nut_battery_charge_percent", "Battery charge.")
+  metric("battery.charge.low", "nut_battery_charge_low_percent", "Charge at which the UPS reports low battery.")
+  metric("battery.charge.warning", "nut_battery_charge_warning_percent", "Charge at which the UPS warns.")
+  metric("battery.runtime", "nut_battery_runtime_seconds", "Estimated runtime on battery.")
+  metric("battery.runtime.low", "nut_battery_runtime_low_seconds", "Runtime at which the UPS reports low battery.")
+  metric("battery.voltage", "nut_battery_voltage_volts", "Battery voltage.")
+  metric("battery.voltage.nominal", "nut_battery_voltage_nominal_volts", "Nominal battery voltage.")
+  metric("input.voltage", "nut_input_voltage_volts", "Input (mains) voltage.")
+  metric("input.voltage.nominal", "nut_input_voltage_nominal_volts", "Nominal input voltage.")
+  metric("input.frequency", "nut_input_frequency_hertz", "Input frequency.")
+  metric("input.transfer.low", "nut_input_transfer_low_volts", "Input voltage below which the UPS goes on battery.")
+  metric("input.transfer.high", "nut_input_transfer_high_volts", "Input voltage above which the UPS goes on battery.")
+  metric("ups.load", "nut_ups_load_percent", "Load on the UPS.")
+  metric("ups.realpower.nominal", "nut_ups_realpower_nominal_watts", "Nominal real power.")
+  nflags = split("OL OB LB HB RB CHRG DISCHRG BYPASS CAL OFF OVER TRIM BOOST FSD", known, " ")
+}
+{
+  i = index($0, ": ")
+  if (i == 0) next
+  key = substr($0, 1, i - 1)
+  val = substr($0, i + 2)
+  sub(/[ \t]+$/, "", val)
+  v[key] = val
+}
+END {
+  gauge("nut_ups_up", "1 if upsd answered for the UPS.")
+  print "nut_ups_up{ups=\"" esc(ups) "\"} " up
+  gauge("nut_ups_timestamp_seconds", "When the UPS was last read.")
+  print "nut_ups_timestamp_seconds{ups=\"" esc(ups) "\"} " now
+  if (!up) exit
+  for (j = 1; j <= n; j++) {
+    var = order[j]
+    if (!(var in v) || v[var] !~ /^-?[0-9]+(\.[0-9]+)?$/) continue
+    gauge(names[var], helps[var])
+    print names[var] "{ups=\"" esc(ups) "\"} " v[var]
+  }
+  gauge("nut_ups_status", "1 if the flag is in ups.status.")
+  split(v["ups.status"], present, " ")
+  for (p in present) is[present[p]] = 1
+  for (k = 1; k <= nflags; k++) {
+    print "nut_ups_status{ups=\"" esc(ups) "\",flag=\"" known[k] "\"} " ((known[k] in is) ? 1 : 0)
+    seen[known[k]] = 1
+  }
+  for (f in is) if (!(f in seen)) print "nut_ups_status{ups=\"" esc(ups) "\",flag=\"" esc(f) "\"} 1"
+  gauge("nut_ups_info", "UPS model and driver, always 1.")
+  print "nut_ups_info{ups=\"" esc(ups) "\",model=\"" esc(v["device.model"]) "\",driver=\"" esc(v["driver.name"]) "\",driver_version=\"" esc(v["driver.version"]) "\"} 1"
+}' >"${tmp}"
+chmod 0644 "${tmp}"
+mv "${tmp}" "${out}"
+trap - EXIT
