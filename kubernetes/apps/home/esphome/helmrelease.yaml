@@ -24,6 +24,7 @@ spec:
               repository: ghcr.io/esphome/esphome
               tag: 2026.11.2@sha256:1898bdecfa289519a5a345178f33a10b9d90fee0600d85349660733098bd1e70
             env:
+              ESPHOME_DATA_DIR: /data
               TZ: Europe/Warsaw
             probes:
               liveness:
@@ -69,6 +70,10 @@ spec:
                 app:
                   - path: /.cache
                   - path: /.platformio
+                  - path: /cache
+                    subPath: cache
+                  - path: /data
+                    subPath: esphome
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
