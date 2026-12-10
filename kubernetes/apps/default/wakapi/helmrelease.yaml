@@ -38,6 +38,7 @@ spec:
               WAKAPI_LISTEN_IPV6: "-"
               WAKAPI_LISTEN_SOCKET: "-"
               WAKAPI_MAIL_ENABLED: "true"
+              WAKAPI_MAIL_SENDER: "deedee@${ROOT_DOMAIN}"
               WAKAPI_MAIL_SKIP_VERIFY_MX_RECORD: "true"
               WAKAPI_MAIL_SMTP_HOST: "smtp-relay.network.svc.cluster.local"
               WAKAPI_MAIL_SMTP_PORT: "25"
