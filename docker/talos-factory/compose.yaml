@@ -35,7 +35,7 @@ services:
       talos-factory-secrets:
         condition: service_completed_successfully
     # don't need sha, these tags are immutable by design
-    image: ghcr.io/siderolabs/image-factory:v1.8.0@sha256:f281a1e56195c0fb5bac8e8fd584613f9693796324691d64ce6df1861593454c
+    image: ghcr.io/siderolabs/image-factory:v1.9.0@sha256:763e3a73a1a700fc729238c7220c78d7d31143fce53800f7345211edf8cc89d7
     container_name: talos-factory
     restart: unless-stopped
     user: 1000:1000
