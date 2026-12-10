@@ -74,8 +74,6 @@ spec:
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      labels:
-        egress.cilium.io/smtp-relay: "true"
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
