@@ -12,8 +12,6 @@ spec:
   values:
     csi:
       createCsiOperatorResources: true
-      serviceMonitor:
-        enabled: true
     image:
       repository: ghcr.io/rook/ceph
     monitoring:
