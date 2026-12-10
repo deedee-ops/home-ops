@@ -26,7 +26,6 @@ spec:
               - 200
               - 401
               - 403
-              - 404
             valid_http_versions:
               - HTTP/1.1
               - HTTP/2.0
