@@ -68,3 +68,23 @@ spec:
           for: 5m
           labels:
             severity: critical
+
+        - alert: SmartDeviceBadSectors
+          expr: >-
+            smartctl_device_attribute{attribute_id=~"5|197|198", attribute_value_type="raw"} > 0
+          for: 5m
+          annotations:
+            summary: >-
+              Drive {{ $labels.device }} on {{ $labels.instance }} reports {{ $value }} {{ $labels.attribute_name }}
+          labels:
+            severity: critical
+
+        - alert: SmartDeviceErrorsIncreasing
+          expr: >-
+            delta(smartctl_device_attribute{attribute_id=~"187|188|199", attribute_value_type="raw"}[1h]) > 0
+          annotations:
+            summary: >-
+              Drive {{ $labels.device }} on {{ $labels.instance }} {{ $labels.attribute_name }}
+              grew by {{ $value }} in the last hour
+          labels:
+            severity: critical
