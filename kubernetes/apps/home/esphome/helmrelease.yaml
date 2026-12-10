@@ -85,8 +85,6 @@ spec:
             "ips": ["192.168.3.34/24"],
             "mac": "02:00:c0:a8:03:20"
           }]
-      labels:
-        egress.cilium.io/smtp-relay: "true"
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
