@@ -23,3 +23,20 @@ spec:
             - /usr/lib/postgresql/18/lib
           extension_control_path:
             - /usr/share/postgresql/18
+    - major: 19
+      image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm@sha256:51144e7899b7cc1ab6bee96ad1d55f64700a1f1ffae559ad0f6bb91e808e6a2d
+      extensions:
+        - name: postgis
+          image:
+            # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612101312-19-bookworm@sha256:894cb20e9638a0b820900dd0c12768b035eea7409646859d45ab667f1a91ea74
+          ld_library_path:
+            - system
+        - name: vchord
+          image:
+            # renovate: datasource=docker depName=ghcr.io/home-operations/vchord
+            reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
+          dynamic_library_path:
+            - /usr/lib/postgresql/19/lib
+          extension_control_path:
+            - /usr/share/postgresql/19
