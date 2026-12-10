@@ -61,8 +61,7 @@ spec:
   postBuild:
     substitute:
       APP: gaming
-      PGDB_MAJOR: "18"
-      PGDB_SERVER_NAME: gaming-db
+      PGDB_MAJOR: "19"
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
