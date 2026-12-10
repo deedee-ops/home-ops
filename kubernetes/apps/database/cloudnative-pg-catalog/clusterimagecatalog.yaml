@@ -6,23 +6,6 @@ metadata:
   name: postgresql
 spec:
   images:
-    - major: 18
-      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-bookworm@sha256:64a809170a15bc779b5627326871719108ce50e7b766cea2f072ee80afe39fc9
-      extensions:
-        - name: postgis
-          image:
-            # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
-            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612101312-18-bookworm@sha256:dfe18ae2632026742d2ff78a2a9bc555f278bb6b5a5adfca5ceb6803b11312fb
-          ld_library_path:
-            - system
-        - name: vchord
-          image:
-            # renovate: datasource=docker depName=ghcr.io/home-operations/vchord
-            reference: ghcr.io/home-operations/vchord:1.5.0@sha256:97b4a1aa15b65c29fa97e84b4270cb235e7bd39e80d4a4b2e91d9fa17997566d
-          dynamic_library_path:
-            - /usr/lib/postgresql/18/lib
-          extension_control_path:
-            - /usr/share/postgresql/18
     - major: 19
       image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm@sha256:51144e7899b7cc1ab6bee96ad1d55f64700a1f1ffae559ad0f6bb91e808e6a2d
       extensions:
