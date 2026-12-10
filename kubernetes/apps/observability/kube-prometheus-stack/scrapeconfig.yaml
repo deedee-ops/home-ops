@@ -63,6 +63,13 @@ metadata:
   name: jetkvm
 spec:
   scheme: HTTP
+  basicAuth:
+    username:
+      key: JETKVM_METRICS_USERNAME
+      name: prometheus-secret
+    password:
+      key: JETKVM_METRICS_PASSWORD
+      name: prometheus-secret
   staticConfigs:
     - targets:
         - kvm.internal
