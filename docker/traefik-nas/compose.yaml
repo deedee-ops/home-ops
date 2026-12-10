@@ -7,7 +7,7 @@ services:
       TRAEFIK_OIDC_CLIENT_SECRET: "${TRAEFIK_OIDC_CLIENT_SECRET}"
       TRAEFIK_OIDC_ENCRYPTION_SECRET: "${TRAEFIK_OIDC_ENCRYPTION_SECRET}"
       TZ: Europe/Warsaw
-    image: public.ecr.aws/docker/library/traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+    image: public.ecr.aws/docker/library/traefik:v3.8.2@sha256:085b2d802014a3bc80d592ed52a27375735e93b6041c72bac6f1479e1a7118da
     container_name: traefik
     restart: always
     extra_hosts:
