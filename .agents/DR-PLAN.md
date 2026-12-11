@@ -21,13 +21,15 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - `zot-registry`: `registry.${ROOT_DOMAIN}` via traefik; OIDC (Pocket ID, client in
   `kubernetes/apps/security/pocket-id-operator/pocketidoidcclient.yaml` name `zot`), apikey=true, anonymous read,
   group `admins` = rw. S3 bucket `zot` rootdir `/registry`. retention: deleteUntagged, NO keepTags.
-- `zot-cache`: NAS port `5010`, anonymous, no auth. S3 bucket `zot` rootdir `/cache`. on-demand sync, 7 upstreams,
-  `content: prefix "**" destination /<host>`. `http.compat: [docker2s2]` required. `sync.downloadDir: /var/tmp/zot`.
+- `zot-cache`: NAS port `5010`, anonymous, no auth. Local storage on dataset `fast/cache/oci` (no snapshots, no
+  backup, refquota 100G; since 2026-12, was S3 bucket `zot` rootdir `/cache`). on-demand sync, 7 upstreams,
+  `content: prefix "**" destination /<host>`. `http.compat: [docker2s2]` required. No `sync.downloadDir`
+  (only needed with remote storage; staging lives in the repo dirs).
 - cache retention (current): keepTags `mostRecentlyPulledCount: 1`; keepUntagged `mostRecentlyPulledCount: 1` +
   `pulledWithin: 168h`; gc 24h; delay 24h.
-- dedupe=true + remoteCache=false => local boltdb `cache.db` maps S3 zero-byte placeholders -> real blobs
+- zot-registry: dedupe=true + remoteCache=false => local boltdb `cache.db` maps S3 zero-byte placeholders -> real blobs
   (zot `pkg/storage/imagestore/imagestore.go:2061-2076`). LOSING cache.db BREAKS DEDUPED BLOBS. Must be in backup.
-- `${DATA_DOCKER_DIR}/zot/{registry,cache,secret}` are backed up; `cache-downloads` should have `.nobackup`.
+- `${DATA_DOCKER_DIR}/zot/{registry,secret}` are backed up.
 - Talos mirrors (`talos/deedee/machineconfig.yaml.j2` ~L293-360): 7x `RegistryMirrorConfig`
   `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, `skipFallback: true`.
 - talos-factory pushes to `zot-registry:5000` using `DOCKER_CONFIG=/docker` written by `talos-factory-secrets`

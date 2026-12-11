@@ -13,20 +13,8 @@ http:
 log:
   level: info
 storage:
-  # local dir only holds boltdb (dedupe cache + metadb with pull stats), blobs live in S3
   rootDirectory: /var/lib/registry
   dedupe: true
-  remoteCache: false
-  storageDriver:
-    name: s3
-    bucket: zot
-    rootdirectory: /cache
-    region: eu-central-1
-    regionendpoint: http://garage:3900
-    forcepathstyle: true
-    secure: false
-    v4auth: true
-    # credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY from env
   gc: true
   gcDelay: 1h
   gcInterval: 24h
@@ -48,8 +36,6 @@ storage:
 extensions:
   sync:
     enable: true
-    # synced images are staged locally before being uploaded to S3
-    downloadDir: /var/tmp/zot
     registries:
       - urls:
           - https://registry-1.docker.io
