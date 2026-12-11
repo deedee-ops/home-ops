@@ -48,7 +48,11 @@ services:
       - up
       - --cache-database-url=sqlite:/var/lib/ncps/db.sqlite
     volumes:
-      - ${DATA_DOCKER_DIR}/ncps/db:/var/lib/ncps
+      - type: bind
+        source: /mnt/fast/cache/nix
+        target: /var/lib/ncps
+        bind:
+          create_host_path: false
       - ${DATA_DOCKER_DIR}/ncps/tmp:/var/tmp/ncps
     networks:
       - internal
@@ -70,8 +74,6 @@ services:
     user: 1000:1000
     restart: unless-stopped
     environment:
-      CACHE_STORAGE_S3_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID}"
-      CACHE_STORAGE_S3_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY}"
       # Written by the ncps-secret service above, mounted read-only below.
       CACHE_SECRET_KEY_PATH: /secret/key
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
@@ -84,15 +86,10 @@ services:
       - serve
       - --cache-hostname=nix.${ROOT_DOMAIN}
       - --cache-database-url=sqlite:/var/lib/ncps/db.sqlite
-      # NARs are streamed through a temp dir on the way to S3. Kept on disk rather
-      # than the tmpfs below so a large closure cannot balloon into RAM.
+      # NARs are downloaded to a temp dir first. Kept on disk rather than the
+      # tmpfs below so a large closure cannot balloon into RAM.
       - --cache-temp-path=/var/tmp/ncps
-      # storage: garage, reached in-cluster to skip a TLS hop through traefik.
-      # path-style is mandatory for garage.
-      - --cache-storage-s3-bucket=nix
-      - --cache-storage-s3-endpoint=http://garage:3900
-      - --cache-storage-s3-region=eu-central-1
-      - --cache-storage-s3-force-path-style
+      - --cache-storage-local=/var/lib/ncps
       # Accept `nix copy --to https://nix.${ROOT_DOMAIN}/upload` for our own builds.
       # This is a bare on/off switch with no authentication, and uploads are
       # re-signed with our key, which every client trusts -- so it must stay
@@ -136,7 +133,11 @@ services:
       # ever evicted and the mirror stays complete for offline use.
     volumes:
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
-      - ${DATA_DOCKER_DIR}/ncps/db:/var/lib/ncps
+      - type: bind
+        source: /mnt/fast/cache/nix
+        target: /var/lib/ncps
+        bind:
+          create_host_path: false
       - ${DATA_DOCKER_DIR}/ncps/tmp:/var/tmp/ncps
       - ${DATA_DOCKER_DIR}/ncps/secret:/secret:ro
     tmpfs:
