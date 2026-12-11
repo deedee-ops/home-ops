@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: ghcr.io/fatedier/frps
-              tag: v0.72.0@sha256:17abb20dd392557a44070d9726954630c0eb1f7a9bd6ead5ae9150d165179ea4
+              tag: v0.72.1@sha256:046bd956b6c3cae4ce0756081536ec09d2fe797b4e55a0dcea3e8b63123a6b1a
             args:
               - -c
               - /etc/frp/frps.toml
