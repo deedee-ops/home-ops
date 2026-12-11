@@ -51,6 +51,11 @@ spec:
             glance/name: Pocket-ID
             glance/icon: di:pocket-id
             glance/url: *appUrl
+          databaseUrl:
+            valueFrom:
+              secretKeyRef:
+                name: pocket-id-db-secret
+                key: uri
           emailNotifications:
             loginCodes: disabled
             verificationMode: optional
@@ -59,6 +64,7 @@ spec:
               secretKeyRef:
                 name: pocket-id-operator-secret
                 key: ENCRYPTION_KEY
+          fileBackend: database
           geoip:
             dbPath: /tmp/GeoLite2-City.mmdb
             maxmindLicenseKey:
@@ -72,10 +78,21 @@ spec:
             level: "info"
             json: true
           persistence:
+            enabled: false
+          podDisruptionBudget:
             enabled: true
-            existingClaim: pocket-id-operator
           podTemplate:
             spec:
+              affinity:
+                podAntiAffinity:
+                  requiredDuringSchedulingIgnoredDuringExecution:
+                    - topologyKey: kubernetes.io/hostname
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: pocket-id
+                          app.kubernetes.io/instance: pocket-id
+                      matchLabelKeys:
+                        - pod-template-hash
               automountServiceAccountToken: false
               enableServiceLinks: false
               containers:
@@ -119,6 +136,7 @@ spec:
                     medium: Memory
                     sizeLimit: 32Mi
                   name: tmp
+          replicas: 3
           route:
             enabled: true
             name: pocket-id
