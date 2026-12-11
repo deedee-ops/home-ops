@@ -7,7 +7,10 @@ metadata:
 spec:
   components:
     - ../../../components/kopiur
+    - ../../../components/pgbackup
   dependsOn:
+    - name: postgresql
+      namespace: security
     - name: rook-ceph-cluster
       namespace: rook-ceph
   healthChecks:
@@ -21,6 +24,9 @@ spec:
   postBuild:
     substitute:
       APP: pocket-id-operator
+      DBCLUSTER: security
+      PGBACKUP_DATABASE: pocket-id
+      PGBACKUP_SECRET: pocket-id-db-secret
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_PUID: "65534"
