@@ -4,9 +4,6 @@ x-zot: &zot
   image: ghcr.io/project-zot/zot:v2.1.24@sha256:d8e106547699efc16c0267d7ff29efd7b17d93ecfc8c3b4d76437c2a690d9030
   user: "1000:1000"
   restart: unless-stopped
-  environment:
-    AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID}"
-    AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY}"
   # config is YAML, zot picks the parser by file extension
   # (published image ships no HEALTHCHECK, binary name is arch-specific)
   command:
@@ -69,6 +66,9 @@ services:
       zot-secrets:
         condition: service_completed_successfully
     container_name: zot-registry
+    environment:
+      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID}"
+      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY}"
     configs:
       - source: zot-registry
         target: /etc/zot/config.yaml
@@ -96,8 +96,11 @@ services:
         target: /etc/zot/config.yaml
     volumes:
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
-      - ${DATA_DOCKER_DIR}/zot/cache:/var/lib/registry
-      - ${DATA_DOCKER_DIR}/zot/cache-downloads:/var/tmp/zot
+      - type: bind
+        source: /mnt/fast/cache/oci
+        target: /var/lib/registry
+        bind:
+          create_host_path: false
     ports:
       - "5010:5000"
 
