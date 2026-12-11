@@ -52,11 +52,8 @@ spec:
             glance/icon: di:pocket-id
             glance/url: *appUrl
           emailNotifications:
-            loginNotification: true
-            oneTimeAccessAsAdmin: true
-            apiKeyExpiration: true
-            oneTimeAccessAsUnauthenticated: false
-            verification: true
+            loginCodes: disabled
+            verificationMode: optional
           encryptionKey:
             valueFrom:
               secretKeyRef:
@@ -164,8 +161,10 @@ spec:
             emailsVerified: true
             allowOwnAccountEdit: true
             allowUserSignups: "disabled"
+          uiConfigDisabled: true
           versionCheckDisabled: true
           webauthn:
+            fidoCmdsUrl: disabled
             userVerification: preferred
       users:
         - name: ajgon
