@@ -7,4 +7,5 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
+  - ./_postgresql.yaml
   - ./pocket-id-operator.yaml

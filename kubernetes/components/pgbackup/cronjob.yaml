@@ -31,7 +31,7 @@ spec:
                 - name: BACKUP_DIR
                   value: /backups
                 - name: PGDATABASE
-                  value: ${APP}
+                  value: ${PGBACKUP_DATABASE:=${APP}}
                 - name: PGHOST
                   valueFrom:
                     secretKeyRef:

@@ -58,3 +58,40 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/managed-by: pocket-id-operator
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: pocket-id-egress-internal
+specs:
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/name: pocket-id
+    egress:
+      - toEndpoints:
+          - matchLabels:
+              cnpg.io/cluster: security-db
+        toPorts:
+          - ports:
+              - port: "5432"
+                protocol: TCP
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/name: pocket-id
+        toPorts:
+          - ports:
+              - port: "1414"
+                protocol: UDP
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/controller: dbbackup
+        app.kubernetes.io/name: pocket-id-operator
+    egress:
+      - toEndpoints:
+          - matchLabels:
+              cnpg.io/cluster: security-db
+        toPorts:
+          - ports:
+              - port: "5432"
+                protocol: TCP

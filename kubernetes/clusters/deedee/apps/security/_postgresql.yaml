@@ -1,0 +1,72 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgresql
+spec:
+  components:
+    - ./components/postgresql
+  dependsOn:
+    - name: cloudnative-pg-catalog
+      namespace: database
+    - name: plugin-barman-cloud
+      namespace: database
+    - name: rook-ceph-cluster
+      namespace: rook-ceph
+  healthChecks:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      namespace: security
+      name: security-db
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      current: has(status.conditions) && status.conditions.exists(e, e.type == 'Ready' && e.status == 'True')
+      failed: >-
+        has(status.phase) && status.phase in [
+          'Cluster cannot execute instance online upgrade due to missing architecture binary',
+          'Cluster cannot proceed to reconciliation due to an unknown plugin being required',
+          'Cluster has incomplete or invalid image catalog',
+          'Cluster is unrecoverable and needs manual intervention',
+          'Invalid cluster definition',
+          'Unable to create required cluster objects',
+          'Waiting for user action'
+        ]
+  interval: 1h
+  patches:
+    - patch: |-
+        apiVersion: postgresql.cnpg.io/v1
+        kind: Cluster
+        metadata:
+          name: _
+        spec:
+          bootstrap:
+            initdb:
+              database: app
+            # recovery:
+            #   source: security-db-restore
+            #   database: app
+          managed:
+            roles:
+              - name: pocket-id
+                ensure: present
+                login: true
+                passwordSecret:
+                  name: pocket-id-db-secret
+      target:
+        group: postgresql.cnpg.io
+        kind: Cluster
+  path: ./kubernetes
+  postBuild:
+    substitute:
+      APP: security
+      PGDB_MAJOR: "19"
+      ROOT_DOMAIN: "${ROOT_DOMAIN}"
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: security
+  wait: true
