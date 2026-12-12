@@ -9,6 +9,11 @@
 let
   isDevShell = !config.devenv.isTesting;
 
+  lintYamlPython = pkgs.python3.withPackages (ps: [
+    ps.jsonschema
+    ps.pyyaml
+  ]);
+
   # Official static release binary instead of nixpkgs: no rebuild, and Renovate bumps it in the
   # "talos" group together with the cluster (version + sha256 of the release asset).
   # Other systems fall back to nixpkgs; scripts/validate-talos.sh tolerates a version mismatch.
@@ -189,16 +194,12 @@ in
         pass_filenames = false;
         extraPackages = [ pkgs.gitleaks ];
       };
-      lint-yaml-language-server = {
+      lint-yaml-schemas = {
         enable = true;
-        entry = "./scripts/lint-yaml-language-server.sh";
-        args = [ "." ];
+        entry = "${lintYamlPython}/bin/python3 ./scripts/lint-yaml-schemas.py";
         always_run = true;
         pass_filenames = false;
-        extraPackages = [
-          pkgs.curl
-          pkgs.python3
-        ];
+        extraPackages = [ lintYamlPython ];
       };
     };
   };
