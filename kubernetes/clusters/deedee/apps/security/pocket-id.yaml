@@ -31,7 +31,7 @@ spec:
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_PUID: "65534"
       KOPIUR_PGID: "65534"
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -54,7 +54,7 @@ spec:
   postBuild:
     substitute:
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
