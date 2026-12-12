@@ -6,10 +6,10 @@ metadata:
   name: ps5brew
 spec:
   components:
-    - ../../../components/nfs-scaler
+    - ../../../../components/nfs-scaler
   interval: 1h
   patches: []
-  path: ./kubernetes/apps/gaming/ps5brew
+  path: ./kubernetes/apps/gaming/ps5brew/app
   postBuild:
     substitute:
       APP: ps5brew
