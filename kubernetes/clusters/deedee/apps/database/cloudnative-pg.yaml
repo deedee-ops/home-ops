@@ -13,7 +13,7 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/database/cloudnative-pg/operator
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -32,7 +32,7 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/database/cloudnative-pg/catalog
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system

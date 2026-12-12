@@ -15,7 +15,7 @@ spec:
       - kind: Secret
         name: flux-operator-oidc-credentials
         optional: true
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -39,7 +39,7 @@ spec:
     substitute:
       CLUSTER: deedee
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-  prune: false
+  prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
