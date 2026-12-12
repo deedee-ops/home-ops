@@ -1,0 +1,9 @@
+---
+# Per-cluster values for talos/machineconfig.yaml.j2
+name: leelee
+etcdSubnet: 10.69.42.0/26
+nodeSubnet: 10.69.42.0/24
+# no alloy on leelee: Talos logs stay on the nodes
+registryMirrors:
+  # sim registry on the claude box, serves the Talos installer image only
+  - {name: talos.ajgon.casa, url: "http://10.69.42.1:5000"}
