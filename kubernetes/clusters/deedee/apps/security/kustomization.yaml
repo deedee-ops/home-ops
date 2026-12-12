@@ -8,4 +8,4 @@ components:
 resources:
   - ./_namespace.yaml
   - ./_postgresql.yaml
-  - ./pocket-id-operator.yaml
+  - ./pocket-id.yaml
