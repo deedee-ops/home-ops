@@ -11,6 +11,8 @@ spec:
   dependsOn:
     - name: dragonfly-operator
       namespace: database
+    - name: pocket-id-operator
+      namespace: security
     - name: rook-ceph-cluster
       namespace: rook-ceph
   healthChecks:

@@ -10,6 +10,8 @@ spec:
     - ../../../components/nfs-scaler
     - ../../../components/pgbackup
   dependsOn:
+    - name: pocket-id-operator
+      namespace: security
     - name: postgresql
       namespace: media
     - name: rook-ceph-cluster

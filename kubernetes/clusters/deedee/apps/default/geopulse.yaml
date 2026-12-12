@@ -8,6 +8,8 @@ spec:
   components:
     - ../../../components/pgbackup
   dependsOn:
+    - name: pocket-id-operator
+      namespace: security
     - name: postgresql
       namespace: default
   interval: 1h
