@@ -12,5 +12,4 @@ resources:
   - ./httproute.yaml
   - ./networkpolicy.yaml
   - ./ocirepository.yaml
-  - ./pocketidoidcclient.yaml
   - ./referencegrant.yaml

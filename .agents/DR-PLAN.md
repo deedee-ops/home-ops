@@ -19,7 +19,7 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - image `ghcr.io/project-zot/zot:v2.1.22@sha256:96cda114...`; binary is `/usr/local/bin/zot-linux-amd64`
   (published image != repo Dockerfile; no HEALTHCHECK in image -> set in compose). Config must be `.yaml` ext.
 - `zot-registry`: `registry.${ROOT_DOMAIN}` via traefik; OIDC (Pocket ID, client in
-  `kubernetes/apps/security/pocket-id-operator/pocketidoidcclient.yaml` name `zot`), apikey=true, anonymous read,
+  `kubernetes/apps/security/pocket-id/clients/pocketidoidcclient.yaml` name `zot`), apikey=true, anonymous read,
   group `admins` = rw. Local storage on dataset `fast/registry` (ZFS snapshots only, NOT in borg: every image has a
   recipe and is rebuilt on loss; since 2026-12, was S3 bucket `zot` rootdir `/registry`; meta.db copied over).
   retention: deleteUntagged; `talos/**` (not `talos/schematic`) drops tags not pulled/pushed for 120d, other repos
