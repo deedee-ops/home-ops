@@ -7,5 +7,4 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./flux-operator.yaml
-  - ./flux-instance.yaml
+  - ./flux.yaml
