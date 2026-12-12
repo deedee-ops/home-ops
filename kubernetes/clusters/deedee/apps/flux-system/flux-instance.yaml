@@ -15,7 +15,7 @@ spec:
     substitute:
       CLUSTER: deedee
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system

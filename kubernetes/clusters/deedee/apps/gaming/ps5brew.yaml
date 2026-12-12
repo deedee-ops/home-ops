@@ -15,7 +15,7 @@ spec:
       APP: ps5brew
       NFS_VOLUME: tank
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -34,7 +34,7 @@ spec:
   postBuild:
     substitute:
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system

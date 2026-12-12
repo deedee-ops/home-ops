@@ -8,7 +8,7 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/system-upgrade/tuppr
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system

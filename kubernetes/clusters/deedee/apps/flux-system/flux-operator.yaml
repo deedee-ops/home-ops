@@ -15,7 +15,7 @@ spec:
       - kind: Secret
         name: flux-operator-oidc-credentials
         optional: true
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system
