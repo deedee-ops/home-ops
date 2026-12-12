@@ -309,7 +309,7 @@ makes every HelmRelease drift at once, so with `--concurrent=10` there is always
 a reconcile in flight and controller-runtime will not return from `Stop()`. That
 part is inference, not measurement.
 
-Fixed in `kubernetes/apps/flux-system/flux-instance/helmrelease.yaml`, not here:
+Fixed in `kubernetes/apps/flux-system/flux/instance/helmrelease.yaml`, not here:
 `--graceful-shutdown-timeout=25s` plus `terminationGracePeriodSeconds: 30`. A
 controller that can take ten minutes to stop is a liability during every
 tuppr-driven Talos upgrade too, not only during a UPS event.

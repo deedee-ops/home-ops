@@ -77,7 +77,7 @@ releases:
     chart: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
     version: 0.65.0
     values:
-      - ./templates/values.yaml.gotmpl
+      - ./templates/flux-operator-values.yaml.gotmpl
     needs:
       - cert-manager/cert-manager
 
@@ -98,7 +98,7 @@ releases:
           - --server-side
           - --field-manager=kustomize-controller
           - --filename
-          - ../../kubernetes/apps/flux-system/flux-instance/networkpolicy.yaml
+          - ../../kubernetes/apps/flux-system/flux/instance/networkpolicy.yaml
           - --filename
           - ../../kubernetes/apps/kube-system/cilium/globalpolicy.yaml
         events:
