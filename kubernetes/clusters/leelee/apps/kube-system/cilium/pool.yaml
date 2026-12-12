@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/cilium.io/ciliumloadbalancerippool_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: pool
+spec:
+  blocks:
+    # k8s VIP
+    - start: 10.69.42.20
+      stop: 10.69.42.20
+    # all remaining allowed LB IPs
+    - start: 10.69.42.30
+      stop: 10.69.42.62
