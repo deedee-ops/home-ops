@@ -20,16 +20,21 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   (published image != repo Dockerfile; no HEALTHCHECK in image -> set in compose). Config must be `.yaml` ext.
 - `zot-registry`: `registry.${ROOT_DOMAIN}` via traefik; OIDC (Pocket ID, client in
   `kubernetes/apps/security/pocket-id-operator/pocketidoidcclient.yaml` name `zot`), apikey=true, anonymous read,
-  group `admins` = rw. S3 bucket `zot` rootdir `/registry`. retention: deleteUntagged, NO keepTags.
-- `zot-cache`: NAS port `5010`, anonymous, no auth. Local storage on dataset `fast/cache/oci` (no snapshots, no
-  backup, refquota 100G; since 2026-12, was S3 bucket `zot` rootdir `/cache`). on-demand sync, 7 upstreams,
+  group `admins` = rw. Local storage on dataset `fast/registry` (ZFS snapshots only, NOT in borg: every image has a
+  recipe and is rebuilt on loss; since 2026-12, was S3 bucket `zot` rootdir `/registry`; meta.db copied over).
+  retention: deleteUntagged; `talos/**` (not `talos/schematic`) drops tags not pulled/pushed for 120d, other repos
+  keep every tag.
+- `zot-cache`: NAS port `5010`, anonymous read-only (accessControl, no users; push/delete 401). Local storage on
+  dataset `fast/cache/oci` (no snapshots, no backup, refquota 100G; since 2026-12, was S3 bucket `zot` rootdir
+  `/cache`). on-demand sync, 7 upstreams,
   `content: prefix "**" destination /<host>`. `http.compat: [docker2s2]` required. No `sync.downloadDir`
   (only needed with remote storage; staging lives in the repo dirs).
 - cache retention (current): keepTags `mostRecentlyPulledCount: 1`; keepUntagged `mostRecentlyPulledCount: 1` +
   `pulledWithin: 168h`; gc 24h; delay 24h.
-- zot-registry: dedupe=true + remoteCache=false => local boltdb `cache.db` maps S3 zero-byte placeholders -> real blobs
-  (zot `pkg/storage/imagestore/imagestore.go:2061-2076`). LOSING cache.db BREAKS DEDUPED BLOBS. Must be in backup.
-- `${DATA_DOCKER_DIR}/zot/{registry,secret}` are backed up.
+- Both zot instances use local storage now: dedupe = hardlinks, `cache.db` is rebuildable. `meta.db` (registry)
+  holds users' API keys (CI, talos-factory push): on loss re-create them in the UI and update the CI and
+  talos-factory secrets.
+- `${DATA_DOCKER_DIR}/zot/secret` is backed up; `/mnt/fast/registry` is not (rebuild images from their recipes).
 - Talos mirrors (`talos/deedee/machineconfig.yaml.j2` ~L293-360): 7x `RegistryMirrorConfig`
   `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, `skipFallback: true`.
 - talos-factory pushes to `zot-registry:5000` using `DOCKER_CONFIG=/docker` written by `talos-factory-secrets`
@@ -68,8 +73,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
     An upstream reset mid-blob still gives `ErrImagePull` (truncated body), but slow cold pulls stay in Pulling.
     T7 is still useful (warm before DR / before kubelet pulls).
   - `onDemandInBackground: true` only turns timeout into fast 404 -> same retry outcome; not a fix.
-  - mitigation: pre-warm (T7). If insufficient: investigate S3 push speed to garage (the slower half: ~80s vs ~23s
-    download) — zot/garage upload chunking, dedupe overhead.
+  - mitigation: pre-warm (T7). The slow S3 push to garage (~80s vs ~23s download) is gone since zot-cache moved
+    to local storage (2026-12); re-measure before investigating further.
   - DR impact HIGH: fresh cluster => every pull goes through zot; any image missing from cache = guaranteed first-pull
     failure + backoff. Also measure serving latency of cached images at bootstrap scale (T9).
 
@@ -162,9 +167,9 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 
 ```text
 S1 NAS OS install (TrueNAS media)                         [internet or local ISO]
-S2 restore borg -> /mnt/fast/docker (zot, openbao, garage meta...), garage data
+S2 restore borg -> /mnt/fast/docker (openbao, garage meta...), garage data; rebuild registry images
 S3 docker load bootstrap images (garage, zot, alpine)     [T1]
-S4 start garage -> zot (registry+cache)                   [no internet]
+S4 start zot (registry+cache, no garage dependency)      [no internet]
 S5 start remaining NAS stacks via localhost:5010          [T2]
 S6 openbao unseal, traefik-nas, matchbox, talos-factory
 S7 PXE boot nodes: kernel from matchbox static assets     [T6]

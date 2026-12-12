@@ -10,6 +10,12 @@ http:
   # accept docker v2 schema2 manifests as-is (default is OCI-only, sync would reject them)
   compat:
     - docker2s2
+  # without accessControl zot authorizes nothing: anyone reaching :5010 could push or delete
+  accessControl:
+    repositories:
+      "**":
+        anonymousPolicy:
+          - read
 log:
   level: info
 storage:
