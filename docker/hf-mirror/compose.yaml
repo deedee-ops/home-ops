@@ -12,6 +12,8 @@ services:
       HF_MIRROR_CONFIG: /etc/hf-mirror/config.toml
       HF_MIRROR_ALLOWED_HOSTS: hf.${ROOT_DOMAIN}
       HF_MIRROR_METRICS_LISTEN: 0.0.0.0:9101
+      # admin API (/_mirror/*) + MCP (/mcp); min 16 chars, empty or shorter refuses to start
+      HF_MIRROR_ADMIN_TOKEN: "${HF_MIRROR_ADMIN_TOKEN}"
     volumes:
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
       # tank is encrypted: don't start on an empty dir created on the boot pool while it is locked
