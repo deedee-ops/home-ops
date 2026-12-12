@@ -104,9 +104,9 @@ spec:
         provider: host
         addressRanges:
           public:
-            - 192.168.41.0/24
+            - ${CEPH_CIDR}
           cluster:
-            - 192.168.41.0/24
+            - ${CEPH_CIDR}
         connections:
           requireMsgr2: true
       resources:

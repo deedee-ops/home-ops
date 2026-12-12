@@ -1,0 +1,13 @@
+---
+# Bootstrap only: Flux replaces these with kubernetes/apps/kube-system/spegel/helmrelease.yaml.
+securityContext:
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+service:
+  registry:
+    hostPort: 29999
+spegel:
+  containerdSock: /run/containerd/containerd.sock
+  containerdRegistryConfigPath: /etc/cri/conf.d/hosts

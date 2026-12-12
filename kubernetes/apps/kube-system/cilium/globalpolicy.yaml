@@ -41,7 +41,7 @@ specs:
         egress.cilium.io/nas: "true"
     egress:
       - toCIDRSet:
-          - cidr: 192.168.42.10/32
+          - cidr: ${NAS_IP}/32
   - endpointSelector:
       matchLabels:
         egress.cilium.io/nut: "true"

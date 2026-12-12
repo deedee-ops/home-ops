@@ -8,6 +8,9 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/kube-system/cilium
+  postBuild:
+    substitute:
+      NAS_IP: "${NAS_IP}"
   prune: true
   sourceRef:
     kind: GitRepository

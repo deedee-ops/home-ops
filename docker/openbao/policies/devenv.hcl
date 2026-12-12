@@ -8,7 +8,7 @@ path "deedee/metadata/*" {
   capabilities = ["list"]
 }
 
-# `just bootstrap resources` mints the external-secrets token through the "eso" token role
-path "auth/token/create/eso" {
+# `just bootstrap resources` mints the external-secrets token through the "deedee-eso" token role
+path "auth/token/create/deedee-eso" {
   capabilities = ["update"]
 }

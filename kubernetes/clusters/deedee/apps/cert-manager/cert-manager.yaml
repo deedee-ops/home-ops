@@ -24,8 +24,9 @@ spec:
   postBuild:
     substitute:
       CA_BUNDLE: "${CA_BUNDLE}"
+      PKI_ROLE: ajgon-casa
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
-      VAULT_HOST: "bao.${ROOT_DOMAIN}"
+      VAULT_HOST: "${VAULT_HOST}"
   prune: true
   sourceRef:
     kind: GitRepository

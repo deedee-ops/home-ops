@@ -1,6 +1,7 @@
 {
   "ignoreFiles": [
     ".forgejo/actionlint.yaml",
+    "bootstrap/helmfile.d/values/*.yaml",
     "ansible/inventory/group_vars/*/vault.yaml",
     "docker/talos-factory/config/config.yaml",
     "docker/zot/config/*.yaml",
@@ -13,7 +14,8 @@
     "kubernetes/apps/observability/gatus/resources/config.yaml",
     "kubernetes/apps/shelf-system/shelf/resources/sso/*.yaml",
     "kubernetes/clusters/*/values.yaml",
-    "talos/*/schematic.yaml.j2"
+    "talos/*/cluster.yaml",
+    "talos/schematic.yaml.j2"
   ],
   "allowOnlyURLs": [
     "https://www.schemastore.org",

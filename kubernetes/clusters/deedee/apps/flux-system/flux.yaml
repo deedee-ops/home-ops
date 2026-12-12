@@ -38,6 +38,7 @@ spec:
   postBuild:
     substitute:
       CLUSTER: deedee
+      GIT_BRANCH: master
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:

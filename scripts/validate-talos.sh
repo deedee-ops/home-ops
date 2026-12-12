@@ -42,24 +42,29 @@ for key in "${!map[@]}"; do
   secrets+=("$key=$(yq -e "${map[$key]}" "$tmp/secrets.yaml")")
 done
 
-# render <template> [VAR=value...]
+# render <template> [data file] [VAR=value...]
 render() {
-  local tpl="$1"
+  local tpl="$1" data=()
   shift
-  env "${secrets[@]}" "$@" minijinja-cli --strict "$tpl"
+  if [[ "${1:-}" == *.yaml ]]; then
+    data=("$1")
+    shift
+  fi
+  env "${secrets[@]}" "$@" minijinja-cli --strict "$tpl" "${data[@]}"
 }
 
 client="$(talosctl version --client --short | awk '$1 == "Talos" { print $2 }')"
 rc=0
 
-for config in talos/*/machineconfig.yaml.j2; do
-  cluster_dir="$(dirname "$config")"
-  target="$(render "$config" IS_CONTROLPLANE= |
+config=talos/machineconfig.yaml.j2
+for vars in talos/*/cluster.yaml; do
+  cluster_dir="$(dirname "$vars")"
+  target="$(render "$config" "$vars" IS_CONTROLPLANE= |
     yq -e 'select(.kind == "UnattendedInstallConfig") | .installer.image | split(":") | .[-1]')"
   strict=1
   if [ "$client" != "$target" ]; then
     strict=0
-    echo "WARNING: talosctl $client != Talos $target installed by $config;" \
+    echo "WARNING: talosctl $client != Talos $target installed by $config ($vars);" \
       "validation errors below are warnings only. Bump talosctl in devenv.nix." >&2
   fi
 
@@ -67,7 +72,7 @@ for config in talos/*/machineconfig.yaml.j2; do
     node="$(basename "$node_tpl" .yaml.j2)"
     out="$tmp/$(basename "$cluster_dir")-$node"
     is_cp="$(render "$node_tpl" | yq -e 'select(.machine) | (.machine.type == "controlplane") // ""')"
-    render "$config" IS_CONTROLPLANE="$is_cp" > "$out-base.yaml"
+    render "$config" "$vars" IS_CONTROLPLANE="$is_cp" > "$out-base.yaml"
     render "$node_tpl" IS_CONTROLPLANE="$is_cp" > "$out-patch.yaml"
     errors="$(
       talosctl machineconfig patch "$out-base.yaml" -p "@$out-patch.yaml" -o "$out.yaml" 2>&1 &&

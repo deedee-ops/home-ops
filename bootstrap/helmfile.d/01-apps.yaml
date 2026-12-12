@@ -13,13 +13,7 @@ releases:
     version: 1.20.5
     force: true
     values:
-      - ./templates/values.yaml.gotmpl
-      - hubble: # hubble wouldn't work at this stage
-          enabled: false
-          relay:
-            enabled: false
-          ui:
-            enabled: false
+      - ./values/cilium.yaml
     hooks:
       - # Wait for Cilium CRDs to be available
         command: bash
@@ -49,7 +43,7 @@ releases:
     chart: oci://ghcr.io/coredns/charts/coredns
     version: 1.50.8
     values:
-      - ./templates/values.yaml.gotmpl
+      - ./values/coredns.yaml
     needs:
       - kube-system/cilium
 
@@ -58,7 +52,7 @@ releases:
     chart: oci://ghcr.io/spegel-org/helm-charts/spegel
     version: 0.8.3
     values:
-      - ./templates/values.yaml.gotmpl
+      - ./values/spegel.yaml
     needs:
       - kube-system/coredns
 
@@ -68,7 +62,7 @@ releases:
     chart: oci://quay.io/jetstack/charts/cert-manager
     version: v1.21.3
     values:
-      - ./templates/values.yaml.gotmpl
+      - ./values/cert-manager.yaml
     needs:
       - kube-system/spegel
 
@@ -77,7 +71,7 @@ releases:
     chart: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
     version: 0.65.0
     values:
-      - ./templates/flux-operator-values.yaml.gotmpl
+      - ./values/flux-operator.yaml
     needs:
       - cert-manager/cert-manager
 
@@ -86,21 +80,26 @@ releases:
     chart: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-instance
     version: 0.65.0
     values:
-      - ./templates/flux-values.yaml.gotmpl
+      - ./values/flux-instance.yaml
+      - ./values/flux-instance-sync.yaml.gotmpl
     needs:
       - flux-system/flux-operator
     hooks:
-      - # Apply Network policy to allow flux instance fetch everything else
-        command: kubectl
+      - # Apply Flux's allow policies, then the global default-deny egress policy (in stream order),
+        # substituted with the cluster-apps variables like Flux does
+        command: bash
         args:
-          - apply
-          - --namespace=flux-system
-          - --server-side
-          - --field-manager=kustomize-controller
-          - --filename
-          - ../../kubernetes/apps/flux-system/flux/instance/networkpolicy.yaml
-          - --filename
-          - ../../kubernetes/apps/kube-system/cilium/globalpolicy.yaml
+          - -c
+          - >-
+            set -euo pipefail;
+            vars="$(yq -e '.spec.postBuild.substitute | to_entries | .[] | "export " + .key + "=" + (.value | @sh)'
+            ../../kubernetes/clusters/{{ requiredEnv "CLUSTER" }}/bootstrap/entrypoint.yaml)";
+            eval "$vars";
+            policies="$(cat ../../kubernetes/apps/flux-system/flux/instance/networkpolicy.yaml
+            ../../kubernetes/apps/flux-system/flux/operator/networkpolicy.yaml
+            ../../kubernetes/apps/kube-system/cilium/globalpolicy.yaml | flux envsubst --strict)";
+            kubectl apply --namespace=flux-system --server-side --field-manager=kustomize-controller --force-conflicts
+            -f - <<< "$policies"
         events:
           - cleanup
         showlogs: true

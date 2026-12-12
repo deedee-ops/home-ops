@@ -2,6 +2,7 @@ set quiet := true
 set shell := ['bash', '-euo', 'pipefail', '-c']
 
 export SECRETSPEC_PROFILE := "xoxo"
+export MINIJINJA_CONFIG_FILE := justfile_dir() + "/.minijinja.toml"
 
 # bootstrap new cluster from scratch
 mod bootstrap "bootstrap"

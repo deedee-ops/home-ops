@@ -19,6 +19,7 @@ spec:
   postBuild:
     substitute:
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
+      VPS_IP: "${VPS_IP}"
   prune: true
   sourceRef:
     kind: GitRepository
