@@ -73,7 +73,7 @@ spec:
         type: LoadBalancer
         annotations:
           external-dns.kubernetes.io/hostname: "frp.${ROOT_DOMAIN}"
-          lbipam.cilium.io/ips: 192.168.42.36
+          lbipam.cilium.io/ips: "${LB_IP}"
         externalTrafficPolicy: Cluster
         allocateLoadBalancerNodePorts: false
         ports:

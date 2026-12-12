@@ -25,7 +25,7 @@ spec:
               tag: 12.4@sha256:7da5184caa38c553f219f6772476540081f392a68049e2b68c923f6daf877f8e
             env:
               DOTNET_SYSTEM_IO_DISABLEFILELOCKING: "true"
-              JELLYFIN_PublishedServerUrl: &lbIP 192.168.42.35
+              JELLYFIN_PublishedServerUrl: &lbIP "${LB_IP}"
               TZ: Europe/Warsaw
             probes:
               liveness:

@@ -78,7 +78,7 @@ spec:
         controller: blocky
         type: LoadBalancer
         annotations:
-          lbipam.cilium.io/ips: 192.168.42.53
+          lbipam.cilium.io/ips: "${LB_IP}"
         externalTrafficPolicy: Local
         allocateLoadBalancerNodePorts: false
         ports:
