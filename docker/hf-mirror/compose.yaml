@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
+services:
+  hf-mirror:
+    image: ghcr.io/blivioniag/hf-mirror:latest@sha256:9d7e4a9e3ceb5655bed97920cd2bb4c0fe4c822bd00ca5f84048adf46f658bf5
+    container_name: hf-mirror
+    user: 1000:1000
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      RUST_LOG: hf_mirror=info
+      HF_MIRROR_CONFIG: /etc/hf-mirror/config.toml
+      HF_MIRROR_ALLOWED_HOSTS: hf.${ROOT_DOMAIN}
+      HF_MIRROR_METRICS_LISTEN: 0.0.0.0:9101
+    volumes:
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      # tank is encrypted: don't start on an empty dir created on the boot pool while it is locked
+      - type: bind
+        source: /mnt/tank/cache/ai-models
+        target: /var/lib/hf-mirror
+        bind:
+          create_host_path: false
+    configs:
+      - source: hf-mirror
+        target: /etc/hf-mirror/config.toml
+    tmpfs:
+      - /tmp:mode=1777,uid=1000,gid=1000
+    ports:
+      - "9101:9101"
+    networks:
+      - internal
+    labels:
+      traefik.enable: "true"
+      traefik.http.services.hf-mirror.loadbalancer.server.port: "8080"
+      traefik.http.routers.hf-mirror.entrypoints: https
+      traefik.http.routers.hf-mirror.rule: Host(`hf.${ROOT_DOMAIN}`)
+      traefik.http.routers.hf-mirror.service: hf-mirror
+      traefik.http.routers.hf-mirror.tls: "true"
+      traefik.http.routers.hf-mirror.tls.certresolver: openbao-ecdsa
+      traefik.http.routers.hf-mirror.tls.domains[0].main: "hf.${ROOT_DOMAIN}"
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+configs:
+  hf-mirror:
+    file: ./config/config.toml
+
+networks:
+  internal:
+    name: internal
+    external: true

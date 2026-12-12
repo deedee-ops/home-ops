@@ -1,0 +1,51 @@
+listen = "0.0.0.0:8080"
+cache_dir = "/var/lib/hf-mirror"
+upstream = "https://huggingface.co"
+
+# whole files only: blobs/ stays plain files named by sha256, portable without the mirror
+xet = false
+
+# dataset tank/cache/ai-models: refquota=500G, recordsize=1M, atime=off, no snapshots
+max_cache_size = "425GiB"
+
+[access]
+deny = ["spaces/*"]
+
+[[projects]]
+name = "computress"
+schedule = "01:00-06:00"
+
+[[projects.repos]]
+repo = "sergiogmn/Qwen4-35B-A3B-Cyber-GGUF"
+revision = "a9f200d7d361c32648c305201b919bf5f826dd95"
+include = [
+  "Qwen4-35B-A3B-Cyber-GSQ-RCO-IQ3_XXS-0000?-of-00002.gguf",
+  "Qwen4-35B-A3B-Cyber-Q4_K_M.gguf",
+  "Qwen4-35B-A3B-Cyber-LoRA.gguf",
+  "mmproj-Qwen4-35B-A3B-BF16.gguf",
+]
+
+[[projects.repos]]
+repo = "dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF"
+revision = "0f8c3565aecedec3d233f20a5bd5ffb1f7b4fa1a"
+include = [
+  "Qwen4-35B-A3B-Q4_K_M.gguf",
+  "mtp-Qwen4-35B-A3B-Q4_K_M.gguf",
+  "mmproj-Qwen4-35B-A3B-BF16.gguf",
+]
+
+[[projects]]
+name = "cluster"
+schedule = "01:00-06:00"
+
+# ai/embedder (TEI tracks main, so does this)
+[[projects.repos]]
+repo = "mixedbread-ai/mxbai-embed-large-v1"
+revision = "main"
+include = [
+  "*config*.json",
+  "tokenizer*.json",
+  "special_tokens_map.json",
+  "1_Pooling/config.json",
+  "onnx/model.onnx",
+]
