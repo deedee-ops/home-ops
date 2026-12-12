@@ -32,6 +32,8 @@ services:
         target: /mnt/tank
         read_only: true
         bind:
+          # see datasets unlocked after boot; rprivate keeps the locked view
+          propagation: rslave
           create_host_path: false
       - ${DATA_DOCKER_DIR}/borgmatic/config:/config
 

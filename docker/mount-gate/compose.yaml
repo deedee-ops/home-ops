@@ -1,0 +1,75 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
+services:
+  mount-gate:
+    depends_on:
+      - mount-gate-socket-proxy
+    image: docker:29.10.2-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08
+    container_name: mount-gate
+    user: 65534:65534
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      DOCKER_HOST: tcp://mount-gate-socket-proxy:2375
+      DOCKER_CONFIG: /tmp/docker
+    command:
+      - /bin/sh
+      - /etc/mount-gate/mount-gate.sh
+    configs:
+      - source: mount-gate
+        target: /etc/mount-gate/mount-gate.sh
+    volumes:
+      # rslave: datasets unlocked after boot show up here (and unmounts
+      # propagate, so this never pins a dataset). Add a bind per pool to gate.
+      - type: bind
+        source: /mnt/tank
+        target: /mnt/tank
+        read_only: true
+        bind:
+          propagation: rslave
+          create_host_path: false
+    tmpfs:
+      - /tmp:mode=1777
+    networks:
+      - socket
+    mem_limit: 64M
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+  mount-gate-socket-proxy:
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=mount-gate"
+      - "-allowHEAD=/_ping"
+      - "-allowGET=(/v1\\.[0-9]+)?/(_ping|containers/json)"
+      - "-allowPOST=/v1\\.[0-9]+/containers/[a-zA-Z0-9][a-zA-Z0-9_.-]*/start"
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
+    container_name: mount-gate-socket-proxy
+    restart: unless-stopped
+    user: 1000:1000
+    group_add:
+      - "999"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket
+    mem_limit: 64M
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+configs:
+  mount-gate:
+    file: ./config/mount-gate.sh
+
+networks:
+  socket:
+    internal: true

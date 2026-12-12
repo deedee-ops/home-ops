@@ -32,6 +32,8 @@ services:
     networks:
       - internal
     labels:
+      # started by docker/mount-gate once tank is unlocked
+      mount-gate.datasets: tank/cache/ai-models
       traefik.enable: "true"
       traefik.http.services.hf-mirror.loadbalancer.server.port: "8080"
       traefik.http.routers.hf-mirror.entrypoints: https
