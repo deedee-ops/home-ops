@@ -40,6 +40,19 @@
       ],
     },
     {
+      description: "hf-mirror: every digest bump needs a review, it sits in the model supply chain",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/blivioniag/hf-mirror"],
+      automerge: false,
+      prBodyNotes: [
+        "### ⚠️ Review before merging: hf-mirror serves model weights to the cluster and computress",
+        "Upstream publishes only `latest` (plus `sha-<commit>`), so this is a single-maintainer project moving under a floating tag. TEI and immich-ml don't verify what they download, so a bad mirror means bad weights.",
+        "**1. Map the digests to commits.** `crane ls ghcr.io/blivioniag/hf-mirror` and `crane digest ghcr.io/blivioniag/hf-mirror:sha-<commit>` until both `{{{currentDigest}}}` and `{{{newDigest}}}` are found, then read `https://github.com/BlivionIaG/hf-mirror/compare/<old>...<new>`.",
+        "**2. Look for:** new outbound hosts or telemetry (only the Hub is expected); changes to checksum verification (`src/store.rs`), eviction (`src/evict.rs`) or the on-disk layout (`blobs/`, `meta/`; we rely on plain sha256-named blobs); renamed `HF_MIRROR_*` variables or `config.toml` keys used in `docker/hf-mirror`; changed project/pin semantics; a new default for `xet`.",
+        "**3. If upstream finally publishes a semver image tag,** switch `docker/hf-mirror/compose.yaml` to it and drop this note.",
+      ],
+    },
+    {
       description: "gotenberg: paperless-ngx client can't use v9 yet (gotenberg-client#149)",
       matchDatasources: ["docker"],
       matchPackageNames: ["docker.io/gotenberg/gotenberg"],
