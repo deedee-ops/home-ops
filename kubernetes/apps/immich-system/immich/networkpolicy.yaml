@@ -3,7 +3,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: immich-egress-external
+  name: immich-egress-models
 specs:
   - endpointSelector:
       matchLabels:
@@ -12,9 +12,7 @@ specs:
       - toEndpoints:
           - {}
       - toFQDNs:
-          - matchName: cas-server.xethub.hf.co
-          - matchName: transfer.xethub.hf.co
-          - matchName: huggingface.co
+          - matchName: hf.${ROOT_DOMAIN}
           - matchPattern: "*.modelscope.cn"
         toPorts:
           - ports:

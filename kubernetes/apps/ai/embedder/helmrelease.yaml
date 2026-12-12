@@ -30,6 +30,8 @@ spec:
               - "4"
             env:
               TZ: Europe/Warsaw
+              HF_ENDPOINT: https://hf.${ROOT_DOMAIN}
+              SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
             probes:
               liveness:
                 enabled: true
@@ -85,6 +87,14 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+    persistence:
+      homelab-root-ca:
+        type: configMap
+        name: homelab-root-ca
+        globalMounts:
+          - path: /etc/ssl/certs/ca-certificates.crt
+            subPath: ca.crt
+            readOnly: true
     service:
       app:
         ports:

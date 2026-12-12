@@ -181,6 +181,9 @@ spec:
               TRANSFORMERS_CACHE: /cache
               HF_XET_CACHE: /cache/huggingface-xet
               MPLCONFIGDIR: /cache/matplotlib-config
+              HF_ENDPOINT: https://hf.${ROOT_DOMAIN}
+              # huggingface_hub uses httpx, which ignores REQUESTS_CA_BUNDLE
+              SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
             probes:
               liveness: &probes
                 enabled: true
