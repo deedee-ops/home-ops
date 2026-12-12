@@ -7,6 +7,9 @@ metadata:
 spec:
   components:
     - ../../../components/oidc
+  dependsOn:
+    - name: pocket-id-operator
+      namespace: security
   interval: 1h
   patches:
     - patch: |-
