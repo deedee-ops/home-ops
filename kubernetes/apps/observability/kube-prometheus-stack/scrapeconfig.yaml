@@ -164,3 +164,31 @@ spec:
         - cluster
       regex: vault_core_unsealed;
       action: drop
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/scrapeconfig_v1alpha1.json
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: garage
+spec:
+  scheme: HTTPS
+  authorization:
+    credentials:
+      key: GARAGE_METRICS_TOKEN
+      name: prometheus-secret
+  tlsConfig:
+    ca:
+      configMap:
+        key: ca.crt
+        name: homelab-root-ca
+  staticConfigs:
+    - targets:
+        - "garage.${ROOT_DOMAIN}"
+  metricsPath: /metrics
+  relabelings:
+    - action: replace
+      targetLabel: job
+      replacement: garage
+    - action: replace
+      targetLabel: node
+      replacement: nas

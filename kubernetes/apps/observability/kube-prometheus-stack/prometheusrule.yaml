@@ -212,3 +212,30 @@ spec:
             severity: warning
           annotations:
             summary: The UPS readings on nutpi have not been updated for 10 minutes.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: garage-rules
+spec:
+  groups:
+    - name: garage.rules
+      rules:
+        - alert: GarageClusterUnhealthy
+          expr: cluster_healthy{job="garage"} == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Garage reports its cluster as unhealthy, S3 (backups, barman, tofu state) may be failing.
+        - alert: GarageResyncErrors
+          expr: block_resync_errored_blocks{job="garage"} > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Garage has {{ $value }} blocks that keep failing to resync."
+            description: >-
+              Check `garage block list-errors` on the NAS. Missing or corrupt blocks mean objects that can no
+              longer be read.
