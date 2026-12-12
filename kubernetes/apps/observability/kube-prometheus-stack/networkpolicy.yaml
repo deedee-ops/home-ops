@@ -48,6 +48,7 @@ specs:
         toPorts:
           - ports:
               - port: "9100"
+              - port: "9101"
               - port: "9633"
       - toFQDNs:
           - matchName: nutpi.internal
