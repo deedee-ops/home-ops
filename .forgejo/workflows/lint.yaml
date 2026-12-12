@@ -33,7 +33,4 @@ jobs:
           sed -i'' 's@enable: true@enable: false@g' devenv.yaml
 
       - name: Run linters
-        run: |
-          devenv test -v
-        env:
-          YLS_RESOLVE_URLS: "1"
+        run: devenv test -v
