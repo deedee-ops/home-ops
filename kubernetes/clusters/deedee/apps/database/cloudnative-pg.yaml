@@ -13,7 +13,7 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/database/cloudnative-pg
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -31,7 +31,7 @@ spec:
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_PUID: "65534"
       KOPIUR_PGID: "65534"
-  prune: true
+  prune: false
   sourceRef:
     kind: GitRepository
     name: flux-system
