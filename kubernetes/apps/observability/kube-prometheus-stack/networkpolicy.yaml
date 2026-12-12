@@ -62,6 +62,7 @@ specs:
               - port: "80"
       - toFQDNs:
           - matchName: "bao.${ROOT_DOMAIN}"
+          - matchName: "garage.${ROOT_DOMAIN}"
           - matchName: "traefik.${ROOT_DOMAIN}"
         toPorts:
           - ports:

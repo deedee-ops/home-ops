@@ -33,6 +33,14 @@ services:
       traefik.http.routers.s3.tls: true
       traefik.http.routers.s3.tls.certresolver: openbao-ecdsa
       traefik.http.routers.s3.tls.domains[0].main: 's3.${ROOT_DOMAIN}'
+      # Metrics
+      traefik.http.services.garage-metrics.loadbalancer.server.port: "3903"
+      traefik.http.routers.garage-metrics.entrypoints: https
+      traefik.http.routers.garage-metrics.rule: Host(`garage.${ROOT_DOMAIN}`) && Path(`/metrics`)
+      traefik.http.routers.garage-metrics.service: garage-metrics
+      traefik.http.routers.garage-metrics.tls: true
+      traefik.http.routers.garage-metrics.tls.certresolver: openbao-ecdsa
+      traefik.http.routers.garage-metrics.tls.domains[0].main: 'garage.${ROOT_DOMAIN}'
   garage-ui:
     image: noooste/garage-ui:v0.15.0@sha256:da606f64b19dd298f89dc72b6e1018f82d7165f1744c86d9a5c75ba54c971634
     container_name: garage-ui
