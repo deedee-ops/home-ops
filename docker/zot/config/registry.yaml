@@ -51,20 +51,8 @@ http:
 log:
   level: info
 storage:
-  # local dir only holds boltdb (dedupe cache + metadb), blobs live in S3
   rootDirectory: /var/lib/registry
   dedupe: true
-  remoteCache: false
-  storageDriver:
-    name: s3
-    bucket: zot
-    rootdirectory: /registry
-    region: eu-central-1
-    regionendpoint: http://garage:3900
-    forcepathstyle: true
-    secure: false
-    v4auth: true
-    # credentials: AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY from env
   gc: true
   # grace period for blobs of in-flight uploads
   gcDelay: 1h
@@ -73,7 +61,21 @@ storage:
     dryRun: false
     # untagged manifests older than this are removed
     delay: 24h
+    # first matching policy wins
     policies:
+      - repositories:
+          - talos/schematic
+        deleteReferrers: true
+        deleteUntagged: true
+      # talos-factory output: drop tags not pulled for about one Talos minor cycle
+      - repositories:
+          - talos/**
+        deleteReferrers: true
+        deleteUntagged: true
+        keepTags:
+          - patterns:
+              - '\.sig$'
+          - pulledWithin: 2880h
       - repositories:
           - "**"
         deleteReferrers: true
