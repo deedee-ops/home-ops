@@ -31,6 +31,7 @@ spec:
   postBuild:
     substitute:
       APP: mitmproxy
+      LB_IP: 192.168.42.69
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:

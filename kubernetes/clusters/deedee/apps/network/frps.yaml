@@ -11,6 +11,7 @@ spec:
   postBuild:
     substitute:
       APP: frps
+      LB_IP: 192.168.42.36
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:

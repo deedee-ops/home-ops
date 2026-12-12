@@ -64,7 +64,7 @@ spec:
         type: LoadBalancer
         annotations:
           external-dns.kubernetes.io/hostname: "garlic-backup.${ROOT_DOMAIN}"
-          lbipam.cilium.io/ips: 192.168.42.37
+          lbipam.cilium.io/ips: "${LB_IP}"
           lbipam.cilium.io/sharing-key: gaming
         externalTrafficPolicy: Cluster
         allocateLoadBalancerNodePorts: false

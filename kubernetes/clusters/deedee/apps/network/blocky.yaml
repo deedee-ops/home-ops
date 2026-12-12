@@ -10,6 +10,8 @@ spec:
   path: ./kubernetes/apps/network/blocky
   postBuild:
     substitute:
+      LB_INTERNAL_IP: 192.168.42.30
+      LB_IP: 192.168.42.53
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:

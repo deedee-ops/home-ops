@@ -20,6 +20,7 @@ spec:
   postBuild:
     substitute:
       APP: jellyfin
+      LB_IP: 192.168.42.35
       NFS_KIND: StatefulSet
       NFS_VOLUME: tank
       ROOT_DOMAIN: "${ROOT_DOMAIN}"
