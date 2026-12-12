@@ -5,7 +5,7 @@ kind: Service
 metadata:
   name: alloy-talos
 spec:
-  # Talos (host network) can't resolve cluster DNS: talos/deedee/machineconfig.yaml.j2 sends to this IP
+  # Talos (host network) can't resolve cluster DNS: talos/machineconfig.yaml.j2 sends to this IP
   clusterIP: 172.31.0.60
   internalTrafficPolicy: Local
   selector:

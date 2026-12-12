@@ -1,7 +1,7 @@
 # DR-PLAN: air-gapped disaster recovery (agent notes)
 
 Audience: Claude only. Terse by design. Verify every "FACT" again before acting (written 2026-10-10, updated
-2026-10-11 after the towonel -> tailscale migration; may be stale).
+2026-10-11 after the towonel -> tailscale migration, 2026-12-13 after the bootstrap rewrite; may be stale).
 
 ## 0. Goal / scope
 
@@ -11,12 +11,12 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED).
 - STATUS: nothing below implemented yet. User said "not today". Ask user which tasks to do before starting.
 
-## 1. Current state (FACTS, verified 2026-10-10)
+## 1. Current state (FACTS, verified 2026-10-10, rechecked 2026-12-13)
 
 ### 1.1 zot (done, committed in 3e06d881)
 
 - `docker/zot/compose.yaml`: services `zot-secrets` (alpine init), `zot-registry`, `zot-cache`; shared `x-zot` anchor.
-- image `ghcr.io/project-zot/zot:v2.1.22@sha256:96cda114...`; binary is `/usr/local/bin/zot-linux-amd64`
+- image `ghcr.io/project-zot/zot:v2.1.24@sha256:d8e10654...`; binary is `/usr/local/bin/zot-linux-amd64`
   (published image != repo Dockerfile; no HEALTHCHECK in image -> set in compose). Config must be `.yaml` ext.
 - `zot-registry`: `registry.${ROOT_DOMAIN}` via traefik; OIDC (Pocket ID, client in
   `kubernetes/apps/security/pocket-id/clients/pocketidoidcclient.yaml` name `zot`), apikey=true, anonymous read,
@@ -30,13 +30,13 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   `content: prefix "**" destination /<host>`. `http.compat: [docker2s2]` required. No `sync.downloadDir`
   (only needed with remote storage; staging lives in the repo dirs).
 - cache retention (current): keepTags `mostRecentlyPulledCount: 1`; keepUntagged `mostRecentlyPulledCount: 1` +
-  `pulledWithin: 168h`; gc 24h; delay 24h.
+  `pulledWithin: 168h`; retention delay 24h; gcInterval 24h, gcDelay 1h.
 - Both zot instances use local storage now: dedupe = hardlinks, `cache.db` is rebuildable. `meta.db` (registry)
   holds users' API keys (CI, talos-factory push): on loss re-create them in the UI and update the CI and
   talos-factory secrets.
 - `${DATA_DOCKER_DIR}/zot/secret` is backed up; `/mnt/fast/registry` is not (rebuild images from their recipes).
-- Talos mirrors (`talos/deedee/machineconfig.yaml.j2` ~L293-360): 7x `RegistryMirrorConfig`
-  `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, `skipFallback: true`.
+- Talos mirrors (`talos/deedee/cluster.yaml` `registryMirrors`, rendered by `talos/machineconfig.yaml.j2`):
+  7x `RegistryMirrorConfig` `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, `skipFallback: true`.
 - talos-factory pushes to `zot-registry:5000` using `DOCKER_CONFIG=/docker` written by `talos-factory-secrets`
   (env `REGISTRY_USERNAME`, `REGISTRY_API_KEY`). Core artifacts still pulled direct from ghcr.io (user decision,
   see 8.D2).
@@ -78,10 +78,10 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   - DR impact HIGH: fresh cluster => every pull goes through zot; any image missing from cache = guaranteed first-pull
     failure + backoff. Also measure serving latency of cached images at bootstrap scale (T9).
 
-### 1.3 Inventory (snapshot 2026-10-10; regenerate before implementing)
+### 1.3 Inventory (snapshot 2026-12-13; regenerate before implementing)
 
-- running cluster images: 164 distinct. by registry: ghcr.io 85, quay.io 22, registry.k8s.io 18, docker.io 21
-  (12 explicit + 9 implicit), registry.ajgon.casa 9, mirror.gcr.io 2, gsoci.azurecr.io 1, + UNMIRRORED below.
+- running cluster images: 170 distinct. by registry: ghcr.io 90, docker.io 24 (explicit + implicit), quay.io 23,
+  registry.k8s.io 17, registry.ajgon.casa 9, mirror.gcr.io 3, gsoci.azurecr.io 1, + UNMIRRORED below.
 - UNMIRRORED cluster registries (pull direct -> fail offline; `skipFallback` irrelevant, no mirror at all):
 
 | registry | used by |
@@ -89,42 +89,52 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 | code.forgejo.org | forgejo-system/forgejo |
 | data.forgejo.org | forgejo-system/runner |
 | registry.erwanleboucher.dev | forgejo-system/runner (runner-k8s-plugin) |
-| public.ecr.aws | default/garmin (influxdb 1.x) |
-| nixery.dev | media/jellyfin init (`shell/xmlstarlet:latest`) |
 
-- repos with >1 version running simultaneously: `registry.k8s.io/sig-storage/csi-resizer`,
-  `registry.k8s.io/sig-storage/csi-node-driver-registrar`, `docker.io/library/caddy` -> current retention
-  (keep 1) will evict one of each after 7d unless re-pulled.
-- Flux: 102 HelmReleases, ALL via `OCIRepository` (205 files match `kind: OCIRepository`). URLs by host:
-  ghcr.io 95, quay.io 3, code.forgejo.org 1, gsoci.azurecr.io 1, mirror.gcr.io 1.
+- repos with >1 version running simultaneously: `registry.k8s.io/sig-storage/csi-node-driver-registrar`,
+  `quay.io/prometheus-operator/prometheus-config-reloader`, `mirror.gcr.io/coredns/coredns` (kube-system 1.14.7 +
+  mitmproxy sidecar 1.15.0) -> current retention (keep 1) will evict one of each after 7d unless re-pulled.
+- Flux: 107 HelmReleases, ALL via `OCIRepository` (107 objects; 215 files match `kind: OCIRepository`). URLs by
+  host: ghcr.io 101, quay.io 3, code.forgejo.org 1, gsoci.azurecr.io 1, mirror.gcr.io 1.
   No HelmRepository, no Bucket. Flux source-controller pulls directly (containerd mirrors DO NOT apply).
 - Flux GitRepository: `https://github.com/deedee-ops/home-ops` (only one).
-- FluxInstance: `distribution.artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.61.0`,
+- FluxInstance: `distribution.artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0`,
   `distribution.registry: ghcr.io/fluxcd`. source-controller storage = emptyDir.
 - bootstrap charts (`bootstrap/helmfile.d/00-crds.yaml`, `01-apps.yaml`), all direct OCI:
-  envoy-gateway (mirror.gcr.io), external-secrets, grafana-operator, kopiur, kube-prometheus-stack, coredns, spegel,
-  flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager, cilium, cert-manager
-  (quay.io). Flow: `bootstrap/mod.just` -> talos apply -> talosctl bootstrap -> resources.yaml.j2 -> helmfile crds
-  (template|apply) -> helmfile apps (sync).
-- secrets: ClusterSecretStore `openbao` (vault provider, `https://bao.ajgon.casa`, on NAS) => local. bootstrap
-  `resources.yaml.j2` needs `VAULT_TOKEN`.
+  envoy-gateway (mirror.gcr.io), external-dns, external-secrets, grafana-operator, kopiur, kube-prometheus-stack,
+  coredns, spegel, flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager,
+  cilium, cert-manager (quay.io).
+- bootstrap flow (`just bootstrap`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
+  preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao) -> talos apply ->
+  talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> resources.yaml.j2
+  (reuses the ESO token in the cluster if it came from token role `<cluster>-eso`, else mints one) -> crds
+  (helmfile template | only CRDs of API groups from `bootstrap/api-groups.sh <cluster>` | apply) -> apps
+  (helmfile sync; own minimal values in `bootstrap/helmfile.d/values/`, Flux replaces them from the HelmReleases)
+  -> kubeconfig (API VIP; if unreachable for 2 min, e.g. no BGP session to UniFi yet, keeps a node address).
+- bootstrap needs NAS (OpenBao) at S6 already: preflight + resources read it from the box running `just`. In the
+  cluster, the cilium default-deny egress (`globalpolicy.yaml`, applied by the flux-instance hook) reaches the NAS
+  only at `NAS_IP` (entrypoint substitute).
+- secrets: ClusterSecretStore `openbao` (vault provider, `https://${VAULT_HOST}`, `bao.ajgon.casa` on NAS) => local.
+  Per-cluster substitutes in `kubernetes/clusters/<cluster>/bootstrap/entrypoint.yaml`: `NAS_IP`, `CEPH_CIDR`,
+  `VAULT_HOST`, `VPS_IP`, `ROOT_DOMAIN`, `CA_BUNDLE`.
 - ClusterIssuers: `openbao` (local vault), `letsencrypt-production` (ACME, internet). LE used by
   `kubernetes/apps/network/envoy-gateway/certificate.yaml` (+ clusterissuer file).
 - Talos boot: matchbox profile -> `docker/matchbox/config/assets/talos-nuc-12.ipxe` L39
-  `kernel https://talos.ajgon.casa/pxe/<schematic>/v1.14.2/metal-amd64-secureboot` (FACTORY DEPENDENCY).
-  installer: machineconfig L246 `talos.ajgon.casa/installer-secureboot/<schematic>:v1.14.2` (FACTORY DEPENDENCY).
+  `kernel https://talos.ajgon.casa/pxe/<schematic>/v1.14.8/metal-amd64-secureboot` (FACTORY DEPENDENCY).
+  installer: `talos/machineconfig.yaml.j2` `installer.image`
+  `talos.ajgon.casa/installer-secureboot/<schematic>:v1.14.8` (FACTORY DEPENDENCY).
   schematic `3158c22eb3c614983204dc3033adff59b8e0de7cafc71c9d7aca10f69f84e43c`. alpine debug entry uses
   dl-cdn.alpinelinux.org (ignore, debug only).
 - zot-registry already holds `talos/images/installer-secureboot/<schematic>:<ver>`, `talos/images/metal-installer/...`,
   `talos/cache`, `talos/schematic` (synced from old registry).
-- talos-factory (`ghcr.io/siderolabs/image-factory:v1.7.2`): discovers Talos versions by LISTING TAGS of
-  `siderolabs/imager` (`internal/artifacts/versions.go:35`). Unknown: does it serve cached PXE/installer offline
-  when version listing fails? -> must test (task T6).
-- tuppr (system-upgrade) uses factory installer refs.
-- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory,
-  docker-socket-proxy, traefik-to-unifi, tailscale), docker.io implicit (alpine, garage-ui, ftpserver),
-  quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik),
-  registry.gitlab.com (tftpd), registry.${ROOT_DOMAIN} (cameras).
+- talos-factory (`ghcr.io/siderolabs/image-factory:v1.9.0`): discovers Talos versions by LISTING TAGS of
+  `siderolabs/imager` (`internal/artifacts/versions.go:35`, read in v1.7.2). Unknown: does it serve cached
+  PXE/installer offline when version listing fails? -> must test (task T6).
+- tuppr (`kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml`) sets only `spec.talos.version`
+  (renovate `custom.talos-factory`); the installer ref it upgrades to comes from the factory (check how, T6).
+- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory, socket-proxy,
+  traefik-to-unifi, tailscale, hf-mirror), docker.io implicit (alpine, docker, python, garage-ui),
+  quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik), registry.gitlab.com (tftpd),
+  registry.${ROOT_DOMAIN} (cameras).
 - NAS docker daemon: `Mirrors: null`, insecure CIDRs `127.0.0.0/8`, `::1/128` => `localhost:5010` works over http
   with NO daemon change. Only docker.io supports daemon `registry-mirrors`.
 - VPS (mandark) stacks: `traefik-vps`, `rustdesk`, both deployed by ansible (`docker_compose_stacks`).
@@ -145,7 +155,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   offline (KeePassXC + offline copy).
 - NAS: `docker/tailscale` (host network) = subnet router `192.168.42.0/24`, `192.168.2.0/24` + exit node,
   `tag:router`. State `/mnt/fast/docker/tailscale` IS in borg -> restored NAS keeps its identity, no new key needed.
-- NAS host routes (TrueNAS boot script, NOT in git): `ip route replace 192.168.42.{20,30,31,35,53}/32 via 192.168.2.1`.
+- NAS host routes (TrueNAS boot script, NOT in git): `ip route replace 192.168.42.{20,30,31,35,53,69}/32 via
+  192.168.2.1` (2026-12-13; `.36` frps and `.37` gaming left out on purpose).
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
 - mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000, ssh
   only over the tailnet: day-zero run against the public IP, later runs from a tailnet device with `-e
@@ -157,7 +168,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - envoy-external has two HTTPS ports on purpose: `:8443` (`https-proxy`, `https-id-proxy`) requires the PROXY v2
   header and is only for traefik; `:443` takes no PROXY header and serves LAN clients that hit `.31` directly (UniFi
   DNS resolves external-only hosts to `.31`). One port with an optional header let any LAN client forge its address.
-- Public DNS: `external.${ROOT_DOMAIN}` A -> VPS from `kubernetes/apps/network/envoy-gateway/dnsendpoint.yaml`
+- Public DNS: `external.${ROOT_DOMAIN}` A -> VPS from
+  `kubernetes/apps/network/external-dns-cloudflare/dnsendpoint.yaml`
   (`VPS_IP` in `kubernetes/clusters/deedee/bootstrap/entrypoint.yaml`); `mandark`/`relay` records in tofu.
 - Flux GitHub webhook comes in through this path; with ingress down Flux falls back to its 1h poll.
 - rebuild order (with internet): tofu apply -> restore NAS (tailscale state from borg) + boot routes -> ansible on
@@ -211,11 +223,11 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 ### T3 mirrors for unmirrored cluster registries (MUST)
 
 - deps: none.
-- what: add to `cache.yaml` sync registries + `talos/deedee/machineconfig.yaml.j2` RegistryMirrorConfig for:
-  code.forgejo.org, data.forgejo.org, registry.erwanleboucher.dev, public.ecr.aws, nixery.dev
-  (+ registry.gitlab.com for T2). Same pattern: `destination: /<host>`, `url: http://nas-k8s.internal:5010/v2/<host>`,
-  `overridePath: true`, `skipFallback: true`.
-- check: each upstream supports anonymous pull + docker2s2; nixery builds on demand (`latest` tag, mutable).
+- what: add to `cache.yaml` sync registries + `talos/<cluster>/cluster.yaml` registryMirrors for:
+  code.forgejo.org, data.forgejo.org, registry.erwanleboucher.dev (+ registry.gitlab.com, public.ecr.aws for T2).
+  Same pattern: `destination: /<host>`, `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`,
+  `skipFallback: true`.
+- check: each upstream supports anonymous pull + docker2s2.
 - accept: `zot verify` ok; on a node `crictl pull <img>` succeeds and zot-cache logs show sync for new host.
 - risks: skipFallback=true => if a new upstream misbehaves through zot, pulls fail with no fallback. Roll out
   one node first.
@@ -225,7 +237,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - T4a bootstrap: `bootstrap/helmfile.d/*.yaml` `chart: oci://<host>/...` -> `oci://nas-k8s.internal:5010/<host>/...`;
   helmfile/helm needs plain-http: helm `--plain-http` (helm >=3.13) via helmfile `args`/repository settings. VERIFY.
 - T4b apps: all `OCIRepository.spec.url` -> `oci://nas-k8s.internal:5010/<host>/...` + `spec.insecure: true`.
-  Mechanical rewrite of ~102 files (generate list via `rg -l "kind: OCIRepository"`). Consider a Flux Kustomization
+  Mechanical rewrite of ~215 files (generate list via `rg -l "kind: OCIRepository"`). Consider a Flux Kustomization
   patch instead? (JSON6902 cannot regex-rewrite URLs; per-file edit is the realistic path.)
 - T4c FluxInstance: `distribution.artifact` -> cache URL. Check flux-operator supports insecure/plain-http artifact
   pulls (option? annotation?). VERIFY in flux-operator docs/source. `distribution.registry: ghcr.io/fluxcd` = image
@@ -241,22 +253,30 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 ### T5 local git source for Flux (MUST for full air-gap)
 
 - option A (runbook only, preferred first): at DR time from local clone:
-  `flux push artifact oci://registry.ajgon.casa/home-ops:<sha> --path=./kubernetes --source=... --revision=...`
-  then point flux-instance sync (`bootstrap/helmfile.d/templates/flux-values.yaml.gotmpl`) to kind OCIRepository.
+  `flux push artifact oci://registry.ajgon.casa/home-ops:<sha> --path=. --source=... --revision=...` (repo root:
+  every Kustomization path is `./kubernetes/...`; `--path=./kubernetes` would drop that prefix)
+  then point flux-instance sync to kind OCIRepository in BOTH `bootstrap/helmfile.d/values/flux-instance.yaml`
+  (bootstrap) and `kubernetes/apps/flux-system/flux/instance/helmrelease.yaml` (Flux takes over from the bootstrap
+  values within minutes and would switch back to git). `ref` comes from substitute `GIT_BRANCH` in
+  `kubernetes/clusters/<cluster>/apps/flux-system/flux.yaml` (read by `values/flux-instance-sync.yaml.gotmpl`).
   Needs API key (zot-registry auth for push).
 - option B (permanent): CI (forgejo/github action) pushes artifact on every commit; flux-instance switchable via var.
-- check: how flux-instance `sync` is templated today (read flux-values.yaml.gotmpl), kustomization paths under
-  `kubernetes/clusters/<cluster>`.
+- sync today: kind GitRepository, url hardcoded in both files above, `ref: refs/heads/${GIT_BRANCH}`,
+  `path: kubernetes/clusters/<cluster>/bootstrap`. Option B could make kind/url substitutes like `GIT_BRANCH`.
+- GAP: the entrypoint and every app Kustomization (124 in `clusters/deedee`) use `sourceRef: {kind: GitRepository,
+  name: flux-system}`. With sync kind OCIRepository they all point at nothing. Needs a `sourceRef.kind` patch in the
+  entrypoint's child patches (substitute, like the HelmRelease defaults) or a mechanical rewrite. VERIFY first.
 - accept: cluster reconciles from OCI artifact with github.com unreachable.
 
 ### T6 Talos boot without talos-factory (MUST)
 
 - what:
-  - PXE: download current secure-boot PXE assets (UKI/kernel+initramfs for schematic `3158c22e...` v1.14.2) into
+  - PXE: download current secure-boot PXE assets (UKI/kernel+initramfs for schematic `3158c22e...` v1.14.8) into
     matchbox assets (backed up); change `talos-nuc-12.ipxe` L39 to `https://matchbox.ajgon.casa/assets/...`.
     Check secureboot chain: what exactly `/pxe/.../metal-amd64-secureboot` returns (UKI? ipxe script?).
-  - installer: machineconfig L246 -> `registry.ajgon.casa/talos/images/installer-secureboot/<schematic>:v1.14.2`
-    (exists in zot-registry, anonymous read). Check tuppr TalosUpgrade CRs reference same path pattern.
+  - installer: `talos/machineconfig.yaml.j2` `installer.image` ->
+    `registry.ajgon.casa/talos/images/installer-secureboot/<schematic>:<ver>`
+    (exists in zot-registry, anonymous read). Check where tuppr takes the installer ref from (1.3).
   - renovate: `.renovate/talosFactory.json5` tracks factory refs -> update rules for new path. READ it first.
 - alt: test whether factory serves cached assets offline (block egress) — if yes, keep factory, skip rewrite.
 - accept: node PXE boots + installs with talos-factory stopped.
@@ -287,6 +307,9 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 - run zot-cache with upstreams unreachable (e.g. temporary compose override with bogus DNS / network without egress)
   and test: tag pull falls back to local, digest pull served, timing acceptable. Measure bootstrap-scale latency.
+- test cluster `leelee` (3 QEMU Talos VMs on the claude box, `kubernetes/clusters/leelee`, `talos/leelee`) is the
+  rehearsal ground: Flux was all-Ready ~14 min after a full `just bootstrap` from wiped VMs (2026-12-12). NAS is
+  firewalled out there, so a drill only needs the zot-cache reachable instead.
 - consider `manifestCheckInterval` only if timings bad (note: in-memory, resets on restart).
 
 ### T10 TLS without internet (COULD)
@@ -337,8 +360,10 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
 - LB IPs (`192.168.42.0/26` pool) are BGP-only (Cilium -> UniFi), nothing answers ARP. Hosts INSIDE
   `192.168.42.0/24` (NAS `bond1` .10, nutpi, nodes) treat them as on-link -> ARP fails -> "no route to host" after
   ~3s. Fix: /32 routes via a gateway on ANOTHER VLAN (NAS: via 192.168.2.1) or node next hops (nutpi, ups-cascade).
-  Via the same-VLAN gateway hairpins and UniFi drops it. All LB services use `externalTrafficPolicy: Local`, so
-  static node next hops are only safe for kube-api (`.20`, apiserver on every node).
+  Via the same-VLAN gateway hairpins and UniFi drops it. Static node next hops are safe for `Cluster` services
+  (envoy-internal/external `.30`/`.31`, frps `.36`, gaming `.37`, mitmproxy `.69`) and kube-api `.20` (`Local`, but
+  apiserver on every node); not for `Local` jellyfin `.35` and blocky `.53` (2026-12-13). The NAS boot routes
+  (1.4, not in git) cover the LB IPs the NAS must reach: add new ones there when needed.
 
 ## 8. Decisions log
 

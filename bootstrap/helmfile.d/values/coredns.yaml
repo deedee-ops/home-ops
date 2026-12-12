@@ -1,0 +1,79 @@
+---
+# Bootstrap only: Flux replaces these with kubernetes/apps/kube-system/coredns/helmrelease.yaml.
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              k8s-app: kube-dns
+          topologyKey: kubernetes.io/hostname
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+fullnameOverride: coredns
+image:
+  repository: mirror.gcr.io/coredns/coredns
+k8sAppLabelOverride: kube-dns
+# without it, other pods can squeeze cluster DNS out of a full node, and Flux can't fetch its fix
+priorityClassName: system-cluster-critical
+replicaCount: 2
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+servers:
+  - zones:
+      - zone: .
+        scheme: dns://
+        use_tcp: true
+    port: 53
+    plugins:
+      - name: errors
+      - name: health
+        configBlock: |-
+          lameduck 5s
+      - name: ready
+      - name: kubernetes
+        parameters: cluster.local in-addr.arpa ip6.arpa
+        configBlock: |-
+          pods verified
+          fallthrough in-addr.arpa ip6.arpa
+      # Do not re-add the `autopath` plugin. It answers the first
+      # search-path query with a CNAME chain, so Cilium's DNS proxy caches
+      # the resolved IPs against the search-suffixed name rather than the
+      # name in `toFQDNs`, and FQDN policies silently fail to match.
+      # See https://github.com/cilium/cilium/issues/20191
+      - name: template
+        parameters: ANY AAAA
+        configBlock: |-
+          rcode NOERROR
+      - name: forward
+        parameters: . /etc/resolv.conf
+      - name: cache
+        configBlock: |-
+          prefetch 20
+          serve_stale
+      - name: loop
+      - name: reload
+      - name: loadbalance
+      - name: prometheus
+        parameters: 0.0.0.0:9153
+      - name: log
+        configBlock: |-
+          class error
+service:
+  name: kube-dns
+  clusterIP: 172.31.0.10
+serviceAccount:
+  create: true
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule

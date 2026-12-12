@@ -6,7 +6,7 @@ metadata:
   name: openbao
 spec:
   vault:
-    path: pki_int/sign/ajgon-casa
+    path: pki_int/sign/${PKI_ROLE}
     server: https://${VAULT_HOST}
     caBundle: ${CA_BUNDLE}
     auth:

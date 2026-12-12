@@ -10,7 +10,7 @@ exclude:
   - ".direnv/**/*.yaml"
   - ".direnv/**/*.yaml.j2"
   - ".pre-commit-config.yaml"
-  - "talos/*/schematic.yaml.j2"
+  - "talos/schematic.yaml.j2"
   - "kubernetes/apps/default/glance/resources/**/*.yaml"
   # ansible-vault ciphertext - formatting it would corrupt the file
   - "ansible/**/vault.yaml"

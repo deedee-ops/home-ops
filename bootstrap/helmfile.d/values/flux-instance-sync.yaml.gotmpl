@@ -1,0 +1,7 @@
+---
+{{- $ks := printf "../../../kubernetes/clusters/%s/apps/flux-system/flux.yaml" (requiredEnv "CLUSTER") }}
+instance:
+  sync:
+    # same branch as the cluster's flux-instance Kustomization (GIT_BRANCH)
+    ref: refs/heads/{{ exec "yq" (list "-e" "select(.metadata.name == \"flux-instance\").spec.postBuild.substitute.GIT_BRANCH" $ks) | trim }}
+    path: kubernetes/clusters/{{ requiredEnv "CLUSTER" }}/bootstrap

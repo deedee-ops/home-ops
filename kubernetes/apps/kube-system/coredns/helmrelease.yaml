@@ -11,6 +11,14 @@ spec:
   interval: 1h
   values:
     affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+              topologyKey: kubernetes.io/hostname
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
           nodeSelectorTerms:
@@ -21,6 +29,8 @@ spec:
     image:
       repository: mirror.gcr.io/coredns/coredns
     k8sAppLabelOverride: kube-dns
+    # without it, other pods can squeeze cluster DNS out of a full node, and Flux can't fetch its fix
+    priorityClassName: system-cluster-critical
     replicaCount: 2
     securityContext:
       runAsNonRoot: true

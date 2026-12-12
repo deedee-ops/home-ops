@@ -1,0 +1,72 @@
+---
+# Bootstrap only: Flux replaces these with kubernetes/apps/kube-system/cilium/helmrelease.yaml.
+# Keep the datapath settings identical to it, changing them on takeover restarts pod networking.
+autoDirectNodeRoutes: true
+bandwidthManager:
+  enabled: true
+  bbr: true
+bgpControlPlane:
+  enabled: true
+bpf:
+  datapathMode: netkit
+  masquerade: true
+  preallocateMaps: true
+bpfClockProbe: true
+cgroup:
+  automount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+cni:
+  exclusive: false
+devices: bond+
+enableIPv4BIGTCP: true
+endpointRoutes:
+  enabled: true
+envoy:
+  enabled: false
+gatewayAPI:
+  enabled: false
+hubble:
+  enabled: false
+ipam:
+  mode: kubernetes
+ipv4NativeRoutingCIDR: 172.30.0.0/16
+k8sServiceHost: 127.0.0.1
+k8sServicePort: 7445
+kubeProxyReplacement: true
+kubeProxyReplacementHealthzBindAddr: 0.0.0.0:10256
+l2announcements:
+  enabled: false
+loadBalancer:
+  algorithm: maglev
+  mode: dsr
+localRedirectPolicies:
+  enabled: true
+operator:
+  replicas: 2
+pmtuDiscovery:
+  enabled: true
+routingMode: native
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - BPF
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - IPC_LOCK
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - PERFMON
+      - SETGID
+      - SETUID
+      - SYS_ADMIN
+      - SYS_RESOURCE
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+socketLB:
+  enabled: true
+  hostNamespaceOnly: true

@@ -28,7 +28,7 @@ spec:
       sync:
         kind: GitRepository
         url: https://github.com/deedee-ops/home-ops
-        ref: refs/heads/master
+        ref: "refs/heads/${GIT_BRANCH}"
         path: "kubernetes/clusters/${CLUSTER}/bootstrap"
         interval: 1h
       kustomize:

@@ -1,0 +1,15 @@
+---
+# Bootstrap only: Flux replaces these with kubernetes/apps/flux-system/flux/operator/helmrelease.yaml.
+commonLabels:
+  egress.cilium.io/kube-apiserver: "true"
+securityContext:
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - "ALL"
+  seccompProfile:
+    type: "RuntimeDefault"
+web:
+  enabled: false

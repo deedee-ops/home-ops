@@ -1,0 +1,35 @@
+---
+# Bootstrap only: Flux replaces these with kubernetes/apps/flux-system/flux/instance/helmrelease.yaml.
+instance:
+  distribution:
+    artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0
+    registry: ghcr.io/fluxcd
+  cluster:
+    networkPolicy: false
+    size: medium
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+  sync:
+    kind: GitRepository
+    url: https://github.com/deedee-ops/home-ops
+    # ref + path: per cluster, flux-instance-sync.yaml.gotmpl
+    interval: 1h
+  kustomize:
+    patches:
+      - patch: |-
+          - op: add
+            path: /spec/patches
+            value: []
+        target:
+          kind: Kustomization
+          name: flux-system
+      - patch: |-
+          - op: add
+            path: /spec/template/metadata/labels/egress.cilium.io~1kube-apiserver
+            value: "true"
+        target:
+          kind: Deployment
+          name: (kustomize-controller|helm-controller|source-controller|notification-controller)

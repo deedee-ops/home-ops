@@ -29,7 +29,7 @@ download-image version schematic=shell("just talos gen-schematic-id"):
 
 [doc('Generate schematic ID from Talos schematic')]
 gen-schematic-id:
-    curl -sX POST --data-binary @<(just template talos "{{ cluster_dir }}/schematic.yaml.j2") "https://talos.ajgon.casa/schematics" | jq -r '.id'
+    curl -sX POST --data-binary @<(just template talos "{{ talos_dir }}/schematic.yaml.j2") "https://talos.ajgon.casa/schematics" | jq -r '.id'
 
 [doc('Reboot a node')]
 reboot-node node:
@@ -48,7 +48,7 @@ reboot-node node:
 [doc('Render Talos config for a node')]
 render-config node:
     export IS_CONTROLPLANE="$(just talos machine-controlplane {{ node }})"; \
-    talosctl machineconfig patch <(just template talos "{{ cluster_dir }}/machineconfig.yaml.j2") \
+    talosctl machineconfig patch <(just template talos "{{ talos_dir }}/machineconfig.yaml.j2" "{{ cluster_dir }}/cluster.yaml") \
         -p @<(just template talos "{{ cluster_dir }}/nodes/{{ node }}.yaml.j2")
 
 [doc('Renew admin client certificates (talosconfig and kubeconfig)')]
@@ -98,5 +98,5 @@ machine-controlplane node:
 
 [private]
 machine-image:
-    IS_CONTROLPLANE= just template talos "{{ cluster_dir }}/machineconfig.yaml.j2" | \
+    IS_CONTROLPLANE= just template talos "{{ talos_dir }}/machineconfig.yaml.j2" "{{ cluster_dir }}/cluster.yaml" | \
         yq -e 'select(.kind == "UnattendedInstallConfig") | .installer.image'
