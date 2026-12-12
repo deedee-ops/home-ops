@@ -367,3 +367,57 @@ spec:
                 expr: node_zfs_zpool_state{state!="online"} > 0
                 labels:
                   severity: critical
+              - alert: ZfsVdevErrors
+                annotations:
+                  summary: >-
+                    ZFS vdev {{$labels.pool}}/{{$labels.vdev}} ({{$labels.device}}) on {{$labels.node}} has
+                    {{$value}} {{$labels.type}} errors.
+                  description: >-
+                    The pool may still be ONLINE. Check `zpool status -v {{$labels.pool}}`, the drive's SMART data
+                    and dmesg, then `zpool clear {{$labels.pool}}` once the cause is known.
+                expr: zfs_vdev_errors > 0
+                labels:
+                  severity: critical
+              - alert: ZfsPoolDataErrors
+                annotations:
+                  summary: ZFS pool {{$labels.pool}} on {{$labels.node}} has {{$value}} permanent data errors.
+                  description: ZFS could not repair some blocks. `zpool status -v {{$labels.pool}}` lists the files.
+                expr: zfs_pool_data_errors > 0
+                labels:
+                  severity: critical
+              - alert: ZfsVdevSlowIOs
+                annotations:
+                  summary: >-
+                    ZFS vdev {{$labels.pool}}/{{$labels.vdev}} ({{$labels.device}}) on {{$labels.node}} had
+                    {{$value}} I/Os slower than zio_slow_io_ms (30 s by default).
+                  description: >-
+                    The drive hung or is failing (cable, port, firmware). `zpool clear {{$labels.pool}}` resets
+                    the counter.
+                expr: zfs_vdev_slow_ios > 0
+                labels:
+                  severity: warning
+              - alert: ZfsScrubTooOld
+                annotations:
+                  summary: >-
+                    ZFS pool {{$labels.pool}} on {{$labels.node}} last finished a {{$labels.function}}
+                    {{$value | humanizeDuration}} ago.
+                expr: time() - zfs_pool_scan_end_timestamp_seconds > 45 * 86400
+                for: 1h
+                labels:
+                  severity: warning
+              - alert: ZfsStatusCollectorFailing
+                annotations:
+                  summary: zpool status fails in node-exporter-zfs on {{$labels.node}}, vdev errors are not watched.
+                expr: zfs_status_up == 0
+                for: 10m
+                labels:
+                  severity: warning
+              - alert: ZfsStatusCollectorStale
+                annotations:
+                  summary: node-exporter-zfs on {{$labels.node}} has not written ZFS metrics for 10 minutes.
+                expr: >-
+                  (up{job="node-exporter",node="nas"} == 1)
+                  unless on (node) (time() - zfs_status_timestamp_seconds < 600)
+                for: 10m
+                labels:
+                  severity: warning
