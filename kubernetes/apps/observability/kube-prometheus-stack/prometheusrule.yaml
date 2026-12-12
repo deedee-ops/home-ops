@@ -26,6 +26,37 @@ spec:
             severity: critical
           annotations:
             summary: NAS /mnt/tank is not mounted.
+        - alert: NASMemoryUncorrectableErrors
+          expr: increase(node_edac_uncorrectable_errors_total{node="nas"}[1h]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: NAS memory controller {{ $labels.controller }} reported uncorrectable ECC errors.
+            description: >-
+              ECC detected memory corruption it could not fix. Check node_edac_csrow_* for the rank, run a
+              scrub and replace the stick.
+        - alert: NASMemoryCorrectableErrors
+          expr: increase(node_edac_correctable_errors_total{node="nas"}[24h]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: >-
+              NAS memory controller {{ $labels.controller }} corrected {{ $value | humanize }} ECC errors
+              in 24h.
+            description: >-
+              A rare single error is harmless; a steady rise means a failing stick or adapter. Check
+              node_edac_csrow_correctable_errors_total for the rank.
+        - alert: NASMemoryECCMissing
+          expr: >-
+            up{node="nas",job="node-exporter"} == 1
+            unless on (node) node_edac_correctable_errors_total{node="nas"}
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: NAS reports no ECC memory controller.
+            description: >-
+              amd64_edac is not loaded, so ECC is off or unmonitored (BIOS reset, CPU or RAM change).
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1
