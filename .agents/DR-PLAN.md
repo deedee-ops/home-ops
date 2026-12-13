@@ -9,7 +9,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - ASSUME: all backups survive: borg (`/mnt/fast/docker`, `/mnt/fast/backups`, tank), kopiur PVC backups, garage data
   (`DATA_S3_DIR`), zot dirs (`${DATA_DOCKER_DIR}/zot/*`), openbao data.
 - NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED).
-- STATUS: nothing below implemented yet. User said "not today". Ask user which tasks to do before starting.
+- STATUS: nothing below implemented yet. On hold until the user's full DR from scratch (D5). Ask user before
+  starting any task.
 
 ## 1. Current state (FACTS, verified 2026-10-10, rechecked 2026-12-13)
 
@@ -376,6 +377,9 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
   discovery. Revisit only with periodic sync of `siderolabs/imager` (heavy).
 - D3: zot-registry pushes via API key; cache stays anonymous.
 - D4: talos-factory does NOT push into zot-cache (retention would delete schematics; anon-writable).
+- D5 (2026-12-13): no DR prep before the user's own full DR from scratch. The findings from that run decide the
+  DR work. Until then, don't do DR tasks, the T4a chart registry prefix, the leelee data-restore drill
+  (local S3 + kopiur/CNPG restore), or a `just talos init <cluster>` recipe. Bootstrap work stays pure refactor.
 
 ## 9. Dropped ideas
 
