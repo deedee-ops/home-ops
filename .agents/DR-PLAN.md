@@ -104,7 +104,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   coredns, spegel, flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager,
   cilium, cert-manager (quay.io).
 - bootstrap flow (`just bootstrap`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
-  preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao) -> talos apply ->
+  preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao, refuses a cluster
+  that already runs Flux unless `BOOTSTRAP_FORCE=1`) -> talos apply ->
   talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> resources.yaml.j2
   (reuses the ESO token in the cluster if it came from token role `<cluster>-eso`, else mints one) -> crds
   (helmfile template | only CRDs of API groups from `bootstrap/api-groups.sh <cluster>` | apply) -> apps

@@ -30,6 +30,18 @@ preflight:
         [[ -n "${!v:-}" ]] || just log fatal "Missing environment variable" "stage" "$0" "var" "$v"; \
     done
     [[ -f "{{ cluster_dir }}/cluster.yaml" ]] || just log fatal "Unknown cluster" "stage" "$0" "cluster" "$CLUSTER"
+    # A running cluster would get the bootstrap's minimal chart values and CRD versions until Flux
+    # reverts them. BOOTSTRAP_FORCE=1 skips the check, to finish a bootstrap that stopped after Flux.
+    if [[ "${BOOTSTRAP_FORCE:-}" != 1 && -f "$KUBECONFIG" ]]; then \
+        if out="$(timeout 10 {{ kubectl_cmd }} get fluxinstances.fluxcd.controlplane.io -A -o name \
+            --request-timeout=5s 2>&1)"; then \
+            [[ -z "$out" ]] || just log fatal "Flux already runs on this cluster, refusing to bootstrap it" \
+                "stage" "$0" "cluster" "$CLUSTER" "override" "BOOTSTRAP_FORCE=1"; \
+        elif [[ "${out,,}" =~ "logged in"|unauthorized|forbidden ]]; then \
+            just log fatal "The cluster answers but rejects the kubeconfig, can't tell whether it runs Flux" \
+                "stage" "$0" "cluster" "$CLUSTER" "override" "BOOTSTRAP_FORCE=1"; \
+        fi; \
+    fi
     BAO_TOKEN="$VAULT_TOKEN" bao kv get -mount="$CLUSTER" talos >/dev/null || \
         just log fatal "Can't read Talos secrets from OpenBao" "stage" "$0" "path" "$CLUSTER/talos"
 
