@@ -60,7 +60,6 @@ in
     inputs.talos-pilot.packages."${pkgs.stdenv.system}".talos-pilot
 
     pkgs.fluxcd
-    pkgs.gum
     pkgs.helmfile
     pkgs.jq
     pkgs.just
@@ -166,6 +165,18 @@ in
 
       deadnix.enable = true;
       nixfmt.enable = true;
+      just-fmt = {
+        enable = true;
+        name = "just-fmt";
+        entry = "${pkgs.writeShellScript "just-fmt" ''
+          rc=0
+          for f in "$@"; do
+            ${pkgs.lib.getExe pkgs.just} --fmt --check --justfile "$f" || rc=1
+          done
+          exit "$rc"
+        ''}";
+        files = "(^|/)(\\.justfile|[^/]+\\.just)$";
+      };
 
       # custom linters
       lint-charts-for-oci = {

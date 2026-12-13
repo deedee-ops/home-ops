@@ -42,11 +42,7 @@ trap cleanup EXIT
 log() {
   local lvl="$1"
   shift
-  if ((UPS_MODE == 0)) && command -v gum >/dev/null 2>&1; then
-    gum log -t rfc3339 -s -l "${lvl}" "$@"
-  else
-    printf '%s [%s] %s\n' "$(date -Is)" "${lvl}" "$*" >&2
-  fi
+  printf '%s [%s] %s\n' "$(date -Is)" "${lvl}" "$*" >&2
 }
 
 emit() {

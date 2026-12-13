@@ -1,11 +1,10 @@
-set quiet := true
+set default-list
+set default-script
+set lazy
+set no-exit-message
+set quiet
+set script-interpreter := ['bash', '-euo', 'pipefail']
 set shell := ['bash', '-euo', 'pipefail', '-c']
-
-kubernetes_dir := justfile_dir() + '/kubernetes'
-
-[private]
-default:
-    just -l kube
 
 [doc('Open a shell on a node')]
 node-shell node:
@@ -16,32 +15,17 @@ node-shell node:
 cleanup-pods:
     kubectl delete pods --field-selector='status.phase!=Running,status.phase!=Pending' --all-namespaces
 
-[doc('Sync ExternalSecrets')]
-sync-es:
-    kubectl get es --no-headers -A | while read -r ns name _; do \
-        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite es "$name" force-sync="$(date +%s)"; \
-    done
-
-[doc('Sync GitRepositories')]
-sync-git:
-    kubectl get gitrepo --no-headers -A | while read -r ns name _; do \
-        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite gitrepo "$name" reconcile.fluxcd.io/requestedAt="$(date +%s)"; \
-    done
-
-[doc('Sync HelmReleases')]
-sync-hr:
-    kubectl get hr --no-headers -A | while read -r ns name _; do \
-        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite hr "$name" reconcile.fluxcd.io/requestedAt="$(date +%s)" reconcile.fluxcd.io/forceAt="$(date +%s)"; \
-    done
-
-[doc('Sync Kustomizations')]
-sync-ks:
-    kubectl get ks --no-headers -A | while read -r ns name _; do \
-        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite ks "$name" reconcile.fluxcd.io/requestedAt="$(date +%s)"; \
-    done
-
-[doc('Sync OCIRepositories')]
-sync-oci:
-    kubectl get ocirepo --no-headers -A | while read -r ns name _; do \
-        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite ocirepo "$name" reconcile.fluxcd.io/requestedAt="$(date +%s)"; \
+[arg('kind', pattern='es|git|hr|ks|oci', help='es, git, hr, ks or oci')]
+[doc('Sync every ExternalSecret, GitRepository, HelmRelease, Kustomization or OCIRepository')]
+sync kind:
+    now="$(date +%s)"
+    case "{{ kind }}" in
+        es) resource=es annotations=("force-sync=$now") ;;
+        git) resource=gitrepo annotations=("reconcile.fluxcd.io/requestedAt=$now") ;;
+        hr) resource=hr annotations=("reconcile.fluxcd.io/requestedAt=$now" "reconcile.fluxcd.io/forceAt=$now") ;;
+        ks) resource=ks annotations=("reconcile.fluxcd.io/requestedAt=$now") ;;
+        oci) resource=ocirepo annotations=("reconcile.fluxcd.io/requestedAt=$now") ;;
+    esac
+    kubectl get "$resource" --no-headers -A | while read -r ns name _; do
+        kubectl -n "$ns" annotate --field-manager flux-client-side-apply --overwrite "$resource" "$name" "${annotations[@]}"
     done
