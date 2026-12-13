@@ -39,16 +39,6 @@ releases:
     needs:
       - kube-system/coredns
 
-  # cert manager provisions CRDs dynamically, and we need them for envoy to boot early
-  - name: cert-manager
-    namespace: cert-manager
-    chart: oci://quay.io/jetstack/charts/cert-manager
-    version: v1.21.3
-    values:
-      - ./values/cert-manager.yaml
-    needs:
-      - kube-system/spegel
-
   - name: flux-operator
     namespace: flux-system
     chart: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
@@ -56,7 +46,7 @@ releases:
     values:
       - ./values/flux-operator.yaml
     needs:
-      - cert-manager/cert-manager
+      - kube-system/spegel
 
   - name: flux-instance
     namespace: flux-system
