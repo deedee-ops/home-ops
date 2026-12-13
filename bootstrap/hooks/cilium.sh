@@ -8,8 +8,13 @@ set -euo pipefail
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 kubectl=(kubectl --context "${CLUSTER:?}")
 
+deadline=$((SECONDS + ${BOOTSTRAP_TIMEOUT:-1200}))
 until "${kubectl[@]}" get crd ciliumloadbalancerippools.cilium.io ciliumbgpadvertisements.cilium.io \
   ciliumbgppeerconfigs.cilium.io ciliumbgpclusterconfigs.cilium.io &>/dev/null; do
+  if ((SECONDS >= deadline)); then
+    echo "Cilium CRDs missing after ${BOOTSTRAP_TIMEOUT:-1200}s" >&2
+    exit 1
+  fi
   sleep 5
 done
 

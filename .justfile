@@ -19,6 +19,10 @@ default:
 log lvl msg *args:
     gum log -t rfc3339 -s -l "{{ lvl }}" "{{ msg }}" {{ args }}
 
+# Renders a minijinja template with the keys of OpenBao secret <cluster>/<context> as environment
+# variables (env, not export: keys like `.cluster.ca.crt` are no shell names).
 [private]
 template context file *args:
-    envconsul -secret="$CLUSTER/{{ context }}" -once -no-prefix minijinja-cli --strict "{{ file }}" {{ args }} 2> /dev/null
+    secret="$(BAO_TOKEN="${BAO_TOKEN:-$VAULT_TOKEN}" bao kv get -mount="$CLUSTER" -format=json "{{ context }}")"; \
+    mapfile -d '' vars < <(jq -j '.data.data | to_entries[] | "\(.key)=\(.value | tostring)\u0000"' <<< "$secret"); \
+    env "${vars[@]}" minijinja-cli --strict "{{ file }}" {{ args }}

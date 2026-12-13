@@ -8,6 +8,8 @@ export TALOSCONFIG := cluster_dir + "/talosconfig"
 export KUBECONFIG := cluster_dir + "/kubeconfig"
 # the context `kubeconfig` writes: helm and the helmfile hooks fail on another cluster's kubeconfig
 export HELM_KUBECONTEXT := CLUSTER
+# seconds each wait (Kubernetes bootstrap, nodes, Cilium CRDs) may take before the stage fails
+export BOOTSTRAP_TIMEOUT := env("BOOTSTRAP_TIMEOUT", "1200")
 export MINIJINJA_CONFIG_FILE := justfile_dir() + "/.minijinja.toml"
 
 bootstrap_dir := justfile_dir() + '/bootstrap'
@@ -25,7 +27,7 @@ default: preflight talos k8s (kubeconfig "node") wait namespaces resources crds 
 [doc('Check tools and OpenBao access')]
 preflight:
     just log info "Running stage..." "stage" "$0"
-    for t in bao envconsul flux gum helm helmfile jq kubectl kustomize minijinja-cli talosctl yq; do \
+    for t in bao flux gum helm helmfile jq kubectl kustomize minijinja-cli talosctl yq; do \
         command -v "$t" >/dev/null || just log fatal "Missing tool" "stage" "$0" "tool" "$t"; \
     done
     for v in CLUSTER VAULT_ADDR VAULT_TOKEN; do \
@@ -63,7 +65,9 @@ talos:
 [doc('Install Kubernetes')]
 k8s:
     just log info "Running stage..." "stage" "$0"
+    deadline=$((SECONDS + BOOTSTRAP_TIMEOUT)); \
     until op=$(talosctl -n "{{ shell(controller_cmd) }}" bootstrap 2>&1 || true) && [[ "$op" == *"AlreadyExists"* ]]; do \
+        ((SECONDS < deadline)) || just log fatal "Kubernetes bootstrap timed out" "stage" "$0" "output" "$op"; \
         just log info "Kubernetes bootstrap in progress. Retrying in 5 seconds..." "stage" "$0"; \
         sleep 5; \
     done
@@ -86,13 +90,16 @@ kubeconfig lb="cilium":
 [doc('Wait for nodes to be not-ready')]
 wait:
     just log info "Running stage..." "stage" "$0"
+    deadline=$((SECONDS + BOOTSTRAP_TIMEOUT)); \
     expected="$(wc -w <<< "{{ shell(nodes_cmd) }}")"; \
     until [[ "$({{ kubectl_cmd }} get nodes --no-headers 2>/dev/null | wc -l)" -ge "$expected" ]]; do \
+        ((SECONDS < deadline)) || just log fatal "Nodes did not register in time" "stage" "$0" "expected" "$expected"; \
         just log info "Not all nodes registered yet. Retrying in 5 seconds..." "stage" "$0" "expected" "$expected"; \
         sleep 5; \
-    done
+    done; \
     if ! {{ kubectl_cmd }} wait nodes --for=condition=Ready=True --all --timeout=10s &>/dev/null; then \
         until {{ kubectl_cmd }} wait nodes --for=condition=Ready=False --all --timeout=10s &>/dev/null; do \
+            ((SECONDS < deadline)) || just log fatal "Nodes did not become available in time" "stage" "$0"; \
             just log info "Nodes not available, waiting for nodes to be available. Retrying in 5 seconds..." "stage" "$0"; \
             sleep 5; \
         done \

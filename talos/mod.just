@@ -29,7 +29,7 @@ download-image version schematic=shell("just talos gen-schematic-id"):
 
 [doc('Generate schematic ID from Talos schematic')]
 gen-schematic-id:
-    curl -sX POST --data-binary @<(just template talos "{{ talos_dir }}/schematic.yaml.j2") "https://talos.ajgon.casa/schematics" | jq -r '.id'
+    curl -sfX POST --data-binary @<(just template talos "{{ talos_dir }}/schematic.yaml.j2") "https://talos.ajgon.casa/schematics" | jq -er '.id'
 
 [doc('Reboot a node')]
 reboot-node node:
