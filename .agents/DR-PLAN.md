@@ -100,7 +100,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - Flux GitRepository: `https://github.com/deedee-ops/home-ops` (only one).
 - FluxInstance: `distribution.artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0`,
   `distribution.registry: ghcr.io/fluxcd`. source-controller storage = emptyDir.
-- bootstrap charts (`bootstrap/helmfile.d/00-crds.yaml`, `01-apps.yaml`), all direct OCI:
+- bootstrap charts (`bootstrap/helmfile.d/00-crds.yaml.gotmpl`, `01-apps.yaml.gotmpl`; chart URL + version read
+  from the app's OCIRepository), all direct OCI:
   envoy-gateway (mirror.gcr.io), external-dns, external-secrets, grafana-operator, kopiur, kube-prometheus-stack,
   coredns, spegel, flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager,
   cilium, cert-manager (quay.io).
@@ -236,7 +237,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T4 charts + flux artifacts through zot-cache (MUST)
 
-- T4a bootstrap: `bootstrap/helmfile.d/*.yaml` `chart: oci://<host>/...` -> `oci://nas-k8s.internal:5010/<host>/...`;
+- T4a bootstrap: the helmfiles read `chart:` from the OCIRepositories, so T4b's URL rewrite covers them too;
   helmfile/helm needs plain-http: helm `--plain-http` (helm >=3.13) via helmfile `args`/repository settings. VERIFY.
 - T4b apps: all `OCIRepository.spec.url` -> `oci://nas-k8s.internal:5010/<host>/...` + `spec.insecure: true`.
   Mechanical rewrite of ~215 files (generate list via `rg -l "kind: OCIRepository"`). Consider a Flux Kustomization

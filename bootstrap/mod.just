@@ -122,7 +122,7 @@ crds:
         just log fatal "Failed to list the cluster's API groups" "stage" "$0"; \
     fi; \
     export API_GROUPS; \
-    if ! helmfile -f "{{ bootstrap_dir }}/helmfile.d/00-crds.yaml" template -q \
+    if ! helmfile -f "{{ bootstrap_dir }}/helmfile.d/00-crds.yaml.gotmpl" template -q \
         | yq ea -e 'select(.kind == "CustomResourceDefinition" and (.spec.group as $g | strenv(API_GROUPS) | split("\n") | any_c(. == $g)))' \
         | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
         just log fatal "Failed to apply crds" "stage" "$0"; \
@@ -131,6 +131,6 @@ crds:
 [doc('Apply Helmfile Apps')]
 apps:
     just log info "Running stage..." "stage" "$0"
-    if ! helmfile -f "{{ bootstrap_dir }}/helmfile.d/01-apps.yaml" sync --hide-notes; then \
+    if ! helmfile -f "{{ bootstrap_dir }}/helmfile.d/01-apps.yaml.gotmpl" sync --hide-notes; then \
         just log fatal "Failed to sync helmfile" "stage" "$0"; \
     fi
