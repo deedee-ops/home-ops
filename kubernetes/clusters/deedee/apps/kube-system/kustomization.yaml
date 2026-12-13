@@ -7,16 +7,16 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./alloy.yaml
-  - ./cilium.yaml
-  - ./coredns.yaml
-  - ./csi-driver-nfs.yaml
-  - ./descheduler.yaml
-  - ./intel-gpu-resource-driver.yaml
-  - ./metrics-server.yaml
-  - ./multus.yaml
-  - ./reloader.yaml
-  - ./roles.yaml
-  - ./smartctl-exporter.yaml
-  - ./snapshot-controller.yaml
-  - ./spegel.yaml
+  - ../../../../apps/kube-system/alloy/ks.yaml
+  - ../../../../apps/kube-system/cilium/ks.yaml
+  - ../../../../apps/kube-system/coredns/ks.yaml
+  - ../../../../apps/kube-system/csi-driver-nfs/ks.yaml
+  - ../../../../apps/kube-system/descheduler/ks.yaml
+  - ../../../../apps/kube-system/intel-gpu-resource-driver/ks.yaml
+  - ../../../../apps/kube-system/metrics-server/ks.yaml
+  - ../../../../apps/kube-system/multus/ks.yaml
+  - ../../../../apps/kube-system/reloader/ks.yaml
+  - ../../../../apps/kube-system/roles/ks.yaml
+  - ../../../../apps/kube-system/smartctl-exporter/ks.yaml
+  - ../../../../apps/kube-system/snapshot-controller/ks.yaml
+  - ../../../../apps/kube-system/spegel/ks.yaml

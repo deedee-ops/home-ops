@@ -7,7 +7,7 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./cilium.yaml
-  - ./coredns.yaml
-  - ./snapshot-controller.yaml
-  - ./spegel.yaml
+  - ../../../../apps/kube-system/cilium/ks.yaml
+  - ../../../../apps/kube-system/coredns/ks.yaml
+  - ../../../../apps/kube-system/snapshot-controller/ks.yaml
+  - ../../../../apps/kube-system/spegel/ks.yaml

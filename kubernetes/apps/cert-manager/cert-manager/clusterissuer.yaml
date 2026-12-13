@@ -9,10 +9,15 @@ spec:
     path: pki_int/sign/${PKI_ROLE}
     server: https://${VAULT_HOST}
     caBundle: ${CA_BUNDLE}
+    # logs in with a ServiceAccount token, see docker/openbao/README.md
     auth:
-      tokenSecretRef:
-        name: clusterissuer-secret
-        key: token
+      kubernetes:
+        mountPath: /v1/auth/jwt-${CLUSTER}
+        role: cert-manager
+        serviceAccountRef:
+          name: openbao-issuer
+          audiences:
+            - openbao
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/cert-manager.io/clusterissuer_v1.json
 apiVersion: cert-manager.io/v1
@@ -24,10 +29,15 @@ spec:
     path: pki_trusted/sign/wildcard
     server: https://${VAULT_HOST}
     caBundle: ${CA_BUNDLE}
+    # logs in with a ServiceAccount token, see docker/openbao/README.md
     auth:
-      tokenSecretRef:
-        name: clusterissuer-secret
-        key: token
+      kubernetes:
+        mountPath: /v1/auth/jwt-${CLUSTER}
+        role: cert-manager
+        serviceAccountRef:
+          name: openbao-issuer
+          audiences:
+            - openbao
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/cert-manager.io/clusterissuer_v1.json
 apiVersion: cert-manager.io/v1

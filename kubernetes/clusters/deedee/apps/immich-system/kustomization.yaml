@@ -8,4 +8,4 @@ components:
 resources:
   - ./_namespace.yaml
   - ./_postgresql.yaml
-  - ./immich.yaml
+  - ../../../../apps/immich-system/immich/ks.yaml

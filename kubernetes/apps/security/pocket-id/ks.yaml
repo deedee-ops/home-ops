@@ -1,0 +1,59 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: pocket-id-operator
+spec:
+  components:
+    - ../../../../components/kopiur
+    - ../../../../components/pgbackup
+  dependsOn:
+    - name: postgresql
+      namespace: security
+    - name: rook-ceph-cluster
+      namespace: rook-ceph
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: pocket-id-operator
+      namespace: security
+  interval: 1h
+  patches: []
+  path: ./kubernetes/apps/security/pocket-id/operator
+  postBuild:
+    substitute:
+      APP: pocket-id-operator
+      DBCLUSTER: security
+      PGBACKUP_DATABASE: pocket-id
+      PGBACKUP_SECRET: pocket-id-db-secret
+      KOPIUR_CAPACITY: 1Gi
+      KOPIUR_PUID: "65534"
+      KOPIUR_PGID: "65534"
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: security
+  wait: false
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: pocket-id-clients
+spec:
+  dependsOn:
+    - name: pocket-id-operator
+      namespace: security
+  interval: 1h
+  patches: []
+  path: ./kubernetes/apps/security/pocket-id/clients
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: security
+  wait: false

@@ -7,4 +7,4 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./openebs.yaml
+  - ../../../../apps/openebs-system/openebs/ks.yaml

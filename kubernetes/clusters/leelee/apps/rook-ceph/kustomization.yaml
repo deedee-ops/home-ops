@@ -7,6 +7,31 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./ceph-csi-drivers.yaml
-  - ./rook-ceph-cluster.yaml
-  - ./rook-ceph-operator.yaml
+  - ../../../../apps/rook-ceph/ceph-csi-drivers/ks.yaml
+  - ../../../../apps/rook-ceph/rook-ceph-cluster/ks.yaml
+  - ../../../../apps/rook-ceph/rook-ceph-operator/ks.yaml
+patches:
+  - # sim nodes have 8 GiB RAM
+    patch: |-
+      - op: add
+        path: /spec/patches/-
+        value:
+          patch: |-
+            - op: add
+              path: /spec/values/cephClusterSpec/resources/osd/requests/memory
+              value: 1Gi
+            - op: add
+              path: /spec/values/cephClusterSpec/resources/mon
+              value:
+                requests:
+                  cpu: 100m
+                  memory: 512Mi
+            - op: replace
+              path: /spec/values/cephFileSystems/0/spec/metadataServer/resources/requests/memory
+              value: 256Mi
+          target:
+            kind: HelmRelease
+            name: rook-ceph-cluster
+    target:
+      kind: Kustomization
+      name: rook-ceph-cluster

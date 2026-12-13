@@ -9,7 +9,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - ASSUME: all backups survive: borg (`/mnt/fast/docker`, `/mnt/fast/backups`, tank), kopiur PVC backups, garage data
   (`DATA_S3_DIR`), zot dirs (`${DATA_DOCKER_DIR}/zot/*`), openbao data.
 - NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED).
-- STATUS: nothing below implemented yet. User said "not today". Ask user which tasks to do before starting.
+- STATUS: nothing below implemented yet. On hold until the user's full DR from scratch (D5). Ask user before
+  starting any task.
 
 ## 1. Current state (FACTS, verified 2026-10-10, rechecked 2026-12-13)
 
@@ -99,18 +100,20 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - Flux GitRepository: `https://github.com/deedee-ops/home-ops` (only one).
 - FluxInstance: `distribution.artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0`,
   `distribution.registry: ghcr.io/fluxcd`. source-controller storage = emptyDir.
-- bootstrap charts (`bootstrap/helmfile.d/00-crds.yaml`, `01-apps.yaml`), all direct OCI:
+- bootstrap charts (`bootstrap/helmfile.d/00-crds.yaml.gotmpl`, `01-apps.yaml.gotmpl`; chart URL + version read
+  from the app's OCIRepository), all direct OCI:
   envoy-gateway (mirror.gcr.io), external-dns, external-secrets, grafana-operator, kopiur, kube-prometheus-stack,
   coredns, spegel, flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager,
   cilium, cert-manager (quay.io).
 - bootstrap flow (`just bootstrap`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
-  preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao) -> talos apply ->
-  talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> resources.yaml.j2
-  (reuses the ESO token in the cluster if it came from token role `<cluster>-eso`, else mints one) -> crds
+  preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao, refuses a cluster
+  that already runs Flux unless `BOOTSTRAP_FORCE=1`) -> talos apply ->
+  talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> crds
   (helmfile template | only CRDs of API groups from `bootstrap/api-groups.sh <cluster>` | apply) -> apps
   (helmfile sync; own minimal values in `bootstrap/helmfile.d/values/`, Flux replaces them from the HelmReleases)
   -> kubeconfig (API VIP; if unreachable for 2 min, e.g. no BGP session to UniFi yet, keeps a node address).
-- bootstrap needs NAS (OpenBao) at S6 already: preflight + resources read it from the box running `just`. In the
+- bootstrap needs NAS (OpenBao) at S6 already: preflight reads it from the box running `just`,
+  external-secrets logs in with its ServiceAccount (JWT auth `jwt-<cluster>`, key from `<cluster>/talos`). In the
   cluster, the cilium default-deny egress (`globalpolicy.yaml`, applied by the flux-instance hook) reaches the NAS
   only at `NAS_IP` (entrypoint substitute).
 - secrets: ClusterSecretStore `openbao` (vault provider, `https://${VAULT_HOST}`, `bao.ajgon.casa` on NAS) => local.
@@ -234,7 +237,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T4 charts + flux artifacts through zot-cache (MUST)
 
-- T4a bootstrap: `bootstrap/helmfile.d/*.yaml` `chart: oci://<host>/...` -> `oci://nas-k8s.internal:5010/<host>/...`;
+- T4a bootstrap: the helmfiles read `chart:` from the OCIRepositories, so T4b's URL rewrite covers them too;
   helmfile/helm needs plain-http: helm `--plain-http` (helm >=3.13) via helmfile `args`/repository settings. VERIFY.
 - T4b apps: all `OCIRepository.spec.url` -> `oci://nas-k8s.internal:5010/<host>/...` + `spec.insecure: true`.
   Mechanical rewrite of ~215 files (generate list via `rg -l "kind: OCIRepository"`). Consider a Flux Kustomization
@@ -257,15 +260,18 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   every Kustomization path is `./kubernetes/...`; `--path=./kubernetes` would drop that prefix)
   then point flux-instance sync to kind OCIRepository in BOTH `bootstrap/helmfile.d/values/flux-instance.yaml`
   (bootstrap) and `kubernetes/apps/flux-system/flux/instance/helmrelease.yaml` (Flux takes over from the bootstrap
-  values within minutes and would switch back to git). `ref` comes from substitute `GIT_BRANCH` in
-  `kubernetes/clusters/<cluster>/apps/flux-system/flux.yaml` (read by `values/flux-instance-sync.yaml.gotmpl`).
+  values within minutes and would switch back to git). `ref` comes from substitute `GIT_BRANCH` of the
+  flux-instance Kustomization (`kubernetes/apps/flux-system/flux/ks.yaml`, patched per cluster in
+  `kubernetes/clusters/<cluster>/apps/flux-system/kustomization.yaml`), read by
+  `values/flux-instance-sync.yaml.gotmpl`.
   Needs API key (zot-registry auth for push).
 - option B (permanent): CI (forgejo/github action) pushes artifact on every commit; flux-instance switchable via var.
 - sync today: kind GitRepository, url hardcoded in both files above, `ref: refs/heads/${GIT_BRANCH}`,
   `path: kubernetes/clusters/<cluster>/bootstrap`. Option B could make kind/url substitutes like `GIT_BRANCH`.
-- GAP: the entrypoint and every app Kustomization (124 in `clusters/deedee`) use `sourceRef: {kind: GitRepository,
-  name: flux-system}`. With sync kind OCIRepository they all point at nothing. Needs a `sourceRef.kind` patch in the
-  entrypoint's child patches (substitute, like the HelmRelease defaults) or a mechanical rewrite. VERIFY first.
+- GAP: the entrypoint and every app Kustomization (`kubernetes/apps/*/*/ks.yaml`, 124 in deedee) use
+  `sourceRef: {kind: GitRepository, name: flux-system}`. With sync kind OCIRepository they all point at nothing.
+  Needs a `sourceRef.kind` patch in the entrypoint's child patches (substitute, like the HelmRelease defaults) or a
+  mechanical rewrite. VERIFY first.
 - accept: cluster reconciles from OCI artifact with github.com unreachable.
 
 ### T6 Talos boot without talos-factory (MUST)
@@ -372,6 +378,9 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
   discovery. Revisit only with periodic sync of `siderolabs/imager` (heavy).
 - D3: zot-registry pushes via API key; cache stays anonymous.
 - D4: talos-factory does NOT push into zot-cache (retention would delete schematics; anon-writable).
+- D5 (2026-12-13): no DR prep before the user's own full DR from scratch. The findings from that run decide the
+  DR work. Until then, don't do DR tasks, the T4a chart registry prefix, the leelee data-restore drill
+  (local S3 + kopiur/CNPG restore), or a `just talos init <cluster>` recipe. Bootstrap work stays pure refactor.
 
 ## 9. Dropped ideas
 

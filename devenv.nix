@@ -59,7 +59,6 @@ in
   packages = lib.optionals isDevShell [
     inputs.talos-pilot.packages."${pkgs.stdenv.system}".talos-pilot
 
-    pkgs.envconsul
     pkgs.fluxcd
     pkgs.gum
     pkgs.helmfile
@@ -185,6 +184,17 @@ in
           pkgs.minijinja
           pkgs.yq-go
           talosctl
+        ];
+      };
+      render-clusters = {
+        enable = true;
+        entry = "./scripts/render-clusters.sh";
+        files = "^(kubernetes/|scripts/render-clusters\\.sh$|devenv\\.nix$)";
+        pass_filenames = false;
+        extraPackages = [
+          pkgs.fluxcd
+          pkgs.kubeconform
+          pkgs.yq-go
         ];
       };
       lint-secrets = {

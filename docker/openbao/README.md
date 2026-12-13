@@ -61,35 +61,49 @@ bao token create -orphan -ttl=87600h -policy=metrics
 
 ## Tokens
 
-Policies live in `policies/`, written with the OIDC admin login. Two long-lived tokens exist besides the metrics one:
+Policies live in `policies/`, written with the OIDC admin login. One long-lived token exists besides the metrics one:
 
 | Token | Policy | Where it lives |
 | --- | --- | --- |
 | devenv `VAULT_TOKEN` | `devenv` | KeePassXC (secretspec) |
-| external-secrets | `eso` | `external-secrets/openbao-secret`, minted by `just bootstrap resources` from the `deedee-eso` role |
 
 ```bash
 # the server keeps the 768h default max_lease_ttl (config.hcl sets none): raise it for token auth only
 bao auth tune -max-lease-ttl=87600h token/
 
 bao policy write devenv docker/openbao/policies/devenv.hcl
-bao policy write eso docker/openbao/policies/eso.hcl
-
-# orphan: revoking the devenv token that minted it does not take the cluster's token with it
-bao write auth/token/roles/deedee-eso allowed_policies=eso orphan=true renewable=false
-
-# the devenv token
 bao token create -orphan -policy=devenv -ttl=8760h -display-name=devenv
 ```
 
-external-secrets checks its token but never renews it, so it gets a fixed 10 year TTL instead of a period. Without the
-tune above every TTL is silently capped at 768h, and the cluster loses its secrets a month later; check `expire_time`
-with `bao token lookup -accessor <accessor>` after minting.
+## External Secrets
 
-`just bootstrap resources` keeps the current external-secrets token while it is valid and was minted from the
-`$CLUSTER-eso` role, and mints a new one otherwise. To rotate it, revoke the old one and re-run the stage:
+The ClusterSecretStore `openbao` logs in with a short-lived token of the `external-secrets` ServiceAccount, through
+one `jwt` auth mount per cluster (`jwt-<cluster>`, role `eso`, policy `<cluster>-eso`; leelee's policy is not in
+`policies/`). OpenBao checks the token against the cluster's service account public key, configured statically:
+OpenBao never calls the cluster and the bootstrap mints nothing. The key comes from the Talos secrets
+(`.cluster.serviceAccount.key` in `<cluster>/talos`), so a rebuilt cluster keeps it; write the config again only when
+those secrets change. The issuer is the cluster endpoint (check with
+`kubectl get --raw /.well-known/openid-configuration`).
 
 ```bash
-bao token revoke -accessor <accessor>
-just bootstrap resources
+cluster=deedee
+bao policy write "$cluster-eso" "docker/openbao/policies/$cluster-eso.hcl"
+bao auth enable -path="jwt-$cluster" jwt
+bao write "auth/jwt-$cluster/config" bound_issuer="https://$cluster.internal:6443" \
+  jwt_validation_pubkeys="$(bao kv get -mount="$cluster" -field=.cluster.serviceAccount.key talos | base64 -d |
+    openssl pkey -pubout)"
+bao write "auth/jwt-$cluster/role/eso" role_type=jwt user_claim=sub bound_audiences=openbao \
+  bound_subject=system:serviceaccount:external-secrets:external-secrets token_policies="$cluster-eso" \
+  token_ttl=15m token_max_ttl=15m
+```
+
+The cert-manager ClusterIssuers `openbao` and `openbao-trusted` log in the same way, with the `openbao-issuer`
+ServiceAccount (cert-manager requests its token), on the same mount, role `cert-manager`, policy
+`<cluster>-cert-manager`:
+
+```bash
+bao policy write "$cluster-cert-manager" "docker/openbao/policies/$cluster-cert-manager.hcl"
+bao write "auth/jwt-$cluster/role/cert-manager" role_type=jwt user_claim=sub bound_audiences=openbao \
+  bound_subject=system:serviceaccount:cert-manager:openbao-issuer token_policies="$cluster-cert-manager" \
+  token_ttl=15m token_max_ttl=15m
 ```

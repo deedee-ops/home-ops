@@ -1,7 +1,8 @@
 ---
-{{- $ks := printf "../../../kubernetes/clusters/%s/apps/flux-system/flux.yaml" (requiredEnv "CLUSTER") }}
+{{- $ns := printf "../../../kubernetes/clusters/%s/apps/flux-system" (requiredEnv "CLUSTER") }}
+{{- $query := "select(.metadata.name == \"flux-instance\").spec.postBuild.substitute.GIT_BRANCH" }}
 instance:
   sync:
-    # same branch as the cluster's flux-instance Kustomization (GIT_BRANCH)
-    ref: refs/heads/{{ exec "yq" (list "-e" "select(.metadata.name == \"flux-instance\").spec.postBuild.substitute.GIT_BRANCH" $ks) | trim }}
+    # same branch as the cluster's flux-instance Kustomization (GIT_BRANCH), with the cluster's patches
+    ref: refs/heads/{{ exec "bash" (list "-euo" "pipefail" "-c" "kustomize build --load-restrictor LoadRestrictionsNone \"$1\" | yq -e \"$2\"" "-" $ns $query) | trim }}
     path: kubernetes/clusters/{{ requiredEnv "CLUSTER" }}/bootstrap

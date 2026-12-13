@@ -391,7 +391,7 @@ caught the failure; where it trusted an exit code, it did not.
 Three secrets reach the Pi at provision time and never at runtime:
 
 - `TALOSCONFIG` and `KUBECONFIG` — pulled from OpenBao `deedee/talos`, mirroring
-  the `envconsul`/`bao` pattern in `devenv.nix`. Requires `VAULT_TOKEN` in the
+  the `bao kv get` pattern in `devenv.nix`. Requires `VAULT_TOKEN` in the
   environment; the role asserts on it.
 - `ups_cascade_nas_private_key` — the private key authorised for
   `truenas_admin@nas-k8s.internal`. Stored as `UPS_CASCADE_NAS_PRIVATE_KEY` in

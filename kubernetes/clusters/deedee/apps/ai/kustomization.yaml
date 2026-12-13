@@ -7,5 +7,5 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./bifrost.yaml
-  - ./embedder.yaml
+  - ../../../../apps/ai/bifrost/ks.yaml
+  - ../../../../apps/ai/embedder/ks.yaml

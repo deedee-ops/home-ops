@@ -1,0 +1,36 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/serviceaccount-v1.json
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-issuer
+automountServiceAccountToken: false
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/role-rbac-v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openbao-issuer-token
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - serviceaccounts/token
+    resourceNames:
+      - openbao-issuer
+    verbs:
+      - create
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/rolebinding-rbac-v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openbao-issuer-token
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openbao-issuer-token
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager

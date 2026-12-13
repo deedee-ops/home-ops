@@ -7,9 +7,9 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./dufs-dnslists.yaml
-  - ./dufs-schemas.yaml
-  - ./forgejo.yaml
-  - ./gitea-mirror.yaml
-  - ./renovate.yaml
-  - ./runner.yaml
+  - ../../../../apps/forgejo-system/dufs-dnslists/ks.yaml
+  - ../../../../apps/forgejo-system/dufs-schemas/ks.yaml
+  - ../../../../apps/forgejo-system/forgejo/ks.yaml
+  - ../../../../apps/forgejo-system/gitea-mirror/ks.yaml
+  - ../../../../apps/forgejo-system/renovate/ks.yaml
+  - ../../../../apps/forgejo-system/runner/ks.yaml

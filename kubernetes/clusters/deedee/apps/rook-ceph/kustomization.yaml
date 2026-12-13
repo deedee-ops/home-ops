@@ -7,6 +7,6 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./ceph-csi-drivers.yaml
-  - ./rook-ceph-cluster.yaml
-  - ./rook-ceph-operator.yaml
+  - ../../../../apps/rook-ceph/ceph-csi-drivers/ks.yaml
+  - ../../../../apps/rook-ceph/rook-ceph-cluster/ks.yaml
+  - ../../../../apps/rook-ceph/rook-ceph-operator/ks.yaml

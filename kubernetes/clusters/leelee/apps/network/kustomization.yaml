@@ -7,4 +7,35 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./envoy-gateway.yaml
+  - ../../../../apps/network/envoy-gateway/ks.yaml
+patches:
+  - # no Let's Encrypt in leelee
+    patch: |-
+      - op: add
+        path: /spec/patches/-
+        value:
+          patch: |-
+            $patch: delete
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+              name: _
+          target:
+            kind: Certificate
+            name: external
+    target:
+      kind: Kustomization
+      name: envoy-gateway
+  - patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            LB_EXTERNAL_IP: 10.69.42.31
+            LB_INTERNAL_IP: 10.69.42.30
+    target:
+      kind: Kustomization
+      name: envoy-gateway

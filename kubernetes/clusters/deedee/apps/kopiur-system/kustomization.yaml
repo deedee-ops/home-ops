@@ -7,5 +7,5 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./kopia.yaml
-  - ./kopiur.yaml
+  - ../../../../apps/kopiur-system/kopia/ks.yaml
+  - ../../../../apps/kopiur-system/kopiur/ks.yaml
