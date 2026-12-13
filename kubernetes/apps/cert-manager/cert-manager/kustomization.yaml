@@ -10,3 +10,4 @@ resources:
   - ./networkpolicy.yaml
   - ./ocirepository.yaml
   - ./prometheusrule.yaml
+  - ./rbac.yaml

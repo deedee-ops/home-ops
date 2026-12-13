@@ -96,3 +96,14 @@ bao write "auth/jwt-$cluster/role/eso" role_type=jwt user_claim=sub bound_audien
   bound_subject=system:serviceaccount:external-secrets:external-secrets token_policies="$cluster-eso" \
   token_ttl=15m token_max_ttl=15m
 ```
+
+The cert-manager ClusterIssuers `openbao` and `openbao-trusted` log in the same way, with the `openbao-issuer`
+ServiceAccount (cert-manager requests its token), on the same mount, role `cert-manager`, policy
+`<cluster>-cert-manager`:
+
+```bash
+bao policy write "$cluster-cert-manager" "docker/openbao/policies/$cluster-cert-manager.hcl"
+bao write "auth/jwt-$cluster/role/cert-manager" role_type=jwt user_claim=sub bound_audiences=openbao \
+  bound_subject=system:serviceaccount:cert-manager:openbao-issuer token_policies="$cluster-cert-manager" \
+  token_ttl=15m token_max_ttl=15m
+```
