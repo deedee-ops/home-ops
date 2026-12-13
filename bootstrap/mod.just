@@ -6,6 +6,8 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 export CLUSTER := shell("echo $CLUSTER")
 export TALOSCONFIG := cluster_dir + "/talosconfig"
 export KUBECONFIG := cluster_dir + "/kubeconfig"
+# the context `kubeconfig` writes: helm and the helmfile hooks fail on another cluster's kubeconfig
+export HELM_KUBECONTEXT := CLUSTER
 export MINIJINJA_CONFIG_FILE := justfile_dir() + "/.minijinja.toml"
 
 bootstrap_dir := justfile_dir() + '/bootstrap'
@@ -100,7 +102,7 @@ wait:
 namespaces:
     just log info "Running stage..." "stage" "$0"
     find "{{ kubernetes_dir }}/clusters/$CLUSTER/apps" -mindepth 1 -maxdepth 1 -type d | while IFS= read -r dir; do \
-        if ! kustomize build --load-restrictor LoadRestrictionsNone "$dir" | yq ea -e 'select(.kind == "Namespace")' | kubectl apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
+        if ! kustomize build --load-restrictor LoadRestrictionsNone "$dir" | yq ea -e 'select(.kind == "Namespace")' | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
             just log fatal "Failed to apply namespace" "stage" "$0" "namespace" "$(basename "$dir")"; \
         fi; \
     done

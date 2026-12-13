@@ -14,28 +14,11 @@ releases:
     force: true
     values:
       - ./values/cilium.yaml
+    # postsync, not cleanup: cleanup fires on every helmfile command, template and write-values too
     hooks:
-      - # Wait for Cilium CRDs to be available
-        command: bash
-        args:
-          - -c
-          - >-
-            until kubectl get crd ciliumloadbalancerippools.cilium.io ciliumbgpadvertisements.cilium.io
-            ciliumbgppeerconfigs.cilium.io ciliumbgpclusterconfigs.cilium.io &>/dev/null; do sleep 5; done
+      - command: ../hooks/cilium.sh
         events:
           - postsync
-        showlogs: true
-      - # Apply Cilium Resources
-        command: kubectl
-        args:
-          - apply
-          - --namespace=kube-system
-          - --server-side
-          - --field-manager=kustomize-controller
-          - --kustomize
-          - ../../kubernetes/clusters/{{ requiredEnv "CLUSTER" }}/apps/kube-system/cilium
-        events:
-          - cleanup
         showlogs: true
 
   - name: coredns
@@ -85,21 +68,7 @@ releases:
     needs:
       - flux-system/flux-operator
     hooks:
-      - # Apply Flux's allow policies, then the global default-deny egress policy (in stream order),
-        # substituted with the cluster-apps variables like Flux does
-        command: bash
-        args:
-          - -c
-          - >-
-            set -euo pipefail;
-            vars="$(yq -e '.spec.postBuild.substitute | to_entries | .[] | "export " + .key + "=" + (.value | @sh)'
-            ../../kubernetes/clusters/{{ requiredEnv "CLUSTER" }}/bootstrap/entrypoint.yaml)";
-            eval "$vars";
-            policies="$(cat ../../kubernetes/apps/flux-system/flux/instance/networkpolicy.yaml
-            ../../kubernetes/apps/flux-system/flux/operator/networkpolicy.yaml
-            ../../kubernetes/apps/kube-system/cilium/globalpolicy.yaml | flux envsubst --strict)";
-            kubectl apply --namespace=flux-system --server-side --field-manager=kustomize-controller --force-conflicts
-            -f - <<< "$policies"
+      - command: ../hooks/flux-policies.sh
         events:
-          - cleanup
+          - postsync
         showlogs: true
