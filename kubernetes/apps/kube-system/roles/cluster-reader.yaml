@@ -104,7 +104,6 @@ rules:
       - discovery.k8s.io
       - dragonflydb.io
       - events.k8s.io
-      - extensions
       - external-secrets.io
       - externaldns.k8s.io
       - flowcontrol.apiserver.k8s.io
@@ -121,6 +120,7 @@ rules:
       - kustomize.toolkit.fluxcd.io
       - metrics.k8s.io
       - monitoring.coreos.com
+      - monitoring.giantswarm.io
       - networking.k8s.io
       - node.k8s.io
       - notification.toolkit.fluxcd.io
