@@ -24,7 +24,6 @@ spec:
       DBCLUSTER: default
       PGBACKUP_SECRET: airtrail-db-secret
       KOPIUR_CAPACITY: 1Gi
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

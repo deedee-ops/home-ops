@@ -21,7 +21,6 @@ spec:
   postBuild:
     substitute:
       APP: esphome
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 5Gi
   prune: true
   sourceRef:

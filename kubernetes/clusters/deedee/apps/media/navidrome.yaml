@@ -17,7 +17,6 @@ spec:
     substitute:
       APP: navidrome
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   patches:
     - patch: |-
         - op: add

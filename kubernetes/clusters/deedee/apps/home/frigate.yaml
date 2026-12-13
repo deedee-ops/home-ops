@@ -26,7 +26,6 @@ spec:
     substitute:
       APP: frigate
       NFS_VOLUME: fast
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

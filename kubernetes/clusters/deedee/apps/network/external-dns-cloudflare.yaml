@@ -16,10 +16,6 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/network/external-dns-cloudflare
-  postBuild:
-    substitute:
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
-      VPS_IP: "${VPS_IP}"
   prune: true
   sourceRef:
     kind: GitRepository

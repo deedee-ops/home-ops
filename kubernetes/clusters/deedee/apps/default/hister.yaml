@@ -30,7 +30,6 @@ spec:
   postBuild:
     substitute:
       APP: hister
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 10Gi
       KOPIUR_PUID: "65532"
       KOPIUR_GID: "65532"

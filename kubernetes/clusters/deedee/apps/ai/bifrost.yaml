@@ -25,7 +25,6 @@ spec:
   postBuild:
     substitute:
       APP: bifrost
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

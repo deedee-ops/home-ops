@@ -32,7 +32,6 @@ spec:
   postBuild:
     substitute:
       APP: crypt
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

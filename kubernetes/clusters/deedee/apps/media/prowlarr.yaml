@@ -18,7 +18,6 @@ spec:
   postBuild:
     substitute:
       APP: prowlarr
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 1Gi
   patches:
     - patch: |-

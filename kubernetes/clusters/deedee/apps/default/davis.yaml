@@ -19,7 +19,6 @@ spec:
     substitute:
       APP: davis
       CLUSTER_NAME: deedee
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_PUID: "82"
   patches:

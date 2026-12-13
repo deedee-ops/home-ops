@@ -18,8 +18,6 @@ spec:
         kind: PocketIDOIDCClient
   path: ./kubernetes/apps/flux-system/flux/operator
   postBuild:
-    substitute:
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
     substituteFrom:
       - kind: Secret
         name: flux-operator-oidc-credentials
@@ -46,9 +44,7 @@ spec:
   path: ./kubernetes/apps/flux-system/flux/instance
   postBuild:
     substitute:
-      CLUSTER: leelee
       GIT_BRANCH: leelee # test cluster: push the branch under test here
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

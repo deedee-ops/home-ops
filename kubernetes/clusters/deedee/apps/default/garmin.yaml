@@ -18,7 +18,6 @@ spec:
     substitute:
       APP: garmin
       NFS_VOLUME: fast
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

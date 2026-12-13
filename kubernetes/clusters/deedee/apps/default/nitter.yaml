@@ -18,7 +18,6 @@ spec:
   postBuild:
     substitute:
       APP: nitter
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

@@ -11,9 +11,6 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/forgejo-system/dufs-dnslists
-  postBuild:
-    substitute:
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

@@ -18,7 +18,6 @@ spec:
   postBuild:
     substitute:
       APP: karakeep
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 10Gi
       KOPIUR_CACHE_CAPACITY: 10Gi
   prune: true

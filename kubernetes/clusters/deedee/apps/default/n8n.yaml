@@ -18,7 +18,6 @@ spec:
   postBuild:
     substitute:
       APP: n8n
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

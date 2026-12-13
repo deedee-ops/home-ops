@@ -20,7 +20,6 @@ spec:
     substitute:
       APP: qbittorrent
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 2Gi
   prune: true
   sourceRef:

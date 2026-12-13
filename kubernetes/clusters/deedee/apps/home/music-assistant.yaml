@@ -32,7 +32,6 @@ spec:
   postBuild:
     substitute:
       APP: music-assistant
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 5Gi
   prune: true
   sourceRef:

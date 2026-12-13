@@ -38,7 +38,6 @@ spec:
   postBuild:
     substitute:
       APP: slskd
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

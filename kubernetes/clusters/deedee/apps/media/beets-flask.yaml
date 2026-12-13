@@ -37,7 +37,6 @@ spec:
   postBuild:
     substitute:
       APP: beets-flask
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

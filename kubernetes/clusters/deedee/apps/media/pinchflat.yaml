@@ -36,7 +36,6 @@ spec:
   postBuild:
     substitute:
       APP: pinchflat
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 1Gi
   prune: true
   sourceRef:

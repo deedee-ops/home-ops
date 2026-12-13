@@ -25,10 +25,6 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/rook-ceph/rook-ceph-cluster
-  postBuild:
-    substitute:
-      CEPH_CIDR: "${CEPH_CIDR}"
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

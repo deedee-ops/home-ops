@@ -15,8 +15,6 @@ spec:
   postBuild:
     substitute:
       APP: kopia
-      CLUSTER: deedee
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

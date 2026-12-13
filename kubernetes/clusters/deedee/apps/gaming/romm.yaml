@@ -40,7 +40,6 @@ spec:
       PGBACKUP_SECRET: romm-db-secret
       DRAGONFLY_STORAGE: 8Gi
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

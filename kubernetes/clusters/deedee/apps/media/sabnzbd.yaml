@@ -22,7 +22,6 @@ spec:
     substitute:
       APP: sabnzbd
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 1Gi
   patches:
     - patch: |-

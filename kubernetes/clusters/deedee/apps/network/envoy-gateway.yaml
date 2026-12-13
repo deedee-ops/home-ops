@@ -13,7 +13,6 @@ spec:
     substitute:
       LB_EXTERNAL_IP: 192.168.42.31
       LB_INTERNAL_IP: 192.168.42.30
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   sourceRef:
     kind: GitRepository
     name: flux-system

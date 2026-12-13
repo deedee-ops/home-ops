@@ -14,7 +14,6 @@ spec:
     substitute:
       APP: kiwix-main
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

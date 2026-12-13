@@ -15,7 +15,6 @@ spec:
       APP: garlic-backup
       LB_IP: 192.168.42.37
       NFS_VOLUME: tank
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

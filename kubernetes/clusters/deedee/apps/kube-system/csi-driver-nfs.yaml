@@ -8,9 +8,6 @@ spec:
   interval: 1h
   patches: []
   path: ./kubernetes/apps/kube-system/csi-driver-nfs
-  postBuild:
-    substitute:
-      CLUSTER: deedee
   prune: true
   sourceRef:
     kind: GitRepository

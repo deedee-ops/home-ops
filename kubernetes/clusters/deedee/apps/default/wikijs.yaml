@@ -20,7 +20,6 @@ spec:
       APP: wikijs
       DBCLUSTER: default
       PGBACKUP_SECRET: wikijs-db-secret
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

@@ -19,7 +19,6 @@ spec:
   postBuild:
     substitute:
       APP: renovate-operator
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository
@@ -39,9 +38,6 @@ spec:
   interval: 1h
   patches: []
   path: "./kubernetes/apps/forgejo-system/renovate/jobs"
-  postBuild:
-    substitute:
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

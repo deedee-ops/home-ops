@@ -21,9 +21,7 @@ spec:
   postBuild:
     substitute:
       APP: shelf
-      CLUSTER: deedee
       DBCLUSTER: shelf
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
       KOPIUR_CAPACITY: 20Gi
       KOPIUR_CACHE_CAPACITY: 20Gi
     substituteFrom:

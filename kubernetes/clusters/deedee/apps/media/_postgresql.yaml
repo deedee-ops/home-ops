@@ -67,7 +67,6 @@ spec:
     substitute:
       APP: media
       PGDB_MAJOR: "19"
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository
