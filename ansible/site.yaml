@@ -96,5 +96,5 @@
   roles:
     - role: user
     - role: nut
-    - role: node-exporter
-    - role: ups-cascade
+    - role: node_exporter
+    - role: ups_cascade

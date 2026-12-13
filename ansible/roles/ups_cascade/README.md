@@ -1,4 +1,4 @@
-# `ups-cascade`
+# `ups_cascade`
 
 Ordered shutdown of the homelab when the UPS goes on battery, driven from the NUT
 primary (`nutpi`). Companion to the `nut` role, which owns the NUT server config
@@ -421,7 +421,7 @@ The cascade runs a couple of times a year, so broken credentials would otherwise
 found mid power cut. `ups-cascade-check.timer` runs `ups_cascade.py check` hourly
 (`ups_cascade_check_interval`), and the role runs it once at the end of every apply,
 right after writing fresh credentials. It changes nothing and writes
-`/run/prometheus-node-exporter/ups_cascade.prom` for the `node-exporter` role's
+`/run/prometheus-node-exporter/ups_cascade.prom` for the `node_exporter` role's
 textfile collector (tmpfs, its `node_exporter_textfile_directory`):
 
 | Metric | Labels | Meaning |
