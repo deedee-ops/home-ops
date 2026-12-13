@@ -7,9 +7,9 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./esphome.yaml
-  - ./frigate.yaml
-  - ./home-assistant.yaml
-  - ./mosquitto.yaml
-  - ./music-assistant.yaml
-  - ./zigbee2mqtt.yaml
+  - ../../../../apps/home/esphome/ks.yaml
+  - ../../../../apps/home/frigate/ks.yaml
+  - ../../../../apps/home/home-assistant/ks.yaml
+  - ../../../../apps/home/mosquitto/ks.yaml
+  - ../../../../apps/home/music-assistant/ks.yaml
+  - ../../../../apps/home/zigbee2mqtt/ks.yaml

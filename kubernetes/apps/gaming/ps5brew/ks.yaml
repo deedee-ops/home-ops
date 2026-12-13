@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ps5brew
+spec:
+  components:
+    - ../../../../components/nfs-scaler
+  interval: 1h
+  patches: []
+  path: ./kubernetes/apps/gaming/ps5brew/app
+  postBuild:
+    substitute:
+      APP: ps5brew
+      NFS_VOLUME: tank
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: gaming
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ps5brew-gateway
+spec:
+  interval: 1h
+  patches: []
+  path: ./kubernetes/apps/gaming/ps5brew/gateway
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

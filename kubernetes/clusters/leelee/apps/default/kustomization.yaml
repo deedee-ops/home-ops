@@ -7,4 +7,4 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./bentopdf.yaml
+  - ../../../../apps/default/bentopdf/ks.yaml

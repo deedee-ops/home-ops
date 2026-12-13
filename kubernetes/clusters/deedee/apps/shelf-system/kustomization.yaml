@@ -8,4 +8,4 @@ components:
 resources:
   - ./_namespace.yaml
   - ./_postgresql.yaml
-  - ./shelf.yaml
+  - ../../../../apps/shelf-system/shelf/ks.yaml

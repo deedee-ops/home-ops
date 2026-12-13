@@ -7,4 +7,34 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./flux.yaml
+  - ../../../../apps/flux-system/flux/ks.yaml
+patches:
+  - # no pocket-id in leelee
+    patch: |-
+      - op: add
+        path: /spec/patches/-
+        value:
+          patch: |-
+            $patch: delete
+            apiVersion: pocketid.internal/v1alpha1
+            kind: PocketIDOIDCClient
+            metadata:
+              name: _
+          target:
+            kind: PocketIDOIDCClient
+    target:
+      kind: Kustomization
+      name: flux-operator
+  - # test cluster: push the branch under test here
+    patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            GIT_BRANCH: leelee
+    target:
+      kind: Kustomization
+      name: flux-instance

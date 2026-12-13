@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/helmfile.json
+# This helmfile is for extracting and installing Custom Resource Definitions (CRDs) from Helm charts.
+# It is not intended to be used with helmfile apply or helmfile sync.
+{{- define "chart" }}
+{{- $oci := readFile (printf "../../kubernetes/apps/%s/ocirepository.yaml" .) | fromYaml }}
+    chart: {{ $oci.spec.url }}
+    version: {{ $oci.spec.ref.tag }}
+{{- end }}
+helmDefaults:
+  args:
+    - --include-crds
+    - --no-hooks
+# chart and version come from the app's OCIRepository
+releases:
+  - name: cert-manager
+    namespace: cert-manager
+    {{- template "chart" "cert-manager/cert-manager" }}
+    values:
+      - crds:
+          enabled: true
+  - name: envoy-gateway
+    namespace: network
+    {{- template "chart" "network/envoy-gateway" }}
+  - name: external-dns
+    namespace: network
+    {{- template "chart" "network/external-dns-cloudflare" }}
+    values:
+      - policy: sync # required by the chart schema
+  - name: external-secrets
+    namespace: external-secrets
+    {{- template "chart" "external-secrets/external-secrets" }}
+  - name: grafana-operator
+    namespace: observability
+    {{- template "chart" "observability/grafana" }}
+  - name: kopiur
+    namespace: kopiur-system
+    {{- template "chart" "kopiur-system/kopiur" }}
+  - name: kube-prometheus-stack
+    namespace: observability
+    {{- template "chart" "observability/kube-prometheus-stack" }}
+  - name: silence-operator
+    namespace: observability
+    {{- template "chart" "observability/silence-operator" }}
+  - name: trust-manager
+    namespace: cert-manager
+    {{- template "chart" "cert-manager/trust-manager" }}

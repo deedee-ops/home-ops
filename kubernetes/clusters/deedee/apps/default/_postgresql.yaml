@@ -75,7 +75,6 @@ spec:
     substitute:
       APP: default
       PGDB_MAJOR: "19"
-      ROOT_DOMAIN: "${ROOT_DOMAIN}"
   prune: true
   sourceRef:
     kind: GitRepository

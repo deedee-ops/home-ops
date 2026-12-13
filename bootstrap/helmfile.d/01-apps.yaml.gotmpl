@@ -1,0 +1,73 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/helmfile.json
+{{- define "chart" }}
+{{- $oci := readFile (printf "../../kubernetes/apps/%s/ocirepository.yaml" .) | fromYaml }}
+    chart: {{ $oci.spec.url }}
+    version: {{ $oci.spec.ref.tag }}
+{{- end }}
+
+helmDefaults:
+  cleanupOnFail: true
+  wait: true
+  waitForJobs: true
+
+# chart and version come from the app's OCIRepository; releases without `needs` between them install in parallel
+releases:
+  - name: cilium
+    namespace: kube-system
+    {{- template "chart" "kube-system/cilium" }}
+    force: true
+    values:
+      - ./values/cilium.yaml
+    # postsync, not cleanup: cleanup fires on every helmfile command, template and write-values too
+    hooks:
+      - command: ../hooks/cilium.sh
+        # the release's error, empty on success: postsync fires on failed releases too
+        args:
+          - '{{`{{ with .Event.Error }}{{ . }}{{ end }}`}}'
+        events:
+          - postsync
+        showlogs: true
+
+  - name: coredns
+    namespace: kube-system
+    {{- template "chart" "kube-system/coredns" }}
+    values:
+      - ./values/coredns.yaml
+    needs:
+      - kube-system/cilium
+
+  - name: spegel
+    namespace: kube-system
+    {{- template "chart" "kube-system/spegel" }}
+    values:
+      - ./values/spegel.yaml
+    needs:
+      - kube-system/cilium
+
+  - name: flux-operator
+    namespace: flux-system
+    {{- template "chart" "flux-system/flux/operator" }}
+    values:
+      - ./values/flux-operator.yaml
+    needs:
+      - kube-system/cilium
+
+  - name: flux-instance
+    namespace: flux-system
+    {{- template "chart" "flux-system/flux/instance" }}
+    values:
+      - ./values/flux-instance.yaml
+      - ./values/flux-instance-sync.yaml.gotmpl
+    # source-controller resolves github.com; spegel up before Flux starts pulling app images
+    needs:
+      - flux-system/flux-operator
+      - kube-system/coredns
+      - kube-system/spegel
+    hooks:
+      - command: ../hooks/flux-policies.sh
+        args:
+          - '{{`{{ with .Event.Error }}{{ . }}{{ end }}`}}'
+        events:
+          - postsync
+        showlogs: true

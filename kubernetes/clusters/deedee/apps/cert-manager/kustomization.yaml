@@ -7,5 +7,18 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./cert-manager.yaml
-  - ./trust-manager.yaml
+  - ../../../../apps/cert-manager/cert-manager/ks.yaml
+  - ../../../../apps/cert-manager/trust-manager/ks.yaml
+patches:
+  - patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            PKI_ROLE: ajgon-casa
+    target:
+      kind: Kustomization
+      name: cert-manager

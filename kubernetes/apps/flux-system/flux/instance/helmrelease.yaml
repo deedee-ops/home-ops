@@ -9,6 +9,7 @@ spec:
     kind: OCIRepository
     name: flux-instance
   interval: 1h
+  timeout: 15m
   dependsOn:
     - name: flux-operator
       namespace: flux-system

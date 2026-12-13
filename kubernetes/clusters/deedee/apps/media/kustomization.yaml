@@ -8,19 +8,32 @@ components:
 resources:
   - ./_namespace.yaml
   - ./_postgresql.yaml
-  - ./bazarr.yaml
-  - ./beets-flask.yaml
-  - ./bookorbit.yaml
-  - ./jellyfin.yaml
-  - ./navidrome.yaml
-  - ./pinchflat.yaml
-  - ./prowlarr.yaml
-  - ./pyload.yaml
-  - ./qbittorrent.yaml
-  - ./qui.yaml
-  - ./radarr.yaml
-  - ./recyclarr.yaml
-  - ./sabnzbd.yaml
-  - ./slskd.yaml
-  - ./sonarr.yaml
-  - ./streamystats.yaml
+  - ../../../../apps/media/bazarr/ks.yaml
+  - ../../../../apps/media/beets-flask/ks.yaml
+  - ../../../../apps/media/bookorbit/ks.yaml
+  - ../../../../apps/media/jellyfin/ks.yaml
+  - ../../../../apps/media/navidrome/ks.yaml
+  - ../../../../apps/media/pinchflat/ks.yaml
+  - ../../../../apps/media/prowlarr/ks.yaml
+  - ../../../../apps/media/pyload/ks.yaml
+  - ../../../../apps/media/qbittorrent/ks.yaml
+  - ../../../../apps/media/qui/ks.yaml
+  - ../../../../apps/media/radarr/ks.yaml
+  - ../../../../apps/media/recyclarr/ks.yaml
+  - ../../../../apps/media/sabnzbd/ks.yaml
+  - ../../../../apps/media/slskd/ks.yaml
+  - ../../../../apps/media/sonarr/ks.yaml
+  - ../../../../apps/media/streamystats/ks.yaml
+patches:
+  - patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            LB_IP: 192.168.42.35
+    target:
+      kind: Kustomization
+      name: jellyfin

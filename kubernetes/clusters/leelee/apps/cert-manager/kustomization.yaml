@@ -7,5 +7,35 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./cert-manager.yaml
-  - ./trust-manager.yaml
+  - ../../../../apps/cert-manager/cert-manager/ks.yaml
+  - ../../../../apps/cert-manager/trust-manager/ks.yaml
+patches:
+  - # no Let's Encrypt in leelee
+    patch: |-
+      - op: add
+        path: /spec/patches/-
+        value:
+          patch: |-
+            $patch: delete
+            apiVersion: cert-manager.io/v1
+            kind: ClusterIssuer
+            metadata:
+              name: _
+          target:
+            kind: ClusterIssuer
+            name: letsencrypt-production
+    target:
+      kind: Kustomization
+      name: cert-manager
+  - patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            PKI_ROLE: k8stest-casa
+    target:
+      kind: Kustomization
+      name: cert-manager
