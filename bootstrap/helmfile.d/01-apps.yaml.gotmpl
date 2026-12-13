@@ -11,7 +11,7 @@ helmDefaults:
   wait: true
   waitForJobs: true
 
-# chart and version come from the app's OCIRepository
+# chart and version come from the app's OCIRepository; releases without `needs` between them install in parallel
 releases:
   - name: cilium
     namespace: kube-system
@@ -40,7 +40,7 @@ releases:
     values:
       - ./values/spegel.yaml
     needs:
-      - kube-system/coredns
+      - kube-system/cilium
 
   - name: flux-operator
     namespace: flux-system
@@ -48,7 +48,7 @@ releases:
     values:
       - ./values/flux-operator.yaml
     needs:
-      - kube-system/spegel
+      - kube-system/cilium
 
   - name: flux-instance
     namespace: flux-system
@@ -56,8 +56,11 @@ releases:
     values:
       - ./values/flux-instance.yaml
       - ./values/flux-instance-sync.yaml.gotmpl
+    # source-controller resolves github.com; spegel up before Flux starts pulling app images
     needs:
       - flux-system/flux-operator
+      - kube-system/coredns
+      - kube-system/spegel
     hooks:
       - command: ../hooks/flux-policies.sh
         events:
