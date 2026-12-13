@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: johly/airtrail
-              tag: v3.14.0@sha256:69ef0a421d6a5f99c06d04ea6b66445a5d1261dd533d6efe3bd8bc3e2dfd018f
+              tag: v3.15.0@sha256:1642c69f4966ec08e5231be92919ae8407c91f7dee389da71b5e9b461943fac7
             command:
               - /bin/sh
               - -c
