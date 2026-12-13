@@ -12,28 +12,6 @@ spec:
   values:
     commonLabels:
       egress.cilium.io/kube-apiserver: "true"
-      egress.cilium.io/auth: "true"
-    commonAnnotations:
-      glance/name: Flux Operator
-      glance/icon: di:flux-cd
-      glance/url: https://flux.${ROOT_DOMAIN}
-    extraArgs:
-      - "--web-config=/etc/flux-operator/web/config.yaml"
-    extraVolumeMounts:
-      - name: web-config
-        mountPath: /etc/flux-operator/web
-        readOnly: true
-      - mountPath: /etc/ssl/certs/ca-certificates.crt
-        name: homelab-root-ca
-        subPath: ca.crt
-        readOnly: true
-    extraVolumes:
-      - name: web-config
-        secret:
-          secretName: flux-operator-web-secret
-      - name: homelab-root-ca
-        configMap:
-          name: homelab-root-ca
     resources:
       limits:
         cpu: 2000m
@@ -53,13 +31,4 @@ spec:
     serviceMonitor:
       create: true
     web:
-      enabled: true
-      httpRoute:
-        enabled: true
-        hostnames:
-          - "flux.${ROOT_DOMAIN}"
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-      networkPolicy:
-        create: false
+      enabled: false
