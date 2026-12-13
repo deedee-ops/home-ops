@@ -106,12 +106,12 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 - bootstrap flow (`just bootstrap`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
   preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao, refuses a cluster
   that already runs Flux unless `BOOTSTRAP_FORCE=1`) -> talos apply ->
-  talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> resources.yaml.j2
-  (reuses the ESO token in the cluster if it came from token role `<cluster>-eso`, else mints one) -> crds
+  talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> crds
   (helmfile template | only CRDs of API groups from `bootstrap/api-groups.sh <cluster>` | apply) -> apps
   (helmfile sync; own minimal values in `bootstrap/helmfile.d/values/`, Flux replaces them from the HelmReleases)
   -> kubeconfig (API VIP; if unreachable for 2 min, e.g. no BGP session to UniFi yet, keeps a node address).
-- bootstrap needs NAS (OpenBao) at S6 already: preflight + resources read it from the box running `just`. In the
+- bootstrap needs NAS (OpenBao) at S6 already: preflight reads it from the box running `just`,
+  external-secrets logs in with its ServiceAccount (JWT auth `jwt-<cluster>`, key from `<cluster>/talos`). In the
   cluster, the cilium default-deny egress (`globalpolicy.yaml`, applied by the flux-instance hook) reaches the NAS
   only at `NAS_IP` (entrypoint substitute).
 - secrets: ClusterSecretStore `openbao` (vault provider, `https://${VAULT_HOST}`, `bao.ajgon.casa` on NAS) => local.

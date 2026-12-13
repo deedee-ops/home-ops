@@ -22,7 +22,7 @@ controller_cmd := "talosctl --talosconfig=" + cluster_dir + "/talosconfig config
 nodes_cmd := "talosctl --talosconfig=" + cluster_dir + "/talosconfig config info -o yaml | yq -e '.nodes | join (\" \")'"
 
 [private]
-default: preflight talos k8s (kubeconfig "node") wait namespaces resources crds apps kubeconfig
+default: preflight talos k8s (kubeconfig "node") wait namespaces crds apps kubeconfig
 
 [doc('Check tools and OpenBao access')]
 preflight:
@@ -113,31 +113,6 @@ namespaces:
             just log fatal "Failed to apply namespace" "stage" "$0" "namespace" "$(basename "$dir")"; \
         fi; \
     done
-
-[doc('Apply Kubernetes resources')]
-resources:
-    just log info "Running stage..." "stage" "$0"
-    if ! ESO_VAULT_TOKEN="$(just bootstrap eso-token)"; then \
-        just log fatal "Failed to get the external-secrets OpenBao token" "stage" "$0"; \
-    fi; \
-    export ESO_VAULT_TOKEN; \
-    if ! minijinja-cli --strict "{{ bootstrap_dir }}/resources.yaml.j2" | {{ kubectl_cmd }} apply --server-side --field-manager bootstrap --force-conflicts -f -; then \
-        just log fatal "Failed to apply resources" "stage" "$0"; \
-    fi;
-
-# Prints the external-secrets OpenBao token: the one in the cluster while it is valid and was minted
-# from the "$CLUSTER-eso" token role, otherwise a new one from that role (docker/openbao/README.md).
-[private]
-eso-token:
-    old="$({{ kubectl_cmd }} -n external-secrets get secret openbao-secret -o jsonpath='{.data.token}' 2>/dev/null \
-        | base64 -d || true)"; \
-    if [[ -n "$old" ]] && BAO_TOKEN="$old" VAULT_TOKEN="$old" bao token lookup -format=json 2>/dev/null \
-        | jq -e --arg r "$CLUSTER-eso" '.data.role == $r' >/dev/null; then \
-        printf '%s' "$old"; \
-    else \
-        just log info "Minting a new external-secrets OpenBao token" "stage" "resources" >&2; \
-        bao token create -role="$CLUSTER-eso" -ttl=87600h -display-name=external-secrets -field=token; \
-    fi
 
 # Only the CRDs of API groups the cluster's manifests use (api-groups.sh); operators bring the rest.
 [doc('Apply Helmfile CRDs')]
