@@ -56,7 +56,7 @@
         commitMessageTopic: "{{{groupName}}} group",
       },
       // 5 control-plane images in talos/machineconfig.yaml.j2, plus kubelet again in
-      // ansible/roles/ups-cascade/defaults/main.yaml and
+      // ansible/roles/ups_cascade/defaults/main.yaml and
       // kubernetes/apps/system-upgrade/tuppr/upgrades/kubernetesupgrade.yaml
       minimumGroupSize: 7,
     },

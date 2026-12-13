@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ordered homelab shutdown when the UPS goes on battery.
 
-Managed by Ansible (role: ups-cascade). The state machine, the thresholds and
+Managed by Ansible (role: ups_cascade). The state machine, the thresholds and
 the reasoning behind both live in that role's README.md - extend the README
 rather than commenting this file.
 """

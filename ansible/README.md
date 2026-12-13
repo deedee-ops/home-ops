@@ -315,13 +315,13 @@ down and cut the bank with Ceph mounts live. The firmware rejects writes to both
 so `ignorelb` with `override.battery.charge.low` is the only way to move the trigger;
 `override.battery.runtime.low = 0` takes runtime out of it. The overrides make both
 variables read-only in `upsrw`, which is intended. Keep `nut_battery_charge_low` below
-`ups_cascade_fsd_charge` (the `ups-cascade` role asserts it), so in a healthy run the
+`ups_cascade_fsd_charge` (the `ups_cascade` role asserts it), so in a healthy run the
 cascade has already shut the servers down and declared FSD before `LB` appears; `LB` is the
 backstop for when the orchestrator is dead.
 
 `SHUTDOWNCMD` and `POWERDOWNFLAG` are hardcoded in `upsmon.conf.j2`, pointing at
 `/usr/local/sbin/ups-cascade-shutdown` and `/etc/killpower`. The wrapper is deployed by
-`ups-cascade`; the two roles have to agree on those paths, so they are literals in both
+`ups_cascade`; the two roles have to agree on those paths, so they are literals in both
 rather than a variable in one.
 
 The three `upsd` accounts — `admin` (SET + instcmds), `upsmon` (primary), `secondary` —
@@ -347,7 +347,7 @@ Who actually attaches as a secondary:
   uncustomisable simultaneous drain on all three nodes and deadlocks Ceph exactly as
   `scripts/CLAUDE.talos-shutdown.md` documents. They are driven from the Pi instead.
 
-### node-exporter
+### node_exporter
 
 Installs Debian's `prometheus-node-exporter` (without the `-collectors` package and its
 timers) on `:9100`, scraped by the cluster's Prometheus as `job="node-exporter"`. Its
@@ -362,7 +362,7 @@ only, so their state can be alerted on.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `node_exporter_textfile_directory` | `/run/prometheus-node-exporter` | Textfile directory (tmpfs), also for `ups-cascade` |
+| `node_exporter_textfile_directory` | `/run/prometheus-node-exporter` | Textfile directory (tmpfs), also for `ups_cascade` |
 | `node_exporter_systemd_unit_include` | `""` | Regex of units for the systemd collector; empty disables it |
 | `node_exporter_rpi_throttled` | `false` | Publish the Raspberry Pi firmware's under-voltage and throttling flags |
 | `node_exporter_nut_ups` | `""` | NUT UPS (on the local `upsd`) whose readings to publish; empty disables it |
@@ -381,7 +381,7 @@ no NUT exporter, and a one-minute resolution is enough for load and runtime tren
 itself polls `upsc` on its own and does not depend on this. `output.voltage` is left out: the
 PowerWalker reports a bogus ~11 V there.
 
-### ups-cascade
+### ups_cascade
 
 Runs on the Pi alongside `nut`. Polls `upsc`, and when the UPS has been on battery past a
 ride-through window, shuts the homelab down in dependency order — Talos, then the NAS —
@@ -419,7 +419,7 @@ Paths (`/var/lib/ups-cascade`, `/usr/local/lib/ups-cascade`, `/etc/ups-cascade`)
 Ceph namespace are constants in the tasks and in `ups_cascade.py`, not variables.
 
 Every threshold above is provisional until a real discharge curve exists.
-**`ansible/roles/ups-cascade/README.md` is the design document** — the power topology, the
+**`ansible/roles/ups_cascade/README.md` is the design document** — the power topology, the
 battery budget, why the Pi's shutdown is left to stock `upsmon`, why aborting stops at the
 point of no return, and the list of things that fail silently and must be verified on the
 host after the first apply.

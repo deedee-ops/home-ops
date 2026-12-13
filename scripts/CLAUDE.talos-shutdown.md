@@ -28,7 +28,7 @@ flags are set. The script prints the uncordon line as its last output. Under
 
 ## `--ups` mode
 
-Added 2026-08-07 for the `ups-cascade` Ansible role, which runs this script from
+Added 2026-08-07 for the `ups_cascade` Ansible role, which runs this script from
 the NUT primary (`nutpi`) when the UPS has been on battery past its ride-through.
 The invariant in "The failure it exists to prevent" is unchanged; what changes is
 that **the script may no longer refuse to act**. A power cut is coming either
