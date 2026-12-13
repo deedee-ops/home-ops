@@ -187,6 +187,17 @@ in
           talosctl
         ];
       };
+      render-clusters = {
+        enable = true;
+        entry = "./scripts/render-clusters.sh";
+        files = "^(kubernetes/|scripts/render-clusters\\.sh$|devenv\\.nix$)";
+        pass_filenames = false;
+        extraPackages = [
+          pkgs.fluxcd
+          pkgs.kubeconform
+          pkgs.yq-go
+        ];
+      };
       lint-secrets = {
         enable = true;
         entry = "./scripts/lint-secrets.sh";
