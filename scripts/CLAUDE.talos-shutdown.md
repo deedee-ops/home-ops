@@ -40,7 +40,6 @@ Behavioural differences, all of them consequences of that:
 
 | Interactive | `--ups` |
 | --- | --- |
-| `gum` logging | plain timestamped stderr |
 | non-`HEALTH_OK` Ceph aborts | logs `talos_ceph_unhealthy`, proceeds |
 | unreachable API/toolbox aborts | falls back to `force_shutdown_all` |
 | missing `kubectl`/`jq` aborts | falls back to `force_shutdown_all` |

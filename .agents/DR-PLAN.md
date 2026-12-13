@@ -105,7 +105,7 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   envoy-gateway (mirror.gcr.io), external-dns, external-secrets, grafana-operator, kopiur, kube-prometheus-stack,
   coredns, spegel, flux-operator, flux-instance (ghcr.io), silence-operator (gsoci.azurecr.io), trust-manager,
   cilium, cert-manager (quay.io).
-- bootstrap flow (`just bootstrap`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
+- bootstrap flow (`just bootstrap cluster`, rewritten 2026-12-12, rehearsed end to end on test cluster `leelee`):
   preflight (tools, `CLUSTER`/`VAULT_ADDR`/`VAULT_TOKEN`, reads `$CLUSTER/talos` from OpenBao, refuses a cluster
   that already runs Flux unless `BOOTSTRAP_FORCE=1`) -> talos apply ->
   talosctl bootstrap -> kubeconfig (node address) -> wait (all nodes registered) -> namespaces -> crds
@@ -314,7 +314,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - run zot-cache with upstreams unreachable (e.g. temporary compose override with bogus DNS / network without egress)
   and test: tag pull falls back to local, digest pull served, timing acceptable. Measure bootstrap-scale latency.
 - test cluster `leelee` (3 QEMU Talos VMs on the claude box, `kubernetes/clusters/leelee`, `talos/leelee`) is the
-  rehearsal ground: Flux was all-Ready ~14 min after a full `just bootstrap` from wiped VMs (2026-12-12). NAS is
+  rehearsal ground: Flux was all-Ready ~14 min after a full `just bootstrap cluster` from wiped VMs (2026-12-12). NAS is
   firewalled out there, so a drill only needs the zot-cache reachable instead.
 - consider `manifestCheckInterval` only if timings bad (note: in-memory, resets on restart).
 
