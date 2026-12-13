@@ -32,11 +32,19 @@ gen-schematic-id:
 reboot-node node:
     name="$(kubectl get nodes -o json | jq -er --arg n "{{ node }}" \
         '.items[] | select(.metadata.name == $n or any(.status.addresses[]; .address == $n)) | .metadata.name')"
+    boot="$(kubectl get node "$name" -o jsonpath='{.status.nodeInfo.bootID}')"
     if [[ "$(kubectl get node "$name" -o jsonpath='{.spec.unschedulable}')" != "true" ]]; then
         kubectl cordon "$name"
         trap 'kubectl uncordon "$name"' EXIT
     fi
     talosctl -n "{{ node }}" reboot -m powercycle
+    # Ready alone can still be the status from before the reboot
+    deadline=$((SECONDS + 600))
+    until now="$(kubectl get node "$name" -o jsonpath='{.status.nodeInfo.bootID}' 2>/dev/null)" &&
+        [[ -n "$now" && "$now" != "$boot" ]]; do
+        ((SECONDS < deadline)) || just log fatal "Node did not come back from the reboot" node "$name"
+        sleep 5
+    done
     kubectl wait --for=condition=Ready "node/$name" --timeout=10m
 
 [doc('Render Talos config for a node')]
@@ -70,6 +78,119 @@ renew-certs:
 [doc('Reset a node')]
 reset-node node:
     talosctl -n "{{ node }}" reset --graceful=false
+
+# Between nodes it waits (REBOOT_TIMEOUT s, default 1800) for every node Ready, every Cilium agent
+# Ready, no PG/OSD/MON/MDS/slow-ops check in Ceph, every CNPG cluster healthy and no kopiur snapshot
+# or restore running. Ceph noout and an Alertmanager silence (except Watchdog/InfoInhibitor) are set
+# for the run; on any exit both are lifted again, and the silence expires after
+# REBOOT_SILENCE_HOURS (default 2) even if that fails.
+[confirm("Reboot every node of " + CLUSTER + ", one at a time? [y/N]")]
+[doc('Reboot every node, one at a time, waiting for the cluster to be healthy in between')]
+rolling-reboot:
+    ceph=(kubectl -n rook-ceph exec deploy/rook-ceph-tools -- timeout 30 ceph)
+    amtool=(kubectl -n observability exec sts/alertmanager-kube-prometheus-stack -c alertmanager --
+        amtool --alertmanager.url=http://127.0.0.1:9093)
+    bad='["PG_DEGRADED","PG_AVAILABILITY","PG_RECOVERY_FULL","PG_BACKFILL_FULL","OSD_DOWN","OSD_HOST_DOWN",
+        "MON_DOWN","SLOW_OPS","FS_DEGRADED","MDS_ALL_DOWN"]'
+    has() { [[ -n "$(kubectl api-resources --api-group="$1" -o name 2>/dev/null)" ]]; }
+    has postgresql.cnpg.io && cnpg=1 || cnpg=
+    has kopiur.home-operations.com && kopiur=1 || kopiur=
+
+    silence='' noout=''
+    # the toolbox or Alertmanager pod may be restarting after its node's reboot
+    retry() {
+        for _ in 1 2 3 4 5 6; do
+            "$@" && return 0
+            sleep 10
+        done
+        return 1
+    }
+    # expired now, or no longer among the active silences (lost with the Alertmanager's state)
+    lift_silence() {
+        local active
+        "${amtool[@]}" silence expire "$silence" &>/dev/null && return 0
+        active="$("${amtool[@]}" silence query --quiet 2>/dev/null)" && ! grep -qxF "$silence" <<< "$active"
+    }
+    restore() {
+        local rc=$?
+        trap - EXIT INT TERM HUP
+        if [[ -n "$noout" ]]; then
+            retry "${ceph[@]}" osd unset noout &>/dev/null && just log info "Ceph noout unset" ||
+                just log warn "Failed to unset Ceph noout, run it by hand" command "ceph osd unset noout"
+        fi
+        if [[ -n "$silence" ]]; then
+            retry lift_silence && just log info "Alert silence lifted" id "$silence" ||
+                just log warn "Failed to lift the alert silence" id "$silence" expires "$ends"
+        fi
+        exit "$rc"
+    }
+    trap restore EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    # `list <resource> <jq filter>`: namespace/name of the matching objects, comma-separated
+    list() {
+        kubectl get "$1" -A -o json --request-timeout=20s |
+            jq -er "[.items[] | select($2) | (.metadata.namespace // \"\") + \"/\" + .metadata.name] | join(\",\")"
+    }
+    # runs as an `until` condition, where set -e is off: every failed query has to count as unhealthy
+    healthy() {
+        local out
+        out="$(list nodes 'any(.status.conditions[]; .type == "Ready" and .status == "True") | not')" ||
+            { reason="can't list nodes"; return 1; }
+        [[ -z "$out" ]] || { reason="nodes not Ready: $out"; return 1; }
+        out="$(list daemonsets '.metadata.name == "cilium" and .status.numberReady != .status.desiredNumberScheduled')" ||
+            { reason="can't list daemonsets"; return 1; }
+        [[ -z "$out" ]] || { reason="cilium agents not Ready"; return 1; }
+        out="$("${ceph[@]}" health detail --format json 2>/dev/null |
+            jq -er --argjson bad "$bad" '[.checks | keys[] | select(IN($bad[]))] | join(",")')" ||
+            { reason="ceph toolbox unreachable"; return 1; }
+        [[ -z "$out" ]] || { reason="ceph: $out"; return 1; }
+        if [[ -n "$cnpg" ]]; then
+            out="$(list clusters.postgresql.cnpg.io '.status.phase != "Cluster in healthy state"')" ||
+                { reason="can't list CNPG clusters"; return 1; }
+            [[ -z "$out" ]] || { reason="CNPG clusters not healthy: $out"; return 1; }
+        fi
+        if [[ -n "$kopiur" ]]; then
+            out="$(list snapshots.kopiur.home-operations.com '.status.phase == "Running"')" ||
+                { reason="can't list kopiur snapshots"; return 1; }
+            [[ -z "$out" ]] || { reason="kopiur snapshots running: $out"; return 1; }
+            out="$(list restores.kopiur.home-operations.com '.status.phase | IN("Resolving", "Restoring")')" ||
+                { reason="can't list kopiur restores"; return 1; }
+            [[ -z "$out" ]] || { reason="kopiur restores running: $out"; return 1; }
+        fi
+    }
+    wait_healthy() {
+        local deadline=$((SECONDS + ${REBOOT_TIMEOUT:-1800})) next=0 reason=''
+        until healthy; do
+            ((SECONDS < deadline)) || just log fatal "Cluster not healthy in time" "$@" reason "$reason"
+            ((SECONDS < next)) || { just log info "Waiting for the cluster to be healthy" "$@" reason "$reason"; next=$((SECONDS + 60)); }
+            sleep 10
+        done
+    }
+
+    wait_healthy before "{{ nodes }}"
+    if kubectl -n observability get sts alertmanager-kube-prometheus-stack >/dev/null 2>&1; then
+        ends="$(date -u -d "+${REBOOT_SILENCE_HOURS:-2} hours" +%FT%TZ)"
+        silence="$("${amtool[@]}" silence add 'alertname!~"Watchdog|InfoInhibitor"' --end="$ends" \
+            --author="just talos rolling-reboot" --comment="rolling reboot of $CLUSTER")" && [[ -n "$silence" ]] ||
+            just log fatal "Failed to silence alerts"
+        just log info "Alerts silenced" id "$silence" expires "$ends"
+    else
+        just log warn "No Alertmanager, not silencing alerts"
+    fi
+    # first, so a signal right after the command still unsets it (unsetting an unset flag is harmless)
+    noout=1
+    "${ceph[@]}" osd set noout &>/dev/null || just log fatal "Failed to set Ceph noout"
+    just log info "Ceph noout set"
+    for n in {{ nodes }}; do
+        wait_healthy before "$n"
+        just log info "Rebooting node" node "$n"
+        just --yes talos reboot-node "$n"
+        wait_healthy after "$n"
+    done
+    just log info "Every node rebooted" nodes "{{ nodes }}"
 
 [confirm("Shutdown node " + node + "? [y/N]")]
 [doc('Shutdown a node')]
