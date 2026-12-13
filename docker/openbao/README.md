@@ -78,20 +78,21 @@ bao token create -orphan -policy=devenv -ttl=8760h -display-name=devenv
 ## External Secrets
 
 The ClusterSecretStore `openbao` logs in with a short-lived token of the `external-secrets` ServiceAccount, through
-one `jwt` auth mount per cluster (`jwt-<cluster>`, role `eso`). OpenBao checks the token against the cluster's
-service account public key, configured statically: OpenBao never calls the cluster and the bootstrap mints nothing.
-The key comes from the Talos secrets (`.cluster.serviceAccount.key` in `<cluster>/talos`), so a rebuilt cluster
-keeps it; write the config again only when those secrets change. The issuer is the cluster endpoint (check with
+one `jwt` auth mount per cluster (`jwt-<cluster>`, role `eso`, policy `<cluster>-eso`; leelee's policy is not in
+`policies/`). OpenBao checks the token against the cluster's service account public key, configured statically:
+OpenBao never calls the cluster and the bootstrap mints nothing. The key comes from the Talos secrets
+(`.cluster.serviceAccount.key` in `<cluster>/talos`), so a rebuilt cluster keeps it; write the config again only when
+those secrets change. The issuer is the cluster endpoint (check with
 `kubectl get --raw /.well-known/openid-configuration`).
 
 ```bash
-cluster=deedee policy=eso # leelee: policy=leelee-eso
-bao policy write eso docker/openbao/policies/eso.hcl
+cluster=deedee
+bao policy write "$cluster-eso" "docker/openbao/policies/$cluster-eso.hcl"
 bao auth enable -path="jwt-$cluster" jwt
 bao write "auth/jwt-$cluster/config" bound_issuer="https://$cluster.internal:6443" \
   jwt_validation_pubkeys="$(bao kv get -mount="$cluster" -field=.cluster.serviceAccount.key talos | base64 -d |
     openssl pkey -pubout)"
 bao write "auth/jwt-$cluster/role/eso" role_type=jwt user_claim=sub bound_audiences=openbao \
-  bound_subject=system:serviceaccount:external-secrets:external-secrets token_policies="$policy" \
+  bound_subject=system:serviceaccount:external-secrets:external-secrets token_policies="$cluster-eso" \
   token_ttl=15m token_max_ttl=15m
 ```
