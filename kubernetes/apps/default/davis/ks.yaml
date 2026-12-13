@@ -18,7 +18,7 @@ spec:
   postBuild:
     substitute:
       APP: davis
-      CLUSTER_NAME: deedee
+      CLUSTER_NAME: "${CLUSTER}"
       KOPIUR_CAPACITY: 1Gi
       KOPIUR_PUID: "82"
   patches:

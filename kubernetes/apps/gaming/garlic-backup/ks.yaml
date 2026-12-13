@@ -13,7 +13,6 @@ spec:
   postBuild:
     substitute:
       APP: garlic-backup
-      LB_IP: 192.168.42.37
       NFS_VOLUME: tank
   prune: true
   sourceRef:

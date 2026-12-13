@@ -7,5 +7,5 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./maintenance.yaml
-  - ./tuppr.yaml
+  - ../../../../apps/system-upgrade/maintenance/ks.yaml
+  - ../../../../apps/system-upgrade/tuppr/ks.yaml

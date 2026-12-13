@@ -258,15 +258,18 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   every Kustomization path is `./kubernetes/...`; `--path=./kubernetes` would drop that prefix)
   then point flux-instance sync to kind OCIRepository in BOTH `bootstrap/helmfile.d/values/flux-instance.yaml`
   (bootstrap) and `kubernetes/apps/flux-system/flux/instance/helmrelease.yaml` (Flux takes over from the bootstrap
-  values within minutes and would switch back to git). `ref` comes from substitute `GIT_BRANCH` in
-  `kubernetes/clusters/<cluster>/apps/flux-system/flux.yaml` (read by `values/flux-instance-sync.yaml.gotmpl`).
+  values within minutes and would switch back to git). `ref` comes from substitute `GIT_BRANCH` of the
+  flux-instance Kustomization (`kubernetes/apps/flux-system/flux/ks.yaml`, patched per cluster in
+  `kubernetes/clusters/<cluster>/apps/flux-system/kustomization.yaml`), read by
+  `values/flux-instance-sync.yaml.gotmpl`.
   Needs API key (zot-registry auth for push).
 - option B (permanent): CI (forgejo/github action) pushes artifact on every commit; flux-instance switchable via var.
 - sync today: kind GitRepository, url hardcoded in both files above, `ref: refs/heads/${GIT_BRANCH}`,
   `path: kubernetes/clusters/<cluster>/bootstrap`. Option B could make kind/url substitutes like `GIT_BRANCH`.
-- GAP: the entrypoint and every app Kustomization (124 in `clusters/deedee`) use `sourceRef: {kind: GitRepository,
-  name: flux-system}`. With sync kind OCIRepository they all point at nothing. Needs a `sourceRef.kind` patch in the
-  entrypoint's child patches (substitute, like the HelmRelease defaults) or a mechanical rewrite. VERIFY first.
+- GAP: the entrypoint and every app Kustomization (`kubernetes/apps/*/*/ks.yaml`, 124 in deedee) use
+  `sourceRef: {kind: GitRepository, name: flux-system}`. With sync kind OCIRepository they all point at nothing.
+  Needs a `sourceRef.kind` patch in the entrypoint's child patches (substitute, like the HelmRelease defaults) or a
+  mechanical rewrite. VERIFY first.
 - accept: cluster reconciles from OCI artifact with github.com unreachable.
 
 ### T6 Talos boot without talos-factory (MUST)

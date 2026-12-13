@@ -4,7 +4,7 @@ locals {
   tailscale_router_routes = ["192.168.42.0/24", "192.168.2.0/24"]
 
   # envoy-external LoadBalancer IP. Keep in sync with LB_EXTERNAL_IP in
-  # kubernetes/clusters/deedee/apps/network/envoy-gateway.yaml.
+  # kubernetes/clusters/deedee/apps/network/kustomization.yaml.
   tailscale_edge_ingress = "192.168.42.31"
   # envoy-external listener that requires the PROXY v2 header (https-proxy).
   tailscale_edge_ingress_port = 8443

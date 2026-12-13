@@ -8,30 +8,43 @@ components:
 resources:
   - ./_namespace.yaml
   - ./_postgresql.yaml
-  - ./airtrail.yaml
-  - ./atuin.yaml
-  - ./bentopdf.yaml
-  - ./calino.yaml
-  - ./chhoto-url.yaml
-  - ./crypt.yaml
-  - ./davis.yaml
-  - ./discord-bots.yaml
-  - ./garmin.yaml
-  - ./geopulse.yaml
-  - ./glance.yaml
-  - ./hister.yaml
-  - ./karakeep.yaml
-  - ./kiwix.yaml
-  - ./mail-archive.yaml
-  - ./mitmproxy.yaml
-  - ./n8n.yaml
-  - ./nitter.yaml
-  - ./paperless-ngx.yaml
-  - ./redlib.yaml
-  - ./searxng.yaml
-  - ./subtrackr.yaml
-  - ./syncthing.yaml
-  - ./vaultwarden.yaml
-  - ./wakapi.yaml
-  - ./wealthfolio.yaml
-  - ./wikijs.yaml
+  - ../../../../apps/default/airtrail/ks.yaml
+  - ../../../../apps/default/atuin/ks.yaml
+  - ../../../../apps/default/bentopdf/ks.yaml
+  - ../../../../apps/default/calino/ks.yaml
+  - ../../../../apps/default/chhoto-url/ks.yaml
+  - ../../../../apps/default/crypt/ks.yaml
+  - ../../../../apps/default/davis/ks.yaml
+  - ../../../../apps/default/discord-bots/ks.yaml
+  - ../../../../apps/default/garmin/ks.yaml
+  - ../../../../apps/default/geopulse/ks.yaml
+  - ../../../../apps/default/glance/ks.yaml
+  - ../../../../apps/default/hister/ks.yaml
+  - ../../../../apps/default/karakeep/ks.yaml
+  - ../../../../apps/default/kiwix/ks.yaml
+  - ../../../../apps/default/mail-archive/ks.yaml
+  - ../../../../apps/default/mitmproxy/ks.yaml
+  - ../../../../apps/default/n8n/ks.yaml
+  - ../../../../apps/default/nitter/ks.yaml
+  - ../../../../apps/default/paperless-ngx/ks.yaml
+  - ../../../../apps/default/redlib/ks.yaml
+  - ../../../../apps/default/searxng/ks.yaml
+  - ../../../../apps/default/subtrackr/ks.yaml
+  - ../../../../apps/default/syncthing/ks.yaml
+  - ../../../../apps/default/vaultwarden/ks.yaml
+  - ../../../../apps/default/wakapi/ks.yaml
+  - ../../../../apps/default/wealthfolio/ks.yaml
+  - ../../../../apps/default/wikijs/ks.yaml
+patches:
+  - patch: |-
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: _
+      spec:
+        postBuild:
+          substitute:
+            LB_IP: 192.168.42.69
+    target:
+      kind: Kustomization
+      name: mitmproxy

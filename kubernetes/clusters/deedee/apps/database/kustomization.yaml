@@ -7,6 +7,6 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./cloudnative-pg.yaml
-  - ./dragonfly-operator.yaml
-  - ./plugin-barman-cloud.yaml
+  - ../../../../apps/database/cloudnative-pg/ks.yaml
+  - ../../../../apps/database/dragonfly-operator/ks.yaml
+  - ../../../../apps/database/plugin-barman-cloud/ks.yaml

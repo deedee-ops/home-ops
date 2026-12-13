@@ -6,23 +6,9 @@ metadata:
   name: envoy-gateway
 spec:
   interval: 1h
-  patches:
-    - # no Let's Encrypt in leelee
-      patch: |-
-        $patch: delete
-        apiVersion: cert-manager.io/v1
-        kind: Certificate
-        metadata:
-          name: _
-      target:
-        kind: Certificate
-        name: external
+  patches: []
   path: ./kubernetes/apps/network/envoy-gateway
   prune: true
-  postBuild:
-    substitute:
-      LB_EXTERNAL_IP: 10.69.42.31
-      LB_INTERNAL_IP: 10.69.42.30
   sourceRef:
     kind: GitRepository
     name: flux-system

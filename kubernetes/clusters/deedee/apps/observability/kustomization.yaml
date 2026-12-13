@@ -7,13 +7,13 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./blackbox-exporter.yaml
-  - ./gatus.yaml
-  - ./grafana.yaml
-  - ./kromgo.yaml
-  - ./kube-prometheus-stack.yaml
-  - ./loki.yaml
-  - ./prom-timer.yaml
-  - ./prometheus-adapter.yaml
-  - ./silence-operator.yaml
-  - ./unpoller.yaml
+  - ../../../../apps/observability/blackbox-exporter/ks.yaml
+  - ../../../../apps/observability/gatus/ks.yaml
+  - ../../../../apps/observability/grafana/ks.yaml
+  - ../../../../apps/observability/kromgo/ks.yaml
+  - ../../../../apps/observability/kube-prometheus-stack/ks.yaml
+  - ../../../../apps/observability/loki/ks.yaml
+  - ../../../../apps/observability/prom-timer/ks.yaml
+  - ../../../../apps/observability/prometheus-adapter/ks.yaml
+  - ../../../../apps/observability/silence-operator/ks.yaml
+  - ../../../../apps/observability/unpoller/ks.yaml

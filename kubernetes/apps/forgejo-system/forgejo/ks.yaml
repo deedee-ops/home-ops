@@ -40,7 +40,7 @@ spec:
   postBuild:
     substitute:
       APP: forgejo
-      CLUSTER_NAME: deedee
+      CLUSTER_NAME: "${CLUSTER}"
       KOPIUR_CAPACITY: 50Gi
       KOPIUR_CACHE_CAPACITY: 25Gi
   prune: true

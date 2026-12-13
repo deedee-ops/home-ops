@@ -27,7 +27,7 @@ spec:
       namespace: kube-system
   interval: 1h
   patches: []
-  path: ./kubernetes/clusters/leelee/apps/kube-system/cilium
+  path: ./kubernetes/clusters/${CLUSTER}/apps/kube-system/cilium
   prune: true
   sourceRef:
     kind: GitRepository

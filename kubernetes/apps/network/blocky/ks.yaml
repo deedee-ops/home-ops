@@ -3,21 +3,15 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: ps3netsrv
+  name: blocky
 spec:
-  components:
-    - ../../../components/nfs-scaler
   interval: 1h
   patches: []
-  path: ./kubernetes/apps/gaming/ps3netsrv
-  postBuild:
-    substitute:
-      APP: ps3netsrv
-      LB_IP: 192.168.42.37
-      NFS_VOLUME: tank
+  path: ./kubernetes/apps/network/blocky
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: gaming
+  targetNamespace: network
+  wait: false

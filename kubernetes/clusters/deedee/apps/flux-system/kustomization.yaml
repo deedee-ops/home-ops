@@ -7,4 +7,4 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./flux.yaml
+  - ../../../../apps/flux-system/flux/ks.yaml

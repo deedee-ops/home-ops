@@ -7,4 +7,4 @@ components:
   - ../../../../components/namespace
 resources:
   - ./_namespace.yaml
-  - ./dufs-schemas.yaml
+  - ../../../../apps/forgejo-system/dufs-schemas/ks.yaml
