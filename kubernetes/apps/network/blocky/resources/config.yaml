@@ -10,7 +10,7 @@ upstreams:
   init:
     strategy: fast
   strategy: parallel_best
-  timeout: 2s
+  timeout: 1s
   groups:
     default:
       - https://9.9.9.9/dns-query#dns.quad9.net
@@ -34,6 +34,10 @@ customDNS:
   mapping:
     healthcheck.blocky: 127.0.0.1
     manuals.playstation.net: ${LB_INTERNAL_IP}
+
+filtering:
+  queryTypes:
+    - AAAA
 
 blocking:
   denylists:

@@ -6,7 +6,7 @@ services:
       VTH_IP: vth.internal
       VTH_PASSWORD: "${VTH_PASSWORD}"
       VTH_STATIONS: "101 104 105"
-    image: registry.ajgon.casa/home/cameras:latest@sha256:6fb52e1d5bd2477679d6874168b33affb701ec1d1e13c2d66932ab5cf8b3b0d6
+    image: registry.ajgon.casa/home/cameras:latest@sha256:aeb54d886dac98a308c3da044a4aa76924bfb6084d2d509e9a4b01d392c235a9
     container_name: cameras
     restart: unless-stopped
     ports:

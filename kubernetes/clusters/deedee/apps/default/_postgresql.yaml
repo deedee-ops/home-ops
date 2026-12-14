@@ -14,11 +14,6 @@ spec:
       namespace: database
     - name: rook-ceph-cluster
       namespace: rook-ceph
-  healthChecks:
-    - apiVersion: postgresql.cnpg.io/v1
-      kind: Cluster
-      namespace: default
-      name: default-db
   healthCheckExprs:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Cluster

@@ -58,5 +58,21 @@
       matchPackageNames: ["docker.io/gotenberg/gotenberg"],
       allowedVersions: "<9",
     },
+    {
+      description: "mitmproxy coredns sidecar follows the coredns chart's appVersion, not its own releases",
+      matchDatasources: ["docker"],
+      matchFileNames: ["kubernetes/apps/default/mitmproxy/helmrelease.yaml"],
+      matchDepNames: ["mirror.gcr.io/coredns/coredns"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      enabled: false,
+    },
+    {
+      description: "coredns chart: keep the mitmproxy coredns sidecar on the chart's appVersion",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/coredns/charts/coredns"],
+      prBodyNotes: [
+        "If this bumps the chart's `appVersion`, set the coredns sidecar in `kubernetes/apps/default/mitmproxy/helmrelease.yaml` to the same version (with digest) in this PR.",
+      ],
+    },
   ],
 }

@@ -32,12 +32,12 @@ storage:
           - "**"
         deleteReferrers: true
         deleteUntagged: true
-        # keep only the most recently pulled tag per repo
+        # keep the most recently pulled tags per repo (charts can run two versions of one image)
         keepTags:
-          - mostRecentlyPulledCount: 1
+          - mostRecentlyPulledCount: 3
         # digest-pinned pulls are stored untagged - keep those in active use
         keepUntagged:
-          mostRecentlyPulledCount: 1
+          mostRecentlyPulledCount: 3
           pulledWithin: 168h
 extensions:
   sync:
@@ -113,3 +113,33 @@ extensions:
         content:
           - prefix: "**"
             destination: /registry.k8s.io
+      - urls:
+          - https://code.forgejo.org
+        onDemand: true
+        stream: true
+        # serve cached manifests locally, only re-check upstream after this long
+        manifestCheckInterval: 24h
+        tlsVerify: true
+        content:
+          - prefix: "**"
+            destination: /code.forgejo.org
+      - urls:
+          - https://data.forgejo.org
+        onDemand: true
+        stream: true
+        # serve cached manifests locally, only re-check upstream after this long
+        manifestCheckInterval: 24h
+        tlsVerify: true
+        content:
+          - prefix: "**"
+            destination: /data.forgejo.org
+      - urls:
+          - https://registry.erwanleboucher.dev
+        onDemand: true
+        stream: true
+        # serve cached manifests locally, only re-check upstream after this long
+        manifestCheckInterval: 24h
+        tlsVerify: true
+        content:
+          - prefix: "**"
+            destination: /registry.erwanleboucher.dev

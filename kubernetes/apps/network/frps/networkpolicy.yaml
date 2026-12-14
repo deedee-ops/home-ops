@@ -13,6 +13,9 @@ specs:
           - matchLabels:
               io.kubernetes.pod.namespace: network
               gateway.envoyproxy.io/owning-gateway-name: envoy-external
+          - matchLabels:
+              io.kubernetes.pod.namespace: network
+              gateway.envoyproxy.io/owning-gateway-name: envoy-internal
         toPorts:
           - ports:
               - port: "8080"

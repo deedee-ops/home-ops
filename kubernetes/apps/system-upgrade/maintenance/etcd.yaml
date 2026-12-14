@@ -27,7 +27,7 @@ spec:
                 - etcd
                 - defrag
                 - -n
-                - blossom
+                - 192.168.42.21
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -71,7 +71,7 @@ spec:
                 - etcd
                 - defrag
                 - -n
-                - bubbles
+                - 192.168.42.22
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -115,7 +115,7 @@ spec:
                 - etcd
                 - defrag
                 - -n
-                - buttercup
+                - 192.168.42.23
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

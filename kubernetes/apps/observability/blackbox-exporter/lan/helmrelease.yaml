@@ -76,6 +76,19 @@ spec:
           annotations:
             summary: |-
               The probe targeting {{ $labels.instance }} is currently having connectivity issues
+        # Either the gateway's own WAN pings fail (ISP outage) or the cluster cannot reach the Internet by IP.
+        # Alertmanager inhibits the Internet-dependent alerts while this fires.
+        - alert: InternetDown
+          expr: |-
+            max(probe_success{job="internet_probe"}) == 0
+            or
+            max(unpoller_device_wan_monitor_availability_percent{monitor_type="icmp"}) < 50
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: |-
+              No Internet: gateway WAN monitors or the cluster's direct probes to 1.1.1.1/9.9.9.9 fail
         # Network app heap leak → back-to-back full GCs → API latency climbs from ~70ms
         # to tens of seconds; external-dns-unifi crashloops once it passes ~15s.
         - alert: UnifiNetworkApiSlow

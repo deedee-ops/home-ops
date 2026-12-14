@@ -47,6 +47,7 @@ spec:
             drop:
               - ALL
     extraArgs:
+      - --gateway-name=envoy-internal
       - --min-ttl=5m
       - --webhook-provider-read-timeout=60s
     triggerLoopOnEvent: true

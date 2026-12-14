@@ -31,3 +31,10 @@ specs:
         toPorts:
           - ports:
               - port: "443"
+      - toCIDRSet:
+          - cidr: 1.1.1.1/32
+          - cidr: 9.9.9.9/32
+        toPorts:
+          - ports:
+              - port: "443"
+                protocol: TCP

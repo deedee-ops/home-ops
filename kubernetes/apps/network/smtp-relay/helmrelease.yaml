@@ -12,6 +12,7 @@ spec:
   values:
     controllers:
       main:
+        type: statefulset
         annotations:
           reloader.stakater.com/auto: "true"
         replicas: 2
@@ -50,6 +51,15 @@ spec:
                 memory: 32Mi
               limits:
                 memory: 64Mi
+        statefulset:
+          volumeClaimTemplates:
+            - name: state
+              storageClass: ceph-block
+              accessMode: ReadWriteOnce
+              size: 1Gi
+              advancedMounts:
+                app:
+                  - path: /cache/state
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -57,6 +67,8 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
     service:

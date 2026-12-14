@@ -189,6 +189,8 @@ hostDNS:
   enabled: true
   forwardKubeDNSToHost: false
   resolveMemberNames: true
+searchDomains:
+  domains: []
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
@@ -280,7 +282,6 @@ endpoints:
     # {% if m.overridePath | default(false) %}
     overridePath: true
     # {% endif %}
-skipFallback: true
 ---
 # {% endfor %}
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json

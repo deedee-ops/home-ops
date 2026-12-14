@@ -14,4 +14,4 @@ spec:
     name: flux-system
     namespace: flux-system
   targetNamespace: system-upgrade
-  wait: true
+  wait: false
