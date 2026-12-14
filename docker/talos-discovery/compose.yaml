@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
+services:
+  talos-discovery:
+    image: ghcr.io/siderolabs/discovery-service:v1.1.4@sha256:fea20481e880be858e2695bb913f102b34c099f2d1c66bcbcc1c62989201e36e
+    container_name: talos-discovery
+    restart: unless-stopped
+    user: 1000:1000
+    # stateless: nodes republish their data on every reconnect, so no snapshots (and no volume)
+    command:
+      - --snapshots-enabled=false
+      - --landing-addr=
+    networks:
+      - internal
+    labels:
+      traefik.enable: "true"
+      traefik.http.services.talos-discovery.loadbalancer.server.port: "3000"
+      traefik.http.services.talos-discovery.loadbalancer.server.scheme: h2c
+      traefik.http.routers.talos-discovery.entrypoints: https
+      # shares talos.${ROOT_DOMAIN} with talos-factory: gRPC calls all live under this prefix,
+      # and the longer rule wins over the factory's Host-only rule
+      traefik.http.routers.talos-discovery.rule: >-
+        Host(`talos.${ROOT_DOMAIN}`) && PathPrefix(`/sidero.discovery.server.Cluster/`)
+      traefik.http.routers.talos-discovery.service: talos-discovery
+      traefik.http.routers.talos-discovery.tls: true
+      traefik.http.routers.talos-discovery.tls.certresolver: openbao-ecdsa
+      traefik.http.routers.talos-discovery.tls.domains[0].main: 'talos.${ROOT_DOMAIN}'
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+networks:
+  internal:
+    name: internal
+    external: true

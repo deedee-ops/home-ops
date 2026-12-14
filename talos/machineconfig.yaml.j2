@@ -322,7 +322,7 @@ rules:
 apiVersion: v1alpha1
 kind: DiscoveryServiceConfig
 name: default
-endpoint: https://discovery.talos.dev/
+endpoint: '{{ discoveryEndpoint | default("https://discovery.talos.dev/") }}'
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
