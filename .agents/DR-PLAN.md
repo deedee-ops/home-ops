@@ -1,16 +1,46 @@
 # DR-PLAN: air-gapped disaster recovery (agent notes)
 
 Audience: Claude only. Terse by design. Verify every "FACT" again before acting (written 2026-10-10, updated
-2026-10-11 after the towonel -> tailscale migration, 2026-12-13 after the bootstrap rewrite; may be stale).
+2026-10-11 after the towonel -> tailscale migration, 2026-12-13 after the bootstrap rewrite, 2026-12-14 after the
+offline-readiness rollout; may be stale).
+
+## OPEN AIRGAP ISSUES (start here; tabled 2026-12-14)
+
+Answer to "what airgap issues are left in DR-PLAN?". Everything below is open; details in section 3 (tasks) and
+6 (questions). All on hold per D5 (no DR work before the user's own full DR from scratch) - list, don't start.
+
+| ID | prio | issue | stage |
+| --- | --- | --- | --- |
+| T2 | MUST | NAS docker stacks pull straight from the internet, not through zot-cache | S5 |
+| T12 | MUST | Arcane can't redeploy NAS stacks offline (OIDC via in-cluster Pocket ID, GitOps remote?) | S5-S6 |
+| T13 | MUST | TrueNAS config (datasets, NFS, apps, ix-arcane, UPS, SSH, LB host-route boot script) has no backup | S1 |
+| T14 | MUST | bootstrap toolchain (devenv via ncps) only works for nix paths already cached | S0 |
+| T1 | MUST | offline archives of zot/garage/alpine images (zot can't serve itself) | S3 |
+| T6 | MUST | PXE kernel + installer come from talos-factory (live builds need ghcr.io) | S7-S8 |
+| T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | S9-S11 |
+| T5 | MUST | Flux syncs from GitHub; needs a local source (OCI artifact) | S10 |
+| T15 | SHOULD | no local time source: fresh offline cluster runs on RTC, Ceph clock skew | S7+ |
+| T16 | SHOULD | UniFi static DNS records + gateway config: only in the UniFi backup | S1+ |
+| T7 | MUST | one-off cache warm right before a DR / rehearsal (method in T7) | before |
+| T9 | SHOULD | real offline DR drill (only the running-cluster outage was tested) | - |
+| T10 | COULD | LE cert offline (mostly moot, LAN on envoy-internal) | S11 |
+| T11 | MUST | human runbook, last | - |
+| T17 | COULD | running cluster (not DR): source-controller restart during an outage loses all artifacts | - |
+
+Open questions: Q2 (Arcane git remote), Q4 (T5 A/B), Q5 (local borg copy), Q6 (TrueNAS config export), Q7
+(Arcane local admin). Done: T3, T8 (2026-12-14). Unavoidable internet: section 5.
 
 ## 0. Goal / scope
 
 - GOAL: rebuild whole homelab (NAS + k8s cluster `deedee`) from scratch with zero or minimal internet.
 - ASSUME: all backups survive: borg (`/mnt/fast/docker`, `/mnt/fast/backups`, tank), kopiur PVC backups, garage data
   (`DATA_S3_DIR`), zot dirs (`${DATA_DOCKER_DIR}/zot/*`), openbao data.
-- NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED).
-- STATUS: nothing below implemented yet. On hold until the user's full DR from scratch (D5). Ask user before
-  starting any task.
+- NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED). Done
+  separately 2026-12-14 (offline-readiness: nodes, NAS and gateway DNS cut off, running cluster survived; notes
+  in claude-meta `done/home-ops--offline-readiness.md`).
+- STATUS: see OPEN AIRGAP ISSUES at the top. Mostly not implemented. Done as part of offline-readiness
+  (2026-12-14, user-approved): T3, T8, a one-off cache warm (T7, D6). The rest is on hold until the user's full
+  DR from scratch (D5). Ask user before starting any task.
 
 ## 1. Current state (FACTS, verified 2026-10-10, rechecked 2026-12-13)
 
@@ -27,17 +57,27 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   keep every tag.
 - `zot-cache`: NAS port `5010`, anonymous read-only (accessControl, no users; push/delete 401). Local storage on
   dataset `fast/cache/oci` (no snapshots, no backup, refquota 100G; since 2026-12, was S3 bucket `zot` rootdir
-  `/cache`). on-demand sync, 7 upstreams,
+  `/cache`). on-demand sync, 10 upstreams (docker.io, codeberg.org, code.forgejo.org, data.forgejo.org, ghcr.io,
+  gsoci.azurecr.io, mirror.gcr.io, quay.io, registry.erwanleboucher.dev, registry.k8s.io),
   `content: prefix "**" destination /<host>`. `http.compat: [docker2s2]` required. No `sync.downloadDir`
   (only needed with remote storage; staging lives in the repo dirs).
-- cache retention (current): keepTags `mostRecentlyPulledCount: 1`; keepUntagged `mostRecentlyPulledCount: 1` +
+- cache retention (current, T8): keepTags `mostRecentlyPulledCount: 3`; keepUntagged `mostRecentlyPulledCount: 3` +
   `pulledWithin: 168h`; retention delay 24h; gcInterval 24h, gcDelay 1h.
 - Both zot instances use local storage now: dedupe = hardlinks, `cache.db` is rebuildable. `meta.db` (registry)
   holds users' API keys (CI, talos-factory push): on loss re-create them in the UI and update the CI and
   talos-factory secrets.
 - `${DATA_DOCKER_DIR}/zot/secret` is backed up; `/mnt/fast/registry` is not (rebuild images from their recipes).
 - Talos mirrors (`talos/deedee/cluster.yaml` `registryMirrors`, rendered by `talos/machineconfig.yaml.j2`):
-  7x `RegistryMirrorConfig` `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, `skipFallback: true`.
+  10x `RegistryMirrorConfig` `url: http://nas-k8s.internal:5010/v2/<host>`, `overridePath: true`, NO `skipFallback`
+  (removed 2026-12-14, see next bullet).
+- Node pull chain (since 2026-12-14): Spegel -> zot-cache -> upstream. Spegel (`kube-system/spegel` HelmRelease +
+  `bootstrap/helmfile.d/values/spegel.yaml`) runs `prependExisting: true` with explicit `mirroredRegistries` (the
+  10 above + registry.ajgon.casa). Before that zot-cache got NO node traffic at all: Spegel moved the Talos
+  hosts.toml files to `_backup` and wrote only `_default`, and with `skipFallback: true` Talos writes the mirror as
+  root `server =` (no `[host]` table), which Spegel cannot prepend to. Until Spegel runs (bootstrap), the Talos
+  config alone sends pulls to zot-cache. Check: Spegel `configuration` init log says "prepending to existing
+  containerd mirror configuration" per registry. Gotcha in section 7.
+- First full warm 2026-12-14 (T7 method): 164/164 mirrored running images fully cached, 162 repos.
 - talos-factory pushes to `zot-registry:5000` using `DOCKER_CONFIG=/docker` written by `talos-factory-secrets`
   (env `REGISTRY_USERNAME`, `REGISTRY_API_KEY`). Core artifacts still pulled direct from ghcr.io (user decision,
   see 8.D2).
@@ -58,14 +98,16 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   metaDB pull stats only exist when retention/search/auth enabled.
 - legacy cosign `.sig` tags re-sync every periodic pass (bug: compares tag-name digest vs sig digest). Harmless noise.
 - docker hub upstream: `https://registry-1.docker.io`; containerd adds `library/` itself.
+- miss with upstream unreachable (2026-12-14 offline test): stream sync hangs ~40s, then HTTP 500. Offline, only
+  cached content is usable.
 - KNOWN ISSUE K1 (observed 2026-10-10 15:00Z): COLD PULL TIMEOUT. On-demand sync is synchronous: zot answers the child
   manifest GET only after the full image is downloaded to `downloadDir` AND pushed to S3. Large images exceed
   containerd "timeout awaiting response headers" -> `ErrImagePull` (DeadlineExceeded).
   - example: `ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-24.04@sha256:8b7a25c7...` (amd64 child `sha256:4978da80...`):
     download 15:00:29->15:00:52, S3 push ->15:02:11 (~1m40s); node pulls failed 15:00:59 / 15:01:01; forgejo runner
     task pods deleted by runner (jobs failed).
-  - self-heals: sync completes in background, next pull served from cache. `skipFallback: true` => no upstream
-    fallback. Small images stay under timeout.
+  - self-heals: sync completes in background, next pull served from cache. Was `skipFallback: true` => no upstream
+    fallback (since 2026-12-14 containerd falls back to upstream). Small images stay under timeout.
   - regression vs old distribution proxy (it streamed blobs while caching).
   - NOT fixable via Talos (containerd response-header timeout not exposed in RegistryMirrorConfig).
   - MITIGATED 2026-11-11 (branch `claude/zot-stream-sync`): zot v2.1.23 `stream: true` on every sync registry
@@ -79,24 +121,19 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   - DR impact HIGH: fresh cluster => every pull goes through zot; any image missing from cache = guaranteed first-pull
     failure + backoff. Also measure serving latency of cached images at bootstrap scale (T9).
 
-### 1.3 Inventory (snapshot 2026-12-13; regenerate before implementing)
+### 1.3 Inventory (snapshot 2026-12-14; regenerate before implementing)
 
-- running cluster images: 170 distinct. by registry: ghcr.io 90, docker.io 24 (explicit + implicit), quay.io 23,
-  registry.k8s.io 17, registry.ajgon.casa 9, mirror.gcr.io 3, gsoci.azurecr.io 1, + UNMIRRORED below.
-- UNMIRRORED cluster registries (pull direct -> fail offline; `skipFallback` irrelevant, no mirror at all):
-
-| registry | used by |
-| --- | --- |
-| code.forgejo.org | forgejo-system/forgejo |
-| data.forgejo.org | forgejo-system/runner |
-| registry.erwanleboucher.dev | forgejo-system/runner (runner-k8s-plugin) |
-
-- repos with >1 version running simultaneously: `registry.k8s.io/sig-storage/csi-node-driver-registrar`,
-  `quay.io/prometheus-operator/prometheus-config-reloader`, `mirror.gcr.io/coredns/coredns` (kube-system 1.14.7 +
-  mitmproxy sidecar 1.15.0) -> current retention (keep 1) will evict one of each after 7d unless re-pulled.
-- Flux: 107 HelmReleases, ALL via `OCIRepository` (107 objects; 215 files match `kind: OCIRepository`). URLs by
-  host: ghcr.io 101, quay.io 3, code.forgejo.org 1, gsoci.azurecr.io 1, mirror.gcr.io 1.
-  No HelmRepository, no Bucket. Flux source-controller pulls directly (containerd mirrors DO NOT apply).
+- running cluster images (by imageID): 173 distinct. by registry: ghcr.io 92, docker.io 26 (explicit + implicit),
+  quay.io 23, registry.k8s.io 17, registry.ajgon.casa 9, mirror.gcr.io 2, gsoci.azurecr.io 1, code.forgejo.org 1,
+  data.forgejo.org 1, registry.erwanleboucher.dev 1. All mirrored except registry.ajgon.casa (local, Spegel only).
+- repos with >1 version running simultaneously (e.g. `csi-node-driver-registrar`, `prometheus-config-reloader`):
+  retention keeps 3 per repo (T8). The mitmproxy coredns sidecar is pinned to the coredns chart's appVersion
+  (Renovate rule matches by `matchDepNames`: `registryAliases` rewrites mirror.gcr.io in packageName).
+- Flux: 108 HelmReleases, ALL via `OCIRepository`. URLs by host: ghcr.io 102, quay.io 3, code.forgejo.org 1,
+  gsoci.azurecr.io 1, mirror.gcr.io 1. No HelmRepository, no Bucket. Flux source-controller pulls directly
+  (containerd mirrors DO NOT apply). Offline (2026-12-14): OCIRepositories go not-Ready, HelmReleases stay Ready on
+  the cached chart; Kustomizations use `wait: false` + explicit `healthChecks` where needed, so none hangs on a
+  failing OCIRepository (`wait: true` would). On a fresh cluster there is no cached chart (T4).
 - Flux GitRepository: `https://github.com/deedee-ops/home-ops` (only one).
 - FluxInstance: `distribution.artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0`,
   `distribution.registry: ghcr.io/fluxcd`. source-controller storage = emptyDir.
@@ -120,7 +157,14 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   Per-cluster substitutes in `kubernetes/clusters/<cluster>/bootstrap/entrypoint.yaml`: `NAS_IP`, `CEPH_CIDR`,
   `VAULT_HOST`, `VPS_IP`, `ROOT_DOMAIN`, `CA_BUNDLE`.
 - ClusterIssuers: `openbao` (local vault), `letsencrypt-production` (ACME, internet). LE used by
-  `kubernetes/apps/network/envoy-gateway/certificate.yaml` (+ clusterissuer file).
+  `kubernetes/apps/network/envoy-gateway/certificate.yaml` (+ clusterissuer file), envoy-external only. Every route
+  used on the LAN is on envoy-internal (openbao cert); public apps used on the LAN attach to both gateways
+  (2026-12-14). external-dns-unifi reads only envoy-internal, external-dns-cloudflare only envoy-external.
+- Talos discovery (since 2026-12-14): self-hosted `docker/talos-discovery` (siderolabs discovery-service, stateless,
+  no volume) behind traefik-nas at `talos.ajgon.casa`, path prefix `/sidero.discovery.server.Cluster/` (shares the
+  host with talos-factory). Set per cluster by `discoveryEndpoint` in `talos/<c>/cluster.yaml`; the template default
+  is `https://discovery.talos.dev/` (internet). Without it nodes still form etcd/k8s; KubePrism loses peer
+  endpoints.
 - Talos boot: matchbox profile -> `docker/matchbox/config/assets/talos-nuc-12.ipxe` L39
   `kernel https://talos.ajgon.casa/pxe/<schematic>/v1.14.8/metal-amd64-secureboot` (FACTORY DEPENDENCY).
   installer: `talos/machineconfig.yaml.j2` `installer.image`
@@ -134,7 +178,8 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
   PXE/installer offline when version listing fails? -> must test (task T6).
 - tuppr (`kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml`) sets only `spec.talos.version`
   (renovate `custom.talos-factory`); the installer ref it upgrades to comes from the factory (check how, T6).
-- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory, socket-proxy,
+- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory, discovery-service,
+  socket-proxy,
   traefik-to-unifi, tailscale, hf-mirror), docker.io implicit (alpine, docker, python, garage-ui),
   quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik), registry.gitlab.com (tftpd),
   registry.${ROOT_DOMAIN} (cameras).
@@ -181,13 +226,14 @@ Audience: Claude only. Terse by design. Verify every "FACT" again before acting 
 ## 2. Target DR bootstrap chain
 
 ```text
-S1 NAS OS install (TrueNAS media)                         [internet or local ISO]
+S0 bootstrap machine: devenv toolchain available offline [T14]
+S1 NAS OS install (TrueNAS media)                         [internet or local ISO]; restore TrueNAS config [T13]
 S2 restore borg -> /mnt/fast/docker (openbao, garage meta...), garage data; rebuild registry images
 S3 docker load bootstrap images (garage, zot, alpine)     [T1]
 S4 start zot (registry+cache, no garage dependency)      [no internet]
-S5 start remaining NAS stacks via localhost:5010          [T2]
-S6 openbao unseal, traefik-nas, matchbox, talos-factory
-S7 PXE boot nodes: kernel from matchbox static assets     [T6]
+S5 start remaining NAS stacks via localhost:5010          [T2]; without Arcane GitOps/OIDC [T12]
+S6 openbao unseal, traefik-nas, matchbox, talos-factory, talos-discovery
+S7 PXE boot nodes: kernel from matchbox static assets     [T6]; clocks without NTP [T15]
 S8 talos apply; installer from registry.ajgon.casa        [T6]; core images via mirrors [T3]
 S9 bootstrap helmfile charts via zot-cache                [T4a]
 S10 flux-instance: manifests artifact via zot-cache       [T4c]; sync source = local OCI artifact [T5]
@@ -223,8 +269,11 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - accept: `docker compose pull` on NAS hits zot-cache (zot-cache logs show sync), renovate still proposes updates.
 - risks: if zot-cache down, NAS stack updates fail (accepted). Arcane deploy flow unknown (manager location?).
 
-### T3 mirrors for unmirrored cluster registries (MUST)
+### T3 mirrors for unmirrored cluster registries (DONE 2026-12-14)
 
+- DONE for the cluster: code.forgejo.org, data.forgejo.org, registry.erwanleboucher.dev in zot `cache.yaml`, Talos
+  `registryMirrors` and Spegel `mirroredRegistries`, WITHOUT `skipFallback` (1.1). registry.gitlab.com and
+  public.ecr.aws (NAS only) belong to T2. Original plan below.
 - deps: none.
 - what: add to `cache.yaml` sync registries + `talos/<cluster>/cluster.yaml` registryMirrors for:
   code.forgejo.org, data.forgejo.org, registry.erwanleboucher.dev (+ registry.gitlab.com, public.ecr.aws for T2).
@@ -288,7 +337,14 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - accept: node PXE boots + installs with talos-factory stopped.
 - risks: version bumps now need assets refresh step (automate: renovate post-upgrade or just recipe).
 
-### T7 cache warming CronJob (MUST; raised from SHOULD due to K1)
+### T7 cache warming (one-off, D6; was a CronJob MUST)
+
+- D6 (2026-12-14): no periodic job. New versions pass through zot on rollout, retention keeps 3 per repo. Warm
+  once before a DR/rehearsal and after cache loss. Done 2026-12-14: for every running imageID GET the manifest,
+  the `linux/amd64` child and EVERY blob (full GET, body discarded; HEAD does not sync) via
+  `http://nas-k8s.internal:5010/v2/<host>/<repo>/...`, 4 parallel, ~40 min. Big images can time out at 300s on
+  the child manifest (still syncing) and pass on retry. Then a coverage pass (manifest GET + blob HEAD).
+- Original plan below (still valid as the list of what to warm, kopiur mover images included).
 
 - why MUST: K1 (cold pull timeout) breaks first pull of every large uncached image, today and in DR.
 - also warm on change: run warm for new refs right after renovate bumps merge (e.g. CronJob more often, or
@@ -303,7 +359,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - RBAC: list workloads cluster-wide (read-only ClusterRole).
 - accept: after run, zot-cache catalog contains every running image; spot-check with `crane digest`.
 
-### T8 relax cache retention (SHOULD)
+### T8 relax cache retention (DONE 2026-12-14: keep 3 tags, untagged 3 within 168h; no pulledWithin on tags)
 
 - `docker/zot/config/cache.yaml`: keepTags `mostRecentlyPulledCount: 3` + `pulledWithin: 720h`;
   keepUntagged same. Rationale: NAS+cluster share repos at different versions; multi-version repos (1.3).
@@ -316,12 +372,73 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - test cluster `leelee` (3 QEMU Talos VMs on the claude box, `kubernetes/clusters/leelee`, `talos/leelee`) is the
   rehearsal ground: Flux was all-Ready ~14 min after a full `just bootstrap cluster` from wiped VMs (2026-12-12). NAS is
   firewalled out there, so a drill only needs the zot-cache reachable instead.
-- consider `manifestCheckInterval` only if timings bad (note: in-memory, resets on restart).
+- consider `manifestCheckInterval` only if timings bad (note: in-memory, resets on restart). Every
+  sync registry has `manifestCheckInterval: 24h`.
+- 2026-12-14: offline tests of the RUNNING cluster (phase 1 nodes without internet, phase 2 + NAS, phase 3 gateway
+  DNS dead) passed; not a DR drill (cache was cold then, nothing was pulled). Findings: claude-meta
+  `done/home-ops--offline-readiness.md`.
 
 ### T10 TLS without internet (COULD)
 
 - `letsencrypt-production` cannot issue offline. Options: back up envoy-gateway certificate secret (kopiur/borg?),
   or temporary switch to `openbao` issuer during DR. Document in runbook.
+- Mostly moot since 2026-12-14: LAN traffic uses envoy-internal (openbao); the LE cert only serves the public
+  path (VPS -> envoy-external), which needs internet anyway.
+
+### T12 Arcane offline / bootstrap path (MUST, added 2026-12-14)
+
+- facts: Arcane = TrueNAS app `ix-arcane` (`ghcr.io/getarcaneapp/manager`, v3.3.1 on 2026-12-14), data
+  `/mnt/fast/docker/arcane` -> `/app/data` (in borg: per-stack env/secrets live there, README: "instance specific
+  options are configured directly in Arcane"). Login via Pocket ID OIDC (client `arcane` in
+  `apps/security/pocket-id/clients/`) = in-cluster -> unavailable until S11. GitOps sync remote unknown (Q2; not
+  in its logs): GitHub = internet, Forgejo = in-cluster; both unavailable at S5.
+- what: (a) a local admin / break-glass login for Arcane (Q7); (b) a manual path for S4-S6 stacks (zot, garage,
+  openbao, traefik-nas, matchbox, talos-factory, talos-discovery): `docker compose up` from a local repo clone with
+  the env Arcane holds (export it, or document where it sits in Arcane's DB); (c) the Arcane app itself needs its
+  image (TrueNAS catalog / ghcr.io) -> T1 archive or T2.
+- accept: S4-S6 stacks start on a NAS with no internet and no cluster.
+
+### T13 TrueNAS config backup (MUST, added 2026-12-14)
+
+- gap: S1 = fresh TrueNAS install + borg restore. Nothing in the repo or plan restores the TrueNAS config:
+  pools/datasets + properties (refquota, snapshots), NFS exports for k8s, shares, users, TrueNAS apps (`ix-arcane`),
+  UPS service (NUT client, by hand: `ansible/README.md`), SSH settings ("Allow TCP Port Forwarding"), and the boot
+  script with the LB /32 host routes (1.4, not in git).
+- what: TrueNAS config export (System -> General -> Manage Configuration -> Download, WITH secret seed) on a
+  schedule into a backed-up dir (Q6: does one exist?), and/or document the by-hand settings; put the host-route
+  script in git (docker/ or ansible) so it can't be lost.
+- accept: a reinstalled NAS gets its config back from a backup without the internet.
+
+### T14 bootstrap toolchain offline (MUST, added 2026-12-14)
+
+- gap: talosctl/helmfile/helm/flux/kubectl/just come from devenv (nix). The only substituter on the claude box is
+  `nix.ajgon.casa` (ncps on the NAS), a pull-through of cache.nixos.org: offline only already-cached paths work
+  (2026-12-14 a `nix shell` fetch hung during the outage test). Laptop setup to check the same way.
+- what: keep a GC-rooted, built devenv profile on the bootstrap machine (and/or ensure the devenv closure stays in
+  ncps; ncps eviction is off today), refresh it after `devenv.lock` changes. Verify `devenv shell` works with
+  networking off.
+- accept: `just bootstrap cluster` toolchain starts on a machine with no internet.
+
+### T15 time source offline (SHOULD, added 2026-12-14)
+
+- gap: Talos uses its default `time.cloudflare.com` (NTS); no LAN NTP server found. Fresh offline nodes run on
+  RTC; Ceph `MON_CLOCK_SKEW` at 0.05 s; Talos may wait for time sync at boot (verify). Same risk in long outages.
+- tracked in claude-meta `pending/home-ops--ntp-local-time-source.md` (all findings; user has own ideas).
+
+### T16 UniFi config + static DNS (SHOULD, added 2026-12-14)
+
+- gap: bootstrap needs `nas-k8s.internal`, `bao`/`talos`/`registry`/`s3.ajgon.casa` etc. to resolve: static UniFi
+  records (NAS names by hand; cluster names by external-dns-unifi later). Gateway is not authoritative for unknown
+  local names (forwards upstream). Also the BGP peer config for Cilium and DHCP reservations live only in UniFi.
+- what: confirm UniFi auto-backup exists and is stored off the gateway (local copy, not cloud-only); keep an
+  inventory of static records needed before the cluster runs (unifi-audit baseline has them).
+- accept: replaced gateway restores DNS/BGP/DHCP without the internet.
+
+### T17 running cluster: source-controller restart during an outage (COULD, not DR, added 2026-12-14)
+
+- source-controller storage is emptyDir: a restart during an internet outage loses every artifact (GitRepository,
+  all OCIRepositories) -> nothing reconciles until the internet is back; deployed workloads keep running.
+  Untested in the 2026-12-14 outage tests. Fix candidate = 9.DROPPED (PVC); revisit only if outages matter.
 
 ### T11 runbook (MUST, last)
 
@@ -330,8 +447,9 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ## 4. Priority order
 
-T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
-(T7 first: K1 hurts the running cluster today, not only DR.)
+T13 -> T14 -> T12 -> T1 -> T2 -> T6 -> T4 -> T5 -> T16 -> T15 -> T9 -> T10 -> T11; T7 (one-off warm) right
+before the DR/rehearsal; T17 only if running-cluster outages matter.
+T3, T8 done 2026-12-14. (T7 used to be first because of K1; stream sync mitigates K1, D6 dropped the CronJob.)
 
 ## 5. Unavoidable internet (document, do not solve unless asked)
 
@@ -339,7 +457,7 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
 - TrueNAS install media.
 - LE certs (T10 mitigates).
 - new talos-factory builds (8.D2).
-- app runtime downloads; nix paths not in ncps.
+- app runtime downloads; nix paths not in ncps (T14 for the bootstrap toolchain).
 - Tailscale control plane + DigitalOcean VPS: remote access and public ingress (1.4). Not needed for the LAN
   bootstrap itself.
 
@@ -348,10 +466,13 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
 - Q1: ANSWERED - see VPS stacks in section 1.
 - Q2: PARTLY ANSWERED: Arcane manager = TrueNAS app `ix-arcane` on the NAS, deploys stacks by GitOps sync of
   `docker/<stack>/compose.yaml` from git (logs: `GitOps sync completed ... composePath=docker/...`); NAS only -
-  mandark is ansible-managed. STILL OPEN: which git remote it syncs from -> offline deploy path.
-- Q3: OK to relax cache retention (T8)?
+  mandark is ansible-managed. STILL OPEN: which git remote it syncs from -> offline deploy path (T12; not in
+  its logs, check the Arcane UI GitOps settings).
+- Q3: ANSWERED 2026-12-14 - yes, keep 3 (T8 done).
 - Q4: T5 option A (runbook) or B (CI artifact)?
 - Q5: local offline copy of borg repos acceptable/possible?
+- Q6: is there a TrueNAS config export (with secret seed) anywhere, and where? (T13)
+- Q7: does Arcane have a local admin login besides Pocket ID OIDC? (T12)
 
 ## 7. Gotchas from zot rollout (avoid repeating)
 
@@ -362,6 +483,10 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
   extracted binary `zot verify` (crane export image, path `usr/local/bin/zot-linux-amd64`).
 - sandbox cannot reach `*.ajgon.casa` over HTTPS; docker access = logs/inspect only (read-only socket proxy).
 - markdown/yaml line limit 120 (`.markdownlint.yaml`, `.yamllint`).
+- Talos `CRIConfigController` rewrites `/etc/cri/conf.d/hosts` on every registry config change (apply-node with a
+  mirror change) and DELETES directories it does not own: Spegel's per-registry dirs and `_backup`. Restart the
+  node's Spegel pod right after such an apply. On a fresh boot Spegel starts later, so no action needed.
+- Never set `skipFallback: true` on Talos mirrors while Spegel prepends (1.1): pulls silently bypass zot.
 - keep secrets out of config files: init container pattern (`ncps-secret`, `zot-secrets`, `talos-factory-secrets`).
 - LB IPs (`192.168.42.0/26` pool) are BGP-only (Cilium -> UniFi), nothing answers ARP. Hosts INSIDE
   `192.168.42.0/24` (NAS `bond1` .10, nutpi, nodes) treat them as on-link -> ARP fails -> "no route to host" after
@@ -381,6 +506,9 @@ T7 -> T1 -> T2 -> T3 -> T6 -> T4 -> T5 -> T8 -> T9 -> T10 -> T11.
 - D5 (2026-12-13): no DR prep before the user's own full DR from scratch. The findings from that run decide the
   DR work. Until then, don't do DR tasks, the T4a chart registry prefix, the leelee data-restore drill
   (local S3 + kopiur/CNPG restore), or a `just talos init <cluster>` recipe. Bootstrap work stays pure refactor.
+- D6 (2026-12-14): no periodic zot warm job (T7 one-off only). Different chart image versions are fine.
+- D7 (2026-12-14): Talos mirrors without `skipFallback` (Spegel prepend needs `[host]` tables; with the Internet
+  up a zot problem falls back to upstream instead of failing).
 
 ## 9. Dropped ideas
 

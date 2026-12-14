@@ -87,6 +87,8 @@ spec:
       parentRefs:
         - name: envoy-external
           namespace: network
+        - name: envoy-internal
+          namespace: network
       hostnames:
         - "kromgo.${ROOT_DOMAIN}"
     resources:

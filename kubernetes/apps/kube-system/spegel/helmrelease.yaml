@@ -23,3 +23,16 @@ spec:
     spegel:
       containerdSock: /run/containerd/containerd.sock
       containerdRegistryConfigPath: /etc/cri/conf.d/hosts
+      prependExisting: true
+      mirroredRegistries:
+        - https://code.forgejo.org
+        - https://codeberg.org
+        - https://data.forgejo.org
+        - https://docker.io
+        - https://ghcr.io
+        - https://gsoci.azurecr.io
+        - https://mirror.gcr.io
+        - https://quay.io
+        - https://registry.ajgon.casa
+        - https://registry.erwanleboucher.dev
+        - https://registry.k8s.io

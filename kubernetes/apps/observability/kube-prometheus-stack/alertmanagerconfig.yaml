@@ -44,6 +44,52 @@ spec:
         - name: severity
           value: warning
           matchType: =
+    - sourceMatch:
+        - name: alertname
+          value: InternetDown
+          matchType: =
+      targetMatch:
+        - name: alertname
+          value: "Flux(OCIRepository|GitRepository|HelmRepository|HelmChart).*|FluxInstanceNotReady|ExternalEndpointUnreachable|ExternalDNSStale|VpnProbeFailed|BlockyUpstreamErrors"
+          matchType: =~
+    - sourceMatch:
+        - name: alertname
+          value: InternetDown
+          matchType: =
+      targetMatch:
+        - name: alertname
+          value: "AlertmanagerFailedToSendAlerts|AlertmanagerClusterFailedToSendAlerts"
+          matchType: =~
+        - name: integration
+          value: "webhook"
+          matchType: =
+    - sourceMatch:
+        - name: alertname
+          value: InternetDown
+          matchType: =
+      targetMatch:
+        - name: alertname
+          value: "KubePod.*|KubeContainer.*"
+          matchType: =~
+        - name: pod
+          value: "(external-dns-cloudflare|nitter)-.*"
+          matchType: =~
+    - sourceMatch:
+        - name: alertname
+          value: InternetDown
+          matchType: =
+      targetMatch:
+        - name: deployment
+          value: "external-dns-cloudflare|nitter"
+          matchType: =~
+    - sourceMatch:
+        - name: alertname
+          value: InternetDown
+          matchType: =
+      targetMatch:
+        - name: job_name
+          value: "mail-archive-imapsync-.*"
+          matchType: =~
   receivers:
     - name: "null"
     - name: heartbeat

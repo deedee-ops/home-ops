@@ -21,7 +21,7 @@ jobs:
   main:
     runs-on: default
     environment: production
-    container: ghcr.io/cachix/devenv/devenv:v2.1.2
+    container: ghcr.io/cachix/devenv/devenv:v2.1.2@sha256:383651824e46d75910bd66167b65067056f5c0d381c40c9d926112fe1b963d6b
     steps:
       - name: Checkout
         run: |
