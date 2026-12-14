@@ -7,7 +7,7 @@ metadata:
 spec:
   images:
     - major: 19
-      image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm@sha256:51144e7899b7cc1ab6bee96ad1d55f64700a1f1ffae559ad0f6bb91e808e6a2d
+      image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-bookworm@sha256:c98daa9274fa5da9b4f5d42a424736cd5465838f5bda218f86f3e41a8a90ce3f
       extensions:
         - name: postgis
           image:
