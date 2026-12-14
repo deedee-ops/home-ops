@@ -22,7 +22,7 @@ spec:
           app:
             image: &img
               repository: ghcr.io/n8n-io/n8n
-              tag: stable@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03
+              tag: stable@sha256:3bd82dce51a9d8aa3894e01e885ddfd3bd5684f84b9bb7c5e8eaef052c4a1a88
             env:
               DB_SQLITE_POOL_SIZE: "4"
               DB_SQLITE_VACUUM_ON_STARTUP: "true"
