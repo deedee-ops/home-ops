@@ -50,6 +50,7 @@ in
 
   env = lib.optionalAttrs isDevShell {
     ANSIBLE_USER_PASSWORD = config.secretspec.secrets.ANSIBLE_USER_PASSWORD;
+    ARCANE_API_KEY = config.secretspec.secrets.ARCANE_API_KEY;
     AWS_ACCESS_KEY_ID = config.secretspec.secrets.AWS_ACCESS_KEY_ID;
     AWS_SECRET_ACCESS_KEY = config.secretspec.secrets.AWS_SECRET_ACCESS_KEY;
     TOFU_TFVARS = config.secretspec.secrets.TOFU_TFVARS;

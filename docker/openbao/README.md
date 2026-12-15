@@ -107,3 +107,29 @@ bao write "auth/jwt-$cluster/role/cert-manager" role_type=jwt user_claim=sub bou
   bound_subject=system:serviceaccount:cert-manager:openbao-issuer token_policies="$cluster-cert-manager" \
   token_ttl=15m token_max_ttl=15m
 ```
+
+## Arcane pre-deploy hook
+
+NAS stacks get their env from `deedee/docker/global` + `deedee/docker/<stack>` through Arcane's pre-deploy hook. It logs
+in with the AppRole `nas-arcane`, policy `nas-arcane` (read-only on `deedee/docker/*`). Batch tokens, 5 minutes; the
+secret ID is only accepted from the docker network `internal` that the hook runs on (and the NAS itself, docker-proxy
+connects from the gateway). The credentials sit in `/mnt/fast/docker/arcane/secrets/bao-approle/` (in borg), owned by
+the hook's uid `100:1000`.
+
+```bash
+nas=ajgon@nas-k8s.internal
+d=/mnt/fast/docker/arcane/secrets/bao-approle
+bao auth list | grep -q '^approle/' || bao auth enable approle
+bao policy write nas-arcane docker/openbao/policies/nas-arcane.hcl
+bao write auth/approle/role/nas-arcane token_type=batch token_policies=nas-arcane token_ttl=5m token_max_ttl=10m \
+  secret_id_bound_cidrs=172.16.4.0/24,fdd0:0:0:4::/64 token_bound_cidrs=172.16.4.0/24,fdd0:0:0:4::/64
+t=$(ssh "$nas" 'mktemp -d -p /dev/shm')
+bao read -field=role_id auth/approle/role/nas-arcane/role-id | ssh "$nas" "umask 077; cat > $t/role-id"
+bao write -f -field=secret_id auth/approle/role/nas-arcane/secret-id | ssh "$nas" "umask 077; cat > $t/secret-id"
+ssh -t "$nas" "sudo sh -c 'install -d -m 0500 -o 100 -g 1000 $d && install -m 0400 -o 100 -g 1000 $t/* $d'; rm -rf $t"
+```
+
+Rotating the secret ID: write a new one the same way, then destroy the old one (`bao list
+auth/approle/role/nas-arcane/secret-id` lists accessors, `bao write
+auth/approle/role/nas-arcane/secret-id-accessor/destroy secret_id_accessor=<accessor>`). If `internal` is recreated
+with other subnets, update both CIDR lists on the role (and the secret ID's: write a new one).

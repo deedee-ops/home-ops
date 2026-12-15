@@ -2,45 +2,78 @@
 
 Audience: Claude only. Terse by design. Verify every "FACT" again before acting (written 2026-10-10, updated
 2026-10-11 after the towonel -> tailscale migration, 2026-12-13 after the bootstrap rewrite, 2026-12-14 after the
-offline-readiness rollout; may be stale).
+offline-readiness rollout, 2026-12-15 two DR scenarios + Arcane compose; may be stale).
 
-## OPEN AIRGAP ISSUES (start here; tabled 2026-12-14)
+## OPEN AIRGAP ISSUES (start here; tabled 2026-12-14, reworked 2026-12-15)
 
 Answer to "what airgap issues are left in DR-PLAN?". Everything below is open; details in section 3 (tasks) and
-6 (questions). All on hold per D5 (no DR work before the user's own full DR from scratch) - list, don't start.
+6 (questions). Scenario column: A = no internet, pools survive; B = fire, internet (section 0). Stages: section 2.
+Work goes one task at a time, each started only after the user says so (D5 superseded, D8).
 
-| ID | prio | issue | stage |
-| --- | --- | --- | --- |
-| T2 | MUST | NAS docker stacks pull straight from the internet, not through zot-cache | S5 |
-| T12 | MUST | Arcane can't redeploy NAS stacks offline (OIDC via in-cluster Pocket ID, GitOps remote?) | S5-S6 |
-| T13 | MUST | TrueNAS config (datasets, NFS, apps, ix-arcane, UPS, SSH, LB host-route boot script) has no backup | S1 |
-| T14 | MUST | bootstrap toolchain (devenv via ncps) only works for nix paths already cached | S0 |
-| T1 | MUST | offline archives of zot/garage/alpine images (zot can't serve itself) | S3 |
-| T6 | MUST | PXE kernel + installer come from talos-factory (live builds need ghcr.io) | S7-S8 |
-| T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | S9-S11 |
-| T5 | MUST | Flux syncs from GitHub; needs a local source (OCI artifact) | S10 |
-| T15 | SHOULD | no local time source: fresh offline cluster runs on RTC, Ceph clock skew | S7+ |
-| T16 | SHOULD | UniFi static DNS records + gateway config: only in the UniFi backup | S1+ |
-| T7 | MUST | one-off cache warm right before a DR / rehearsal (method in T7) | before |
-| T9 | SHOULD | real offline DR drill (only the running-cluster outage was tested) | - |
-| T10 | COULD | LE cert offline (mostly moot, LAN on envoy-internal) | S11 |
-| T11 | MUST | human runbook, last | - |
-| T17 | COULD | running cluster (not DR): source-controller restart during an outage loses all artifacts | - |
+| ID | prio | issue | scen | stage |
+| --- | --- | --- | --- | --- |
+| T13 | MUST | TrueNAS config restore onto new hardware untested (NIC names, pool GUIDs) | A+B | A2/B2 |
+| T20 | MUST | off-site kit (ISOs, config backups, bundles, seeds): list in `DR-OFFSITE.md`, nothing prepared | A+B | A0/B0 |
+| T19 | SHOULD | latest UniFi + TrueNAS config backups only on the NAS: copy them to liadtop | A | A1-A2 |
+| T14 | MUST | bootstrap toolchain on liadtop: devenv offline (A), cache.nixos.org until ncps is back (B) | A+B | A0/B0 |
+| T18 | MUST | git mirror on the NAS for Flux + Arcane (GitHub unreachable in A) | A | S5, S10 |
+| T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
+| T2 | MUST | NAS docker stacks pull straight from the internet, not through zot-cache | A | S5 |
+| T6 | MUST | PXE kernel + installer come from talos-factory (live builds need ghcr.io) | A | S7-S8 |
+| T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
+| T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
+| T23 | MUST | garage from scratch: layout, buckets, keys + grants are not in git; mirrors need re-upload | B | B2 |
+| T16 | SHOULD | UniFi console backup onto new/wiped gear: cross-model restore + offline setup untested | A+B | A1/B1 |
+| T21 | MUST | new-hardware checklist per node / NAS / UniFi device (MACs, NIC names, disks) | B | B0-S7 |
+| T15 | SHOULD | no local time source: fresh offline cluster runs on RTC, Ceph clock skew | A | S7+ |
+| T7 | MUST | one-off cache warm right before a DR / rehearsal (method in T7) | A | before |
+| T9 | SHOULD | drills: offline DR on leelee, TrueNAS VM config restore, UniFi `.unf` restore | A+B | - |
+| T10 | COULD | LE cert offline (mostly moot, LAN on envoy-internal) | A | S11 |
+| T11 | MUST | human runbook, last | A+B | - |
+| T17 | COULD | running cluster (not DR): source-controller restart during an outage loses all artifacts | - | - |
 
-Open questions: Q2 (Arcane git remote), Q4 (T5 A/B), Q5 (local borg copy), Q6 (TrueNAS config export), Q7
-(Arcane local admin). Done: T3, T8 (2026-12-14). Unavoidable internet: section 5.
+Open questions: none (Q7-Q10 answered 2026-12-15). Done: T3, T8 (2026-12-14), T12, T22 (2026-12-15). Unavoidable
+internet: section 5.
 
 ## 0. Goal / scope
 
-- GOAL: rebuild whole homelab (NAS + k8s cluster `deedee`) from scratch with zero or minimal internet.
-- ASSUME: all backups survive: borg (`/mnt/fast/docker`, `/mnt/fast/backups`, tank), kopiur PVC backups, garage data
-  (`DATA_S3_DIR`), zot dirs (`${DATA_DOCKER_DIR}/zot/*`), openbao data.
+- GOAL (user, 2026-12-15): rebuild the whole homelab (NAS + cluster `deedee`) in two DR scenarios, planned as
+  one: each scenario has its own entry path (A0-A3, B0-B3) and both meet at the shared chain S4+ (section 2).
+  - A "no internet": everything is wiped (TrueNAS boot disk, Docker, nodes, maybe the UniFi config) EXCEPT the
+    pools `fast` and `tank`, which survive complete (incl. `fast/cache/oci`, `fast/registry`, garage data,
+    `/mnt/fast/docker`, `/mnt/fast/backups`). No internet until the end.
+  - B "fire": nothing on site survives, internet works. All hardware is replaced: UniFi again (maybe newer models:
+    10G switch, Dream gateway), TrueNAS NAS and nodes with new CPUs/NICs/disks. State comes from borg (BorgBase) and
+    KeePassXC. Same architecture: pools `fast` + `tank`, same VLANs, same IPs.
+  - out of scope: nothing survives AND no internet (unrecoverable). Pools survive WITH internet = subset of both.
+- what comes back from where:
+
+| item | A | B |
+| --- | --- | --- |
+| TrueNAS config (`deedee/scripts` cron -> `/mnt/fast/backups/truenas`) | fast; liadtop copy (T19) | borg |
+| UniFi `.unifi` + `.unf` (`deedee/scripts` cron -> `/mnt/fast/backups/unifi`) | fast; liadtop copy (T19) | borg |
+| `/mnt/fast/docker` (openbao, Arcane incl. secrets, tailscale state...) | fast | borg |
+| zot-registry images (`fast/registry`, in-house builds) | fast | lost; rebuilt by Forgejo CI after S11 |
+| zot-cache (`fast/cache/oci`), ncps | fast | lost; refill from upstream |
+| garage (`DATA_S3_DIR`: meta + data, not in borg) | fast | empty garage (T23) + `backup-homelab-archive`, `states` from `/mnt/fast/backups/s3` |
+| PVCs (kopiur) | kopiur repos on garage | `backup-homelab-archive` (rebuildable caches are not backed up) |
+| CNPG DBs | barman (`databases` bucket on garage) | pg_dump SQL only (D14), manual restore |
+| `tank` | complete | borg, restored LAST (D14) |
+| repos | liadtop clone, kit bundles | GitHub: home-ops, nixlab mirror; Forgejo repos return with its PVC |
+
+- bootstrap machine = liadtop (D9). In B rebuilt from nixlab (GitHub mirror `deedee-ops/nixlab`): nixos-anywhere,
+  then `nix run .#secrets -- push liadtop`; every host decrypts with its own age key (`<host>/ageKey` in KeePassXC;
+  only host `work` still uses its SSH host key, also in KeePassXC). nixlab `nix-settings.nix` lists ONLY
+  `nix.ajgon.casa` (mkForce): until ncps is back pass `--option substituters https://cache.nixos.org --option
+  trusted-public-keys cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=` (T14).
+- secrets: KeePassXC holds every DR secret and is always available (several clouds + pendrives). Checklist in
+  `DR-OFFSITE.md`.
+- the borg repo with private data (~400G) is not part of this plan.
 - NON-GOAL: keeping a running cluster alive during an internet outage (different problem; see 9.DROPPED). Done
   separately 2026-12-14 (offline-readiness: nodes, NAS and gateway DNS cut off, running cluster survived; notes
   in claude-meta `done/home-ops--offline-readiness.md`).
-- STATUS: see OPEN AIRGAP ISSUES at the top. Mostly not implemented. Done as part of offline-readiness
-  (2026-12-14, user-approved): T3, T8, a one-off cache warm (T7, D6). The rest is on hold until the user's full
-  DR from scratch (D5). Ask user before starting any task.
+- STATUS: see OPEN AIRGAP ISSUES at the top. Done: T3, T8, a one-off cache warm (T7, D6) on 2026-12-14; Arcane
+  compose + secrets in OpenBao (T12, D12) on 2026-12-15. Ask user before starting any task.
 
 ## 1. Current state (FACTS, verified 2026-10-10, rechecked 2026-12-13)
 
@@ -178,11 +211,10 @@ Open questions: Q2 (Arcane git remote), Q4 (T5 A/B), Q5 (local borg copy), Q6 (T
   PXE/installer offline when version listing fails? -> must test (task T6).
 - tuppr (`kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml`) sets only `spec.talos.version`
   (renovate `custom.talos-factory`); the installer ref it upgrades to comes from the factory (check how, T6).
-- NAS compose images (non-zot, non-garage): ghcr.io (borgmatic, ncps, openbao, image-factory, discovery-service,
-  socket-proxy,
-  traefik-to-unifi, tailscale, hf-mirror), docker.io implicit (alpine, docker, python, garage-ui),
-  quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik), registry.gitlab.com (tftpd),
-  registry.${ROOT_DOMAIN} (cameras).
+- NAS compose images (non-zot, non-garage): ghcr.io (arcane manager, borgmatic, ncps, openbao, image-factory,
+  discovery-service, socket-proxy, traefik-to-unifi, tailscale, hf-mirror), docker.io implicit (alpine, docker,
+  python, garage-ui), quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik),
+  registry.gitlab.com (tftpd), registry.${ROOT_DOMAIN} (cameras).
 - NAS docker daemon: `Mirrors: null`, insecure CIDRs `127.0.0.0/8`, `::1/128` => `localhost:5010` works over http
   with NO daemon change. Only docker.io supports daemon `registry-mirrors`.
 - VPS (mandark) stacks: `traefik-vps`, `rustdesk`, both deployed by ansible (`docker_compose_stacks`).
@@ -203,8 +235,10 @@ Open questions: Q2 (Arcane git remote), Q4 (T5 A/B), Q5 (local borg copy), Q6 (T
   offline (KeePassXC + offline copy).
 - NAS: `docker/tailscale` (host network) = subnet router `192.168.42.0/24`, `192.168.2.0/24` + exit node,
   `tag:router`. State `/mnt/fast/docker/tailscale` IS in borg -> restored NAS keeps its identity, no new key needed.
-- NAS host routes (TrueNAS boot script, NOT in git): `ip route replace 192.168.42.{20,30,31,35,53,69}/32 via
-  192.168.2.1` (2026-12-13; `.36` frps and `.37` gaming left out on purpose).
+- NAS host routes: `ip route replace 192.168.42.{20,30,31,35,53,69}/32 via 192.168.2.1` (2026-12-13; `.36` frps
+  and `.37` gaming left out on purpose). Since 2026-12-15 a Post Init script from Forgejo `deedee/scripts`
+  (`truenas/routes`, IPs in `ROUTE_IPS` of `/mnt/fast/backups/secrets/truenas-routes.env`); until the user
+  switches the Post Init command, still the old one-liner in the TrueNAS config.
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
 - mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000, ssh
   only over the tailnet: day-zero run against the public IP, later runs from a tailnet device with `-e
@@ -223,22 +257,58 @@ Open questions: Q2 (Arcane git remote), Q4 (T5 A/B), Q5 (local borg copy), Q6 (T
 - rebuild order (with internet): tofu apply -> restore NAS (tailscale state from borg) + boot routes -> ansible on
   mandark (signed key in vault) -> cluster. Full mandark rebuild steps: `ansible/README.md` (tailscale role).
 
+### 1.5 Arcane (compose since 2026-12-15, home-ops 359adc710 + c8fd355e8)
+
+- `docker/arcane/compose.yaml`: container `arcane`, image `ghcr.io/getarcaneapp/manager:v3.3.1@sha256:b5cb7e14...`,
+  data `/mnt/fast/docker/arcane` -> `/app/data` (in borg: `arcane.db`, `projects/<stack>/` incl. rendered `.env`,
+  `secrets/encryption-key`, `secrets/bao-approle/`). The TrueNAS app `ix-arcane` is gone (user deletes it).
+- GitOps remote: repo entry `deedee-ops` = `https://github.com/deedee-ops/home-ops`, branch `master`, 18 syncs in
+  `docker/arcane/syncs.json`, applied by `just docker arcane-syncs [--apply]` (`ARCANE_API_KEY` from secretspec).
+  Offline the syncs fail, but deploys from the local `projects/` copies work.
+- Arcane refuses to redeploy itself: `just docker arcane-up` = `docker compose -p arcane -f
+  /mnt/fast/docker/arcane/projects/arcane/compose.yaml up -d` over ssh (the copy Arcane synced from master).
+- stack env: pre-deploy hook (`docker/<stack>/predeploy.sh` -> `docker/arcane/hooks/bao-env.sh`) logs in with
+  AppRole `nas-arcane` (secret ID bound to the `internal` network CIDRs 172.16.4.0/24 + fdd0:0:0:4::/64, T22) and
+  writes `.env` from OpenBao `deedee/docker/global` + `deedee/docker/<stack>`. Runner image =
+  `ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE` = the openbao image. Setup: `docker/openbao/README.md`.
+- first tier, no hook, local `.env` only (OpenBao holds the source copy): `zot`, `openbao` (`UNSEAL_KEY`),
+  `arcane`. All 15 other stacks deploy through the hook (since 2026-12-15).
+- a NAS stack DEPLOY (not a restart) needs OpenBao up; running containers keep their rendered `.env`.
+- fresh Arcane DB (none of A/B expects one, the DB is on fast/in borg): repo entry `deedee-ops`,
+  `secrets/encryption-key`, `secrets/bao-approle/`, first-tier `.env`, then `just docker arcane-syncs --apply`.
+- login: Pocket ID OIDC (in-cluster, not available before S11) + a local break-glass account (Q7, KeePassXC). The
+  API key works without a UI login.
+
 ## 2. Target DR bootstrap chain
 
 ```text
-S0 bootstrap machine: devenv toolchain available offline [T14]
-S1 NAS OS install (TrueNAS media)                         [internet or local ISO]; restore TrueNAS config [T13]
-S2 restore borg -> /mnt/fast/docker (openbao, garage meta...), garage data; rebuild registry images
-S3 docker load bootstrap images (garage, zot, alpine)     [T1]
-S4 start zot (registry+cache, no garage dependency)      [no internet]
-S5 start remaining NAS stacks via localhost:5010          [T2]; without Arcane GitOps/OIDC [T12]
-S6 openbao unseal, traefik-nas, matchbox, talos-factory, talos-discovery
-S7 PXE boot nodes: kernel from matchbox static assets     [T6]; clocks without NTP [T15]
+scenario A (no internet, pools survive)
+A0 liadtop: devenv toolchain offline [T14]; off-site kit at hand (ISOs) [T20]
+A1 UniFi: restore the gateway/switch config from liadtop's copy if wiped [T16, T19]
+A2 TrueNAS from ISO; import fast + tank; restore the config backup (liadtop copy) [T13]
+A3 Docker on the apps pool; `just docker network` [T22]; docker load seeds from tank [T1] (unless the store survived, Q8)
+
+scenario B (fire, internet)
+B0 new hardware; KeePassXC + kit; liadtop rebuilt from nixlab GitHub mirror with cache.nixos.org [T14]
+B1 UniFi: set up the new gateway, restore the Network backup (from borg, on liadtop), adopt devices [T16, T21]
+B2 TrueNAS install; restore config [T13]; pools fast + tank (new disks, same names); borg restore of
+   /mnt/fast/docker + /mnt/fast/backups first, tank last [D14]; garage rebuilt + mirrored buckets uploaded [T23]
+B3 Docker on the apps pool; `just docker network` [T22]; images come from the internet
+
+shared (A and B)
+S4 zot by hand, openbao (unsealer), Arcane by hand (`just docker arcane-up`) [1.5, T12]
+S5 Arcane deploys the rest from `projects/` (hook env from OpenBao); A: images [T2], git mirror [T18]
+S6 traefik-nas, matchbox, talos-factory, talos-discovery up (from S5)
+S7 PXE boot nodes: kernel from matchbox static assets     [T6]; clocks without NTP [T15]; B: checklist [T21]
 S8 talos apply; installer from registry.ajgon.casa        [T6]; core images via mirrors [T3]
 S9 bootstrap helmfile charts via zot-cache                [T4a]
-S10 flux-instance: manifests artifact via zot-cache       [T4c]; sync source = local OCI artifact [T5]
-S11 flux apps: charts via zot-cache [T4b], images via mirrors [T3], kopiur restores PVCs (mover images cached [T7])
+S10 flux-instance: manifests artifact via zot-cache       [T4c]; sync source: A mirror [T18, T5], B GitHub
+S11 flux apps: charts via zot-cache [T4b], images via mirrors [T3], kopiur restores PVCs (mover images cached [T7]);
+    DBs: A barman from garage, B pg_dump by hand (`kubernetes/components/pgbackup/README.md`)
+S12 internet-only leftovers: tailscale/mandark (1.4), LE cert, in-house images via Forgejo CI (B), tank (B)
 ```
+
+In B the internet is up, so the A-only tasks (T1, T2, T4-T7, T18) don't apply there; zot-cache simply refills.
 
 ## 3. Tasks
 
@@ -246,12 +316,19 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T1 bootstrap image archives (MUST)
 
-- deps: none.
-- what: offline copies of images that cannot come from zot-cache: zot, garage (+ alpine used by `*-secrets` inits;
-  consider docker-socket-proxy/arcane if needed to deploy stacks).
-- how: scheduled job / borgmatic `before_backup` hook on NAS: `docker save <img@digest> | zstd > /mnt/fast/backups/
-  bootstrap-images/<name>.tar.zst`; keep only current digests (read from `docker/zot/compose.yaml`,
-  `docker/garage/compose.yaml`). Runbook: `docker load`. Or: put archives next to repo clone.
+- deps: none. Scenario A only (B pulls from the internet).
+- what: offline copies of images that cannot come from zot-cache: zot, alpine (`*-secrets` inits), Arcane
+  (`ghcr.io/getarcaneapp/manager@sha256:b5cb7e14...`), openbao (stack, unsealer and hook runner). garage and the
+  rest only while T2 is not done (NAS pulls bypass zot-cache, so zot-cache holds none of them).
+- Q8: the Docker store (TrueNAS data-root `/mnt/.ix-apps/docker`) is dataset `fast/ix-apps/docker`, so it
+  survives in A. If the reinstalled TrueNAS reuses `fast/ix-apps` (Apps -> pool `fast`), every image is still
+  local and T1 is only a fallback (prio lowered to SHOULD). VERIFY the reuse in the TrueNAS VM drill (T9). Not in
+  borg, so B pulls from the internet. Leftovers in `fast/ix-apps` (old TrueNAS tailscale app, catalog) are not
+  the store; don't destroy `fast/ix-apps` itself.
+- where (D11): on tank, plus the off-site kit (T20) for "A with liadtop gone". Small enough -> also in borg.
+- how: scheduled job / borgmatic `before_backup` hook on NAS: `docker save <img@digest> | zstd > /mnt/tank/...
+  /bootstrap-images/<name>.tar.zst`; keep only current digests (read from the compose files). Runbook:
+  `docker load`.
 - accept: archives exist, refreshed after image bumps, restore tested with `docker load` on a clean host.
 - risks: docker socket access needed (socket-proxy is read-only for me; job must run on NAS with rw socket).
 
@@ -266,8 +343,10 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - renovate: add `registryAliases` `"localhost:5010/ghcr.io": "ghcr.io"` etc. per host. VERIFY docker-compose manager
   honours registryAliases with path prefix (renovate docs) before mass rewrite; test with `renovate --dry-run` or
   local config validator if possible.
+- also: `ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE` in `docker/arcane/compose.yaml` must follow the openbao image
+  (same ref as `docker/openbao`). zot, openbao and arcane are first tier (1.5): keep them on direct refs + T1.
 - accept: `docker compose pull` on NAS hits zot-cache (zot-cache logs show sync), renovate still proposes updates.
-- risks: if zot-cache down, NAS stack updates fail (accepted). Arcane deploy flow unknown (manager location?).
+- risks: if zot-cache down, NAS stack updates fail (accepted). Arcane deploys from `projects/` (1.5).
 
 ### T3 mirrors for unmirrored cluster registries (DONE 2026-12-14)
 
@@ -304,6 +383,10 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T5 local git source for Flux (MUST for full air-gap)
 
+- DECIDED 2026-12-15 (Q4, D13): neither A nor B below. Flux stays on kind `GitRepository`; A points it at the git
+  mirror on the NAS (T18). Work left here: make the sync URL a per-cluster substitute (like `GIT_BRANCH`) in BOTH
+  files listed under "sync today", default GitHub. Kind stays, so the `sourceRef` GAP below does not apply.
+  Old options kept for reference.
 - option A (runbook only, preferred first): at DR time from local clone:
   `flux push artifact oci://registry.ajgon.casa/home-ops:<sha> --path=. --source=... --revision=...` (repo root:
   every Kustomization path is `./kubernetes/...`; `--path=./kubernetes` would drop that prefix)
@@ -367,6 +450,10 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T9 offline drill (SHOULD)
 
+- 2026-12-15: one drill per scenario on the claude box: A = leelee from wiped VMs with github.com and the
+  upstream registries blocked; B = the restore steps from borg. Plus a TrueNAS VM restoring the config backup onto
+  different virtual NICs/disks (T13) and the UniFi Network app in Docker restoring the backup (T16).
+
 - run zot-cache with upstreams unreachable (e.g. temporary compose override with bogus DNS / network without egress)
   and test: tag pull falls back to local, digest pull served, timing acceptable. Measure bootstrap-scale latency.
 - test cluster `leelee` (3 QEMU Talos VMs on the claude box, `kubernetes/clusters/leelee`, `talos/leelee`) is the
@@ -385,9 +472,13 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - Mostly moot since 2026-12-14: LAN traffic uses envoy-internal (openbao); the LE cert only serves the public
   path (VPS -> envoy-external), which needs internet anyway.
 
-### T12 Arcane offline / bootstrap path (MUST, added 2026-12-14)
+### T12 Arcane offline / bootstrap path (MUST, added 2026-12-14; DONE 2026-12-15)
 
-- facts: Arcane = TrueNAS app `ix-arcane` (`ghcr.io/getarcaneapp/manager`, v3.3.1 on 2026-12-14), data
+- DONE 2026-12-15 (D12): Arcane runs from compose, stack env comes from OpenBao, syncs live in git; facts in 1.5,
+  DR order in section 2 (S4-S5). (a) Arcane has a local break-glass account (Q7). (b) and (c): the
+  first tier starts by hand from `projects/`, images from T1 (A) or the internet (B). Offline git sync = T18.
+  Original text below.
+- facts (2026-12-14): Arcane = TrueNAS app `ix-arcane` (`ghcr.io/getarcaneapp/manager`, v3.3.1 on 2026-12-14), data
   `/mnt/fast/docker/arcane` -> `/app/data` (in borg: per-stack env/secrets live there, README: "instance specific
   options are configured directly in Arcane"). Login via Pocket ID OIDC (client `arcane` in
   `apps/security/pocket-id/clients/`) = in-cluster -> unavailable until S11. GitOps sync remote unknown (Q2; not
@@ -400,7 +491,24 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ### T13 TrueNAS config backup (MUST, added 2026-12-14)
 
-- gap: S1 = fresh TrueNAS install + borg restore. Nothing in the repo or plan restores the TrueNAS config:
+- 2026-12-15 (Q6 answered): a user script already writes the TrueNAS config to `/mnt/fast/backups/truenas` (in
+  borg); liadtop gets a copy (T19). `ix-arcane` is gone (1.5). What is left:
+  - since 2026-12-15 the backup scripts live in Forgejo `deedee/scripts` (`truenas/backup`, `unifi/backup`;
+    clone at `/mnt/fast/scripts`, env files in `/mnt/fast/backups/secrets`, TrueNAS cron jobs run them as root).
+    The `.tar` = config DB + secret seed + root SSH keys; restore: System -> Advanced Settings -> Manage
+    Configuration -> Upload File. B: `/mnt/fast/scripts` is not in borg and Forgejo is in-cluster -> the cron
+    jobs fail until the repo is cloned again after S11 (backups only, not needed for the restore).
+  - restore onto NEW hardware (B) or a fresh install (A) is untested. Expected (verify in a drill): users, groups,
+    SSH keys, cron and init/shutdown scripts, services, certificates and cloud credentials come back; shares and
+    snapshot/replication tasks work if pool and dataset names are the same; the network config (interface names,
+    `bond1` members) breaks on new NICs -> fix from the console menu; the stale pool entries (old GUIDs) must be
+    exported WITHOUT "delete shares/tasks" before creating the new pools with the same names. Order matters.
+  - the ISO must be the same or a newer TrueNAS version than the one that wrote the backup (kit, T20).
+  - drill: TrueNAS VM with virtual disks on the claude box (T9).
+  - the LB host-route boot script: in git since 2026-12-15 (`deedee/scripts` `truenas/routes`, 1.4). B: the clone
+    is gone and Forgejo is reached through these routes -> run the `ip route replace` lines by hand once.
+  - the Docker network `internal`: T22.
+- gap (2026-12-14): S1 = fresh TrueNAS install + borg restore. Nothing in the repo or plan restores the TrueNAS config:
   pools/datasets + properties (refquota, snapshots), NFS exports for k8s, shares, users, TrueNAS apps (`ix-arcane`),
   UPS service (NUT client, by hand: `ansible/README.md`), SSH settings ("Allow TCP Port Forwarding"), and the boot
   script with the LB /32 host routes (1.4, not in git).
@@ -418,6 +526,9 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   ncps; ncps eviction is off today), refresh it after `devenv.lock` changes. Verify `devenv shell` works with
   networking off.
 - accept: `just bootstrap cluster` toolchain starts on a machine with no internet.
+- 2026-12-15: the bootstrap machine is liadtop (D9). A: devenv profile GC-rooted and built on liadtop, checked
+  with networking off. B: liadtop rebuilt from the nixlab GitHub mirror; nix needs the cache.nixos.org override
+  from section 0 until ncps runs again (S5).
 
 ### T15 time source offline (SHOULD, added 2026-12-14)
 
@@ -433,6 +544,16 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - what: confirm UniFi auto-backup exists and is stored off the gateway (local copy, not cloud-only); keep an
   inventory of static records needed before the cluster runs (unifi-audit baseline has them).
 - accept: replaced gateway restores DNS/BGP/DHCP without the internet.
+- 2026-12-15: a user script writes the UniFi backup to `/mnt/fast/backups/unifi` (in borg; liadtop copy T19).
+  Q9: it was the console backup only. Since 2026-12-15 `deedee/scripts` `unifi/backup` saves both: the UniFi OS
+  console backup (`.unifi`, all apps + system) and the Network app backup (`.unf`, the portable one); it needs a
+  local UniFi OS account (no UI.com SSO/MFA). Restore: Settings -> Control Plane -> Backups -> Restore. A fresh
+  console's setup wizard takes only `.unifi`; a `.unf` goes in after setup, on the same or a newer Network
+  version. Expected for new models (B; verify which file restores): site-wide
+  objects carry over (networks/VLANs, DHCP + reservations, Wi-Fi, firewall zones/policies, NAT, port profiles,
+  BGP, local DNS); per-device settings do not (adoption, port overrides, AP radios, device names/IPs, gateway
+  WAN/port mapping). The unifi-audit baseline is the by-hand fallback. A: check the gateway can be set up offline
+  (local account, no UI.com login). Drill: UniFi Network app in Docker on the claude box with the backup (T9).
 
 ### T17 running cluster: source-controller restart during an outage (COULD, not DR, added 2026-12-14)
 
@@ -440,21 +561,93 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   all OCIRepositories) -> nothing reconciles until the internet is back; deployed workloads keep running.
   Untested in the 2026-12-14 outage tests. Fix candidate = 9.DROPPED (PVC); revisit only if outages matter.
 
+### T18 git mirror on the NAS (MUST for A, added 2026-12-15)
+
+- why: in A GitHub is unreachable, so Flux (T5) and Arcane's syncs have no source. Arcane can still deploy what
+  is in `projects/`, but no new commit lands. D13: option C, chosen over an OCI artifact (T5).
+- what: a small git server stack on the NAS (deployed by Arcane, so it comes back in S5), periodic pull mirror of
+  GitHub `deedee-ops/home-ops` and `deedee-ops/nixlab`, served through traefik-nas (openbao cert, works offline).
+  In A, liadtop pushes its clone there first if it is newer.
+- switch in A: Flux sync URL substitute (T5) and Arcane repo entry `deedee-ops` URL (API/UI). GitHub stays the
+  everyday source (webhook, no mirror lag). B doesn't need the mirror early: GitHub is up.
+- open: which server (plain `git http-backend` behind traefik, soft-serve, ...) -> design when started.
+- accept: with github.com blocked, Flux on leelee reconciles from the mirror and an Arcane sync pulls from it.
+
+### T19 copy of config backups on liadtop (SHOULD, added 2026-12-15)
+
+- why: in A, a wiped gateway (one flat network, no VLANs) or a wiped TrueNAS must be restored before the NAS is
+  reachable, so `/mnt/fast/backups/{unifi,truenas}` alone is too late.
+- what: nixlab systemd timer on liadtop, rsync of the latest UniFi + TrueNAS config backups from the NAS over ssh.
+  The off-site disk (T20) holds an older copy.
+- accept: liadtop holds backups no older than the timer interval; restore works from that copy in the drills.
+
+### T20 off-site kit (MUST, added 2026-12-15)
+
+- what: the user keeps a disk/pendrive off site, refreshed quarterly (calendar reminder, D10). Contents and refresh
+  steps: `.agents/DR-OFFSITE.md` (written for the user). KeePassXC is already everywhere; the kit lists what must be
+  in it.
+- A copy of the kit lives on tank (D11); the ISOs and config backups are also needed BEFORE the NAS is up, so they
+  are on liadtop and the disk too.
+- accept: the disk exists, `git bundle verify` passes, ISOs boot.
+
+### T21 new-hardware checklist (MUST for B, added 2026-12-15)
+
+- D15: no hardware-agnostic config; a per-device checklist in the runbook (T11) instead.
+- nodes: MAC addresses (matchbox groups/profiles), NIC names and install disk in `talos/<cluster>/` node config,
+  BIOS settings (secure boot keys, PXE). NAS: NIC names + `bond1` members (T13), pool layout on new disks.
+  UniFi: adopt, port overrides/profiles per port, AP radios, gateway WAN port (T16).
+- accept: checklist exists and was walked once against the current hardware (every item has a value today).
+
+### T22 docker network `internal` in git (MUST, added 2026-12-15; DONE 2026-12-15)
+
+- DONE: `just docker network` (`docker/mod.just`) creates `internal` over ssh + sudo, or checks that both subnets
+  are there and fails if not (tested against a local Docker: create, rerun, wrong subnets).
+
+- gap: every NAS stack joins the external network `internal`, created by hand; nothing in git creates it
+  (ansible creates networks only on the VPS). Its subnets are load-bearing: AppRole `nas-arcane` binds secret ID
+  and tokens to 172.16.4.0/24 + fdd0:0:0:4::/64, `ARCANE_TRUSTED_PROXIES` uses them. A fresh Docker without
+  exactly these subnets -> every hook login fails -> no stack deploys (S5).
+- flags (Q10, from `docker network inspect` 2026-12-15): `docker network create --driver bridge --ipv6
+  --subnet 172.16.4.0/24 --gateway 172.16.4.1 --subnet fdd0:0:0:4::/64 --gateway fdd0:0:0:4::1 internal`
+  (not internal, not attachable, no other options).
+- what: put the creation in git (e.g. `just docker network`, idempotent).
+- accept: on a clean Docker host the recipe creates `internal` with the same subnets/gateway/IPv6 settings.
+
+### T23 garage from scratch (MUST for B, added 2026-12-15)
+
+- facts: garage keeps meta AND data in `DATA_S3_DIR` (`docker/garage/config/garage.toml`, `replication_factor =
+  1`), which is not in borg. In B garage starts empty. `/mnt/fast/backups/s3` (in borg) holds mirrors of
+  `backup-homelab-archive` (kopiur archive repo) and `states` (tofu state), written by Forgejo `deedee/scripts`
+  `s3/backup` (TrueNAS cron, since 2026-12-15; replaced the s3sync binary). Restore = upload the dir back, e.g.
+  `aws --endpoint-url https://s3.ajgon.casa s3 sync /mnt/fast/backups/s3/states s3://states/` (from liadtop:
+  TrueNAS has no aws CLI).
+- gap: nothing in git creates the garage layout, the buckets or the access keys and their per-bucket grants. Apps
+  read their S3 credentials from OpenBao (restored from borg), so keys must come back with the SAME id + secret
+  (`garage key import`), or every consumer needs new secrets.
+- what: inventory of buckets, keys and grants into git (a script or a README in `docker/garage`, read-only
+  `garage bucket list` / `garage key list` / `garage bucket info` on the NAS by the user), plus the B order:
+  layout -> buckets -> keys import -> grants -> upload the two mirrors -> the rest starts empty (`databases`
+  barman bucket, NAS-only kopiur repos, caches; D14).
+- A: not needed, garage survives on fast.
+- accept: on an empty local garage, the recipe recreates buckets/keys/grants and kopiur lists the snapshots of the
+  re-uploaded archive repo.
+
 ### T11 runbook (MUST, last)
 
 - write `DR-RUNBOOK.md` (human readable) from section 2 + task outputs: exact commands, order, secrets needed
-  (openbao unseal key, VAULT_TOKEN, zot API key, arcane envs), verification per step.
+  (openbao unseal key, VAULT_TOKEN, zot API key, `ARCANE_API_KEY`, first-tier env), verification per step. Two
+  entry paths (A0-A3, B0-B3) + the shared chain; the T21 checklist; borg restore steps for B.
 
 ## 4. Priority order
 
-T13 -> T14 -> T12 -> T1 -> T2 -> T6 -> T4 -> T5 -> T16 -> T15 -> T9 -> T10 -> T11; T7 (one-off warm) right
-before the DR/rehearsal; T17 only if running-cluster outages matter.
-T3, T8 done 2026-12-14. (T7 used to be first because of K1; stream sync mitigates K1, D6 dropped the CronJob.)
+T13 -> T23 -> T19 -> T20 -> T14 -> T18 -> T2 -> T1 -> T6 -> T4 -> T5 -> T16 -> T21 -> T15 -> T9 -> T10 -> T11;
+T7 (one-off warm) right before the DR/rehearsal; T17 only if running-cluster outages matter.
+T3, T8 done 2026-12-14, T12, T22 2026-12-15. Small, both-scenario items first; the A-only cache work after.
 
 ## 5. Unavoidable internet (document, do not solve unless asked)
 
-- BorgBase restore (unless user keeps local/offline borg copy) -> suggest local repo copy.
-- TrueNAS install media.
+- BorgBase restore: only scenario B needs it, and B has internet by definition. A has the pools (Q5).
+- TrueNAS install media: off-site kit + liadtop (T20).
 - LE certs (T10 mitigates).
 - new talos-factory builds (8.D2).
 - app runtime downloads; nix paths not in ncps (T14 for the bootstrap toolchain).
@@ -464,15 +657,16 @@ T3, T8 done 2026-12-14. (T7 used to be first because of K1; stream sync mitigate
 ## 6. Open questions (ask user)
 
 - Q1: ANSWERED - see VPS stacks in section 1.
-- Q2: PARTLY ANSWERED: Arcane manager = TrueNAS app `ix-arcane` on the NAS, deploys stacks by GitOps sync of
-  `docker/<stack>/compose.yaml` from git (logs: `GitOps sync completed ... composePath=docker/...`); NAS only -
-  mandark is ansible-managed. STILL OPEN: which git remote it syncs from -> offline deploy path (T12; not in
-  its logs, check the Arcane UI GitOps settings).
+- Q2: ANSWERED 2026-12-15 - GitHub `deedee-ops/home-ops` (1.5); offline path = T18.
 - Q3: ANSWERED 2026-12-14 - yes, keep 3 (T8 done).
-- Q4: T5 option A (runbook) or B (CI artifact)?
-- Q5: local offline copy of borg repos acceptable/possible?
-- Q6: is there a TrueNAS config export (with secret seed) anywhere, and where? (T13)
-- Q7: does Arcane have a local admin login besides Pocket ID OIDC? (T12)
+- Q4: ANSWERED 2026-12-15 - neither: git mirror on the NAS (T18, D13).
+- Q5: ANSWERED 2026-12-15 - not needed: A keeps the pools, B has internet.
+- Q6: ANSWERED 2026-12-15 - user script -> `/mnt/fast/backups/truenas` (in borg) (T13).
+- Q7: ANSWERED 2026-12-15 - Arcane has a local break-glass account (T12).
+- Q8: ANSWERED 2026-12-15 - `fast/ix-apps` (Docker store `fast/ix-apps/docker`); reuse after a reinstall still
+  to verify (T1, T9).
+- Q9: ANSWERED 2026-12-15 - full console backup `.unifi` (T16).
+- Q10: ANSWERED 2026-12-15 - flags in T22.
 
 ## 7. Gotchas from zot rollout (avoid repeating)
 
@@ -488,13 +682,15 @@ T3, T8 done 2026-12-14. (T7 used to be first because of K1; stream sync mitigate
   node's Spegel pod right after such an apply. On a fresh boot Spegel starts later, so no action needed.
 - Never set `skipFallback: true` on Talos mirrors while Spegel prepends (1.1): pulls silently bypass zot.
 - keep secrets out of config files: init container pattern (`ncps-secret`, `zot-secrets`, `talos-factory-secrets`).
+- Arcane never redeploys its own stack: bump it with `just docker arcane-up` (1.5). A NAS stack deploy fails while
+  OpenBao is down or sealed (hook login), running stacks are not affected.
 - LB IPs (`192.168.42.0/26` pool) are BGP-only (Cilium -> UniFi), nothing answers ARP. Hosts INSIDE
   `192.168.42.0/24` (NAS `bond1` .10, nutpi, nodes) treat them as on-link -> ARP fails -> "no route to host" after
   ~3s. Fix: /32 routes via a gateway on ANOTHER VLAN (NAS: via 192.168.2.1) or node next hops (nutpi, ups-cascade).
   Via the same-VLAN gateway hairpins and UniFi drops it. Static node next hops are safe for `Cluster` services
   (envoy-internal/external `.30`/`.31`, frps `.36`, gaming `.37`, mitmproxy `.69`) and kube-api `.20` (`Local`, but
   apiserver on every node); not for `Local` jellyfin `.35` and blocky `.53` (2026-12-13). The NAS boot routes
-  (1.4, not in git) cover the LB IPs the NAS must reach: add new ones there when needed.
+  (1.4, `ROUTE_IPS`) cover the LB IPs the NAS must reach: add new ones there when needed.
 
 ## 8. Decisions log
 
@@ -503,12 +699,30 @@ T3, T8 done 2026-12-14. (T7 used to be first because of K1; stream sync mitigate
   discovery. Revisit only with periodic sync of `siderolabs/imager` (heavy).
 - D3: zot-registry pushes via API key; cache stays anonymous.
 - D4: talos-factory does NOT push into zot-cache (retention would delete schematics; anon-writable).
-- D5 (2026-12-13): no DR prep before the user's own full DR from scratch. The findings from that run decide the
-  DR work. Until then, don't do DR tasks, the T4a chart registry prefix, the leelee data-restore drill
-  (local S3 + kopiur/CNPG restore), or a `just talos init <cluster>` recipe. Bootstrap work stays pure refactor.
+- D5 (2026-12-13, SUPERSEDED 2026-12-15 by D8): no DR prep before the user's own full DR from scratch. The
+  findings from that run decide the DR work. Until then, don't do DR tasks, the T4a chart registry prefix, the
+  leelee data-restore drill (local S3 + kopiur/CNPG restore), or a `just talos init <cluster>` recipe. Bootstrap
+  work stays pure refactor.
 - D6 (2026-12-14): no periodic zot warm job (T7 one-off only). Different chart image versions are fine.
 - D7 (2026-12-14): Talos mirrors without `skipFallback` (Spegel prepend needs `[host]` tables; with the Internet
   up a zot problem falls back to upstream instead of failing).
+- D8 (2026-12-15): DR work is back on, planned for two scenarios at once (section 0: A no internet + pools
+  survive, B fire + internet); one task at a time, each after the user says go. The user's own full DR from
+  scratch (old D5) becomes a drill of this plan.
+- D9 (2026-12-15): bootstrap machine = liadtop; rebuilt from nixlab (GitHub mirror) if it is lost too.
+- D10 (2026-12-15): KeePassXC is always available (clouds + pendrives). An off-site disk with the kit (T20),
+  refreshed quarterly.
+- D11 (2026-12-15): the kit lives on tank for A; what is needed before the NAS is up (ISOs: TrueNAS, NixOS,
+  Raspberry Pi OS; config backups) is also on liadtop and the off-site disk.
+- D12 (2026-12-15, done): Arcane from compose; every NAS stack env value in OpenBao (plain values too), fetched by
+  the pre-deploy hook; first tier (zot, openbao, arcane) keeps a local copy.
+- D13 (2026-12-15): Flux + Arcane offline source = git mirror on the NAS (T18), Flux kind stays GitRepository.
+  GitHub stays the everyday source.
+- D14 (2026-12-15): B restores DBs from pg_dump by hand (CNPG barman bucket is not in borg). tank is restored last;
+  anything needed earlier belongs on fast (even as a copy).
+- D15 (2026-12-15): new hardware = per-device checklist (T21), no hardware-agnostic config.
+- D16 (2026-12-15): Arcane comes back offline (S4); the hook's chicken-and-egg with OpenBao is accepted: first
+  tier starts by hand, deploys need OpenBao, restarts don't.
 
 ## 9. Dropped ideas
 
