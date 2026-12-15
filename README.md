@@ -91,8 +91,8 @@ when they are found a PR is automatically created. When some PRs are merged Flux
 ### Docker
 
 Machines which are not feesible to be maintained by kubernetes (like NAS), are managed by [Arcane](https://getarcane.app/)
-and [Docker Compose](https://compose-spec.io/) files. Directories are organized per application, and instance specific options
-are configured directly in Arcane.
+and [Docker Compose](https://compose-spec.io/) files. Directories are organized per application. Arcane itself, its
+GitOps syncs and how the stacks get their secrets from OpenBao are in [docker/arcane](docker/arcane).
 
 ### Directories
 

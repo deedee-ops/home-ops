@@ -14,6 +14,8 @@ mod bootstrap "bootstrap"
 mod talos "talos"
 # manage kubernetes cluster
 mod kube "kubernetes"
+# manage NAS docker stacks
+mod docker "docker"
 
 # every module with its recipes; `just -l <module>` lists one
 [default]

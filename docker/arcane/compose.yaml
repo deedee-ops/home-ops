@@ -1,0 +1,58 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:v3.3.1@sha256:b5cb7e1428f6a17a135c89374844c307daebba3029c366625e18723c15738f84
+    container_name: arcane
+    # the openbao image's user: pre-deploy hooks run as it and write .env into the project dirs
+    user: 100:1000
+    group_add:
+      - "999"
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      ARCANE_PORT: "9120"
+      ARCANE_ENCRYPTION_KEY_FILE: /app/data/secrets/encryption-key
+      ARCANE_ANALYTICS_ENABLED: "false"
+      ARCANE_UPDATE_CHECK_ENABLED: "false"
+      ARCANE_LIFECYCLE_ENABLED: "true"
+      # same image as docker/openbao: local in both DR paths
+      # renovate: datasource=docker depName=ghcr.io/openbao/openbao
+      ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE: ghcr.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
+    healthcheck:
+      test:
+        - CMD
+        - /app/arcane
+        - health
+        - --timeout
+        - 2s
+    tmpfs:
+      - /tmp:mode=1777,uid=100,gid=1000
+    volumes:
+      - /mnt/fast/docker/arcane:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - 9120:9120
+    networks:
+      - internal
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+    # traefik
+    labels:
+      traefik.enable: "true"
+      traefik.http.services.arcane.loadbalancer.server.port: "9120"
+      traefik.http.routers.arcane.entrypoints: https
+      traefik.http.routers.arcane.rule: Host(`arcane.ajgon.casa`)
+      traefik.http.routers.arcane.service: arcane
+      traefik.http.routers.arcane.tls: true
+      traefik.http.routers.arcane.tls.certresolver: openbao-ecdsa
+      traefik.http.routers.arcane.tls.domains[0].main: arcane.ajgon.casa
+
+networks:
+  internal:
+    name: internal
+    external: true
