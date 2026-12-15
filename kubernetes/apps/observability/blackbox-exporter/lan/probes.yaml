@@ -39,6 +39,7 @@ spec:
         - https://arcane.${ROOT_DOMAIN}
         - https://bao.${ROOT_DOMAIN}
         - https://garage.${ROOT_DOMAIN}
+        - https://hf.${ROOT_DOMAIN}/health
         - https://matchbox.${ROOT_DOMAIN}
         - https://nas.${ROOT_DOMAIN}
         - https://nix.${ROOT_DOMAIN}
