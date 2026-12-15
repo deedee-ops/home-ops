@@ -26,7 +26,13 @@ services:
       - source: borgbase-known-hosts
         target: /etc/ssh/borgbase_known_hosts
     volumes:
-      - /mnt/fast:/mnt/fast:ro
+      - type: bind
+        source: /mnt/fast
+        target: /mnt/fast
+        read_only: true
+        bind:
+          # snapshot views mounted daily by backup-checksum, and their unmounts
+          propagation: rslave
       - type: bind
         source: /mnt/tank
         target: /mnt/tank
