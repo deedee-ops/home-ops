@@ -41,6 +41,18 @@ keep_weekly: 4
 keep_monthly: 6
 keep_yearly: 3
 
+# gate: manifests from deedee/scripts backup/checksum (NAS cron, before this run) must be present, fresh and
+# intact, with no unaccepted changes or deletions; blocks create and prune
+commands:
+  - before: action
+    when:
+      - create
+      - prune
+    run:
+      - >-
+        python3 /mnt/fast/scripts/backup/checksum/backup-checksum.py check
+        /mnt/tank/documents /mnt/tank/photos /mnt/tank/private
+
 # consistency
 checks:
   - name: repository
