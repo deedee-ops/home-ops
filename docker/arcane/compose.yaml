@@ -16,6 +16,7 @@ services:
       ARCANE_ANALYTICS_ENABLED: "false"
       ARCANE_UPDATE_CHECK_ENABLED: "false"
       ARCANE_LIFECYCLE_ENABLED: "true"
+      ARCANE_TRUSTED_PROXIES: 172.16.4.0/24,fdd0:0:0:4::/64
       # same image as docker/openbao: local in both DR paths
       # renovate: datasource=docker depName=ghcr.io/openbao/openbao
       ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE: ghcr.io/openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9
