@@ -222,7 +222,11 @@ internet: section 5.
 - Renovate: `.renovate/homeOpsBase.json5` has `registryAliases: {"mirror.gcr.io": "docker.io"}` and customManager
   regex `oci://(?<depName>[^:]+):(?<currentValue>\S+)`. flux/kubernetes managers scan `*.yaml(.j2)`.
 - borgmatic (`docker/borgmatic/config/homelab.yaml`): sources `/mnt/fast/backups`, `/mnt/fast/docker`;
-  `exclude_if_present: .nobackup`; repos on BorgBase (EU+US) = INTERNET to restore.
+  `exclude_if_present: .nobackup`; repos on BorgBase (EU+US) = INTERNET to restore. Since branch
+  `claude/borgmatic-docker-snapshot`, `/mnt/fast/docker` is read from a read-only snapshot that `deedee/scripts`
+  `backup/checksum generate --snapshot` (NAS cron 14:00) mounts at `/mnt/fast/.backup-view/mnt/fast/docker`;
+  archive paths unchanged. borgmatic stays unprivileged and refuses a missing or >2 h old view; its `/mnt/fast` bind
+  must stay `rslave` to see each day's mount (binds of `/` are forced to rslave by Docker anyway).
 
 ### 1.4 Remote access + public ingress (tailnet, since 2026-10-11)
 

@@ -4,7 +4,7 @@
 # location
 source_directories:
   - /mnt/fast/backups
-  - /mnt/fast/docker
+  - /mnt/fast/.backup-view/./mnt/fast/docker
 repositories:
   - path: "${BORGMATIC_HOMELAB_REPO_BORGBASE_EU}"
     label: borgbase-homelab-eu
@@ -15,6 +15,16 @@ exclude_caches: false
 exclude_if_present:
   - .nobackup
 files_cache: mtime,size
+
+commands:
+  - before: action
+    when:
+      - create
+    run:
+      - >-
+        v=/mnt/fast/.backup-view;
+        mountpoint -q "$v/mnt/fast/docker" && s=$(head -n 1 "$v/.stamp") && [ $(($(date +%s) - s)) -lt 7200 ] ||
+        { echo "$v is missing or older than 2h: check backup-checksum generate --snapshot"; exit 1; }
 
 # directories
 user_runtime_directory: /config/homelab/runtime
