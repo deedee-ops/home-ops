@@ -20,7 +20,7 @@ spec:
           app:
             image:
               repository: ghcr.io/bscott/subtrackr
-              tag: 0.8.0@sha256:3174899842477076cb9019dc17bbac411fc2a5a2a5ed9bcc0ac864833c8b2f30
+              tag: 0.8.1@sha256:b94447eba4babf7230e972d42c4d40868715d0f61305e9d4c0efe350a383ab74
             env:
               DATABASE_PATH: /app/data/subtrackr.db
               GIN_MODE: release
