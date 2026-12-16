@@ -11,6 +11,8 @@ vps:
       vps_root_domain: ajgon.casa
       vps_authorized_keys:
         - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+        # yamllint disable-line rule:line-length
+        - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
 
       docker_compose_stacks:
         - rustdesk
@@ -24,4 +26,6 @@ nut:
 
       nut_authorized_keys:
         - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+        # yamllint disable-line rule:line-length
+        - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
         - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
