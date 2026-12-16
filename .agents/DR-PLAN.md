@@ -509,6 +509,8 @@ Format: ID | priority | deps | what | how | acceptance | risks.
     exported WITHOUT "delete shares/tasks" before creating the new pools with the same names. Order matters.
   - the ISO must be the same or a newer TrueNAS version than the one that wrote the backup (kit, T20).
   - drill: TrueNAS VM with virtual disks on the claude box (T9).
+  - 2026-12-16: the backup itself is proven readable from BorgBase (`deedee/scripts` `borg/verify`, quarterly on the
+    laptop: homelab eu round trip 14/14 OK incl. the TrueNAS `.tar` config DB). The restore drill above is still open.
   - the LB host-route boot script: in git since 2026-12-15 (`deedee/scripts` `truenas/routes`, 1.4). B: the clone
     is gone and Forgejo is reached through these routes -> run the `ip route replace` lines by hand once.
   - the Docker network `internal`: T22.
@@ -558,6 +560,8 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   BGP, local DNS); per-device settings do not (adoption, port overrides, AP radios, device names/IPs, gateway
   WAN/port mapping). The unifi-audit baseline is the by-hand fallback. A: check the gateway can be set up offline
   (local account, no UI.com login). Drill: UniFi Network app in Docker on the claude box with the backup (T9).
+  2026-12-16: `borg/verify` (quarterly) restores the backups from BorgBase and checks the `.unf` (decrypts, every
+  member gunzips, `db-config` parses; Network 11.1.61 OK). The restore drill is still open.
 
 ### T17 running cluster: source-controller restart during an outage (COULD, not DR, added 2026-12-14)
 
