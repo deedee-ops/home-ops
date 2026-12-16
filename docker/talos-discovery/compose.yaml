@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
 services:
   talos-discovery:
-    image: ghcr.io/siderolabs/discovery-service:v1.1.4@sha256:fea20481e880be858e2695bb913f102b34c099f2d1c66bcbcc1c62989201e36e
+    image: ghcr.io/siderolabs/discovery-service:v1.1.5@sha256:93c5d8d99564228d172b774f4892f00ad1db61f9dd56011e2dc14c5286a229d5
     container_name: talos-discovery
     restart: unless-stopped
     user: 1000:1000
