@@ -3,11 +3,11 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: hister-egress-internal
+  name: nogon-egress-internal
 spec:
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: hister
+      app.kubernetes.io/name: nogon
   egress:
     - toEndpoints:
         - matchLabels:
