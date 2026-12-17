@@ -24,7 +24,7 @@ spec:
           app:
             image:
               repository: docker.io/roundcube/roundcubemail
-              tag: "1.7.7-apache-nonroot@sha256:f769f335f4a0dd21f332e09a966df172ba29720933a232335ac9ca43dc514ba4"
+              tag: "1.7.7-apache-nonroot@sha256:d608c2d810a5279514e146e4cf3558013058950e7c7d749897e2c3ed7a37971e"
             env:
               ROUNDCUBEMAIL_DB_TYPE: "sqlite"
               ROUNDCUBEMAIL_DEFAULT_HOST: "mail-archive-dovecot"
