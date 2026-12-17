@@ -3,40 +3,40 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: hister
+  name: nogon
 spec:
   chartRef:
     kind: OCIRepository
-    name: hister
+    name: nogon
   interval: 1h
   values:
     controllers:
       main:
         annotations:
           reloader.stakater.com/auto: "true"
-          glance/name: Hister
-          glance/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/hister.png
-          glance/url: &url https://hister.${ROOT_DOMAIN}
+          glance/name: nogon
+          glance/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nogon.png
+          glance/url: &url https://nogon.${ROOT_DOMAIN}
         containers:
           app:
             image:
-              repository: ghcr.io/asciimoo/hister
+              repository: ghcr.io/asciimoo/nogon
               tag: v0.22.0@sha256:d1b427c7f876e64e6212e000df60d33c2e418b60372582b56cfee719eafd4107
             env:
-              HISTER_DATA_DIR: /config/data
-              HISTER__APP__DIRECTORY: /config/app
-              HISTER__APP__REDIRECT_ON_NO_RESULTS: true
-              HISTER__APP__SEARCH_URL: "https://search.${ROOT_DOMAIN}/search?q={query}"
-              HISTER__SEMANTIC_SEARCH__DIMENSIONS: 1024
-              HISTER__SEMANTIC_SEARCH__EMBEDDING_ENDPOINT: http://embedder.ai.svc.cluster.local/v1/embeddings
-              HISTER__SEMANTIC_SEARCH__EMBEDDING_MODEL: mixedbread-ai/mxbai-embed-large-v1
-              HISTER__SEMANTIC_SEARCH__ENABLE: true
-              HISTER__SERVER__ADDRESS: 0.0.0.0:4433
-              HISTER__SERVER__BASE_URL: *url
+              NOGON_DATA_DIR: /config/data
+              NOGON__APP__DIRECTORY: /config/app
+              NOGON__APP__REDIRECT_ON_NO_RESULTS: true
+              NOGON__APP__SEARCH_URL: "https://search.${ROOT_DOMAIN}/search?q={query}"
+              NOGON__SEMANTIC_SEARCH__DIMENSIONS: 1024
+              NOGON__SEMANTIC_SEARCH__EMBEDDING_ENDPOINT: http://embedder.ai.svc.cluster.local/v1/embeddings
+              NOGON__SEMANTIC_SEARCH__EMBEDDING_MODEL: mixedbread-ai/mxbai-embed-large-v1
+              NOGON__SEMANTIC_SEARCH__ENABLE: true
+              NOGON__SERVER__ADDRESS: 0.0.0.0:4433
+              NOGON__SERVER__BASE_URL: *url
               TZ: Europe/Warsaw
             envFrom:
               - secretRef:
-                  name: "hister-secret"
+                  name: "nogon-secret"
             probes:
               liveness:
                 enabled: true
@@ -91,13 +91,13 @@ spec:
     route:
       app:
         hostnames:
-          - "hister.${ROOT_DOMAIN}"
+          - "nogon.${ROOT_DOMAIN}"
         parentRefs:
           - name: envoy-internal
             namespace: network
         rules:
           - backendRefs:
-              - name: hister
+              - name: nogon
                 port: 80
             filters:
               - type: ResponseHeaderModifier
@@ -112,7 +112,7 @@ spec:
                         style-src 'self' 'unsafe-inline';
     persistence:
       config:
-        existingClaim: hister
+        existingClaim: nogon
       tmp:
         type: emptyDir
         globalMounts:

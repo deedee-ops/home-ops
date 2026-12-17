@@ -19,13 +19,13 @@ resources:
   - ../../../../apps/default/garmin/ks.yaml
   - ../../../../apps/default/geopulse/ks.yaml
   - ../../../../apps/default/glance/ks.yaml
-  - ../../../../apps/default/hister/ks.yaml
   - ../../../../apps/default/karakeep/ks.yaml
   - ../../../../apps/default/kiwix/ks.yaml
   - ../../../../apps/default/mail-archive/ks.yaml
   - ../../../../apps/default/mitmproxy/ks.yaml
   - ../../../../apps/default/n8n/ks.yaml
   - ../../../../apps/default/nitter/ks.yaml
+  - ../../../../apps/default/nogon/ks.yaml
   - ../../../../apps/default/paperless-ngx/ks.yaml
   - ../../../../apps/default/redlib/ks.yaml
   - ../../../../apps/default/searxng/ks.yaml
