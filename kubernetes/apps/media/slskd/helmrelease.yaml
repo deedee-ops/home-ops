@@ -140,6 +140,7 @@ spec:
             shares:
               directories:
                 - /music
+                - "!/music/_Personal"
               filters:
                 - \.ini$
                 - Thumbs.db$
