@@ -26,13 +26,12 @@ spec:
           app:
             image: &img
               repository: ghcr.io/immich-app/immich-server
-              tag: v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
+              tag: v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
             env: &env
               IMMICH_API_METRICS_PORT: &apiPort 8081
               IMMICH_CONFIG_FILE: /config/config.yaml
               IMMICH_ENV: &appEnv production
               IMMICH_HOST: "0.0.0.0"
-              IMMICH_MACHINE_LEARNING_URL: "http://immich-machinelearning:3003"
               IMMICH_PORT: &port 80
               IMMICH_TELEMETRY_INCLUDE: "all" # enable metrics expose, not for calling home
               IMMICH_TRUSTED_PROXIES: "172.30.0.0/24"
@@ -174,7 +173,7 @@ spec:
           app:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
-              tag: v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d
+              tag: v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
             env:
               ORT_DISABLE_TELEMETRY: "1"
               MACHINE_LEARNING_HTTP_KEEPALIVE_TIMEOUT_S: "0" # https://github.com/immich-app/immich/discussions/12064
