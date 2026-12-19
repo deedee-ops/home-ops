@@ -5,7 +5,7 @@
       description: "Auto-merge trusted OCI digests",
       matchDatasources: ["docker"],
       matchUpdateTypes: ["digest"],
-      matchPackageNames: ["/home-operations/"],
+      matchPackageNames: ["/home-operations/", "/library/", "/roundcube/"],
       automerge: true,
       automergeType: "pr",
       ignoreTests: false,
