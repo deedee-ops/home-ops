@@ -31,7 +31,8 @@ spec:
               ND_MUSICFOLDER: "/data"
               ND_PID_ALBUM: "folder"
               ND_PORT: &port 80
-              ND_SCANINTERVAL: "1m"
+              ND_SCANNER_ENABLED: "true"
+              ND_SCANNER_SCHEDULE: "20 * * * *"
               ND_SESSIONTIMEOUT: "30m"
               ND_TRANSCODINGCACHESIZE: "100MB"
               TZ: Europe/Warsaw
