@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: ghcr.io/sintan1729/chhoto-url
-              tag: 7.11.14@sha256:a6f853da12b3674f467f6847453fc96ab80db1824f3d414b377fb5fdff8b4a9d
+              tag: 7.11.16@sha256:7cde3da609896f86068e67e3cecf88d4b3c382006462814e016df3c5ffc45980
             env:
               CHHOTO_ALLOW_CAPITAL_LETTERS: "True"
               CHHOTO_DB_URL: /config/urls.sqlite
