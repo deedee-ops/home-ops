@@ -16,5 +16,10 @@
       matchPackageNames: ["/paperless-gpt/"],
       changelogUrl: "https://github.com/icereed/paperless-gpt/releases/latest",
     },
+    {
+      description: "Point wealthfolio at its upstream release notes",
+      matchPackageNames: ["/wealthfolio/"],
+      changelogUrl: "https://github.com/wealthfolio/wealthfolio/releases",
+    },
   ],
 }

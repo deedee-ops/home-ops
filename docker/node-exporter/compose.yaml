@@ -24,7 +24,7 @@ services:
     read_only: true
 
   node-exporter-zfs:
-    image: python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+    image: public.ecr.aws/docker/library/python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
     container_name: node-exporter-zfs
     restart: unless-stopped
     network_mode: none
