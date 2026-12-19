@@ -262,7 +262,7 @@ spec:
           01-metadata:
             image: &satosaImg
               repository: docker.io/library/satosa
-              tag: 8.6.0@sha256:a85c446b77fea0ea0437c4d80dac6b3a9ffaaccdbbd4311cb37f3fc5553ff174
+              tag: 8.6.0@sha256:55b09bf4c95e8bf4bd7355a6359d3a7a56b61db5dfceadbc40d71d6607e9402a
             command:
               - /bin/sh
               - -c
