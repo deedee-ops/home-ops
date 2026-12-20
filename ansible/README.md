@@ -875,7 +875,7 @@ the stack's default node-exporter rules.
 ### ups_cascade
 
 Runs on the Pi alongside `nut`. Polls `upsc`, and when the UPS has been on battery past a
-ride-through window, shuts the homelab down in dependency order — Talos, then the NAS —
+ride-through window, shuts the homelab down in dependency order — Talos and Proxmox VE, then the NAS —
 then hands back to stock `upsmon` for the Pi's own shutdown and the UPS power cut.
 
 Ordering is not a preference. The Talos nodes mount 28 NFS shares from the NAS, so the NAS
@@ -905,6 +905,11 @@ also deploys `scripts/talos-shutdown.sh`, which it invokes with `--ups`.
 | `ups_cascade_nas_shutdown_cmd` | `sudo midclt call system.shutdown` | Run over SSH |
 | `ups_cascade_nas_private_key` | — | SSH key for the NAS, from `UPS_CASCADE_NAS_PRIVATE_KEY` |
 | `ups_cascade_nas_host_key` | — | Pinned `<type> <base64>` host key of the NAS, written as `known_hosts` |
+| `ups_cascade_pve_host` | `""` | Inventory name of the PVE host; empty leaves PVE out |
+| `ups_cascade_pve_addr` / `ups_cascade_pve_name` | — | API address, and the certificate name checked against it |
+| `ups_cascade_pve_node` | — | PVE node name (`/nodes/<node>`) |
+| `ups_cascade_pve_deadline` | `300` | From the point of no return; the NAS waits for PVE this long at most |
+| `ups_cascade_pve_rotate_token` | `false` | Replace the API token even when it still works |
 
 Paths (`/var/lib/ups-cascade`, `/usr/local/lib/ups-cascade`, `/etc/ups-cascade`) and the
 Ceph namespace are constants in the tasks and in `ups_cascade.py`, not variables.

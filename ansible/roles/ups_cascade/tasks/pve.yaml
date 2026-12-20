@@ -1,0 +1,232 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# The PVE half runs on ups_cascade_pve_host (delegate_to), like pve_pbs does for PBS: PVE makes
+# the token secret and shows it once, so it goes straight onto the Pi and nowhere else.
+- name: Assert the PVE settings are complete
+  ansible.builtin.assert:
+    that:
+      - ups_cascade_pve_addr | length > 0
+      - ups_cascade_pve_name | length > 0
+      - ups_cascade_pve_node | length > 0
+      - homelab_ca_certificate | default('') | length > 0
+    fail_msg: >-
+      ups_cascade_pve_addr, ups_cascade_pve_name, ups_cascade_pve_node and homelab_ca_certificate are required
+      with ups_cascade_pve_host
+    quiet: true
+
+- name: Pin the CA of the PVE API certificate
+  ansible.builtin.copy:
+    content: "{{ homelab_ca_certificate }}\n"
+    dest: /var/lib/ups-cascade/pve-ca.pem
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the PVE roles
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/roles
+      - --output-format
+      - json
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  # root over ssh, PVE has no sudo
+  become: false
+  changed_when: false
+  check_mode: false
+  register: ups_cascade_pve_roles
+
+- name: Compare the PVE role {{ ups_cascade_pve_role }}
+  ansible.builtin.set_fact:
+    ups_cascade_pve_found_role: >-
+      {{ ups_cascade_pve_roles.stdout | from_json | selectattr('roleid', 'eq', ups_cascade_pve_role) | first
+         | default({}) }}
+    # shutdown, and Sys.Audit so the hourly check can read its own permissions
+    ups_cascade_pve_privs: Sys.Audit,Sys.PowerMgmt
+
+- name: Create the PVE role {{ ups_cascade_pve_role }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /access/roles
+      - --roleid
+      - "{{ ups_cascade_pve_role }}"
+      - --privs
+      - "{{ ups_cascade_pve_privs }}"
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  when: ups_cascade_pve_found_role == {}
+
+- name: Update the PVE role {{ ups_cascade_pve_role }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/access/roles/{{ ups_cascade_pve_role }}"
+      - --privs
+      - "{{ ups_cascade_pve_privs }}"
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  when:
+    - ups_cascade_pve_found_role != {}
+    - ups_cascade_pve_found_role.privs | default('') | split(',') | sort | join(',') != ups_cascade_pve_privs
+
+- name: Read the PVE users
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/users
+      - --output-format
+      - json
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: false
+  check_mode: false
+  register: ups_cascade_pve_users
+
+- name: Create the PVE user {{ ups_cascade_pve_user }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /access/users
+      - --userid
+      - "{{ ups_cascade_pve_user }}"
+      - --comment
+      - UPS cascade on nutpi (token only), managed by Ansible
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  when: ups_cascade_pve_user not in ups_cascade_pve_users.stdout | from_json | map(attribute='userid')
+
+- name: Read the PVE tokens of {{ ups_cascade_pve_user }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - "/access/users/{{ ups_cascade_pve_user }}/token"
+      - --output-format
+      - json
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: ups_cascade_pve_tokens
+
+- name: Check the token file on the Pi
+  ansible.builtin.stat:
+    path: /var/lib/ups-cascade/pve-token
+  register: ups_cascade_pve_token_file
+
+- name: List the PVE token names
+  ansible.builtin.set_fact:
+    ups_cascade_pve_token_names: >-
+      {{ (ups_cascade_pve_tokens.stdout | from_json | map(attribute='tokenid') | list)
+         if ups_cascade_pve_tokens.rc == 0 else [] }}
+
+- name: Decide whether the PVE token needs a new secret
+  ansible.builtin.set_fact:
+    ups_cascade_pve_token_exists: "{{ ups_cascade_pve_token_names | select('eq', ups_cascade_pve_token) | length > 0 }}"
+    ups_cascade_pve_new_token: >-
+      {{ ups_cascade_pve_rotate_token | bool
+         or ups_cascade_pve_token_names | select('eq', ups_cascade_pve_token) | length == 0
+         or not ups_cascade_pve_token_file.stat.exists }}
+
+# PVE cannot regenerate a token secret: replace the token (its ACLs go with it and are set below)
+- name: Remove the old PVE token
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - delete
+      - "/access/users/{{ ups_cascade_pve_user }}/token/{{ ups_cascade_pve_token }}"
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  when:
+    - ups_cascade_pve_new_token | bool
+    - ups_cascade_pve_token_exists | bool
+
+- name: Create the PVE token
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - "/access/users/{{ ups_cascade_pve_user }}/token/{{ ups_cascade_pve_token }}"
+      - --privsep
+      - "1"
+      - --comment
+      - UPS cascade shutdown, managed by Ansible
+      - --output-format
+      - json
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  no_log: true
+  register: ups_cascade_pve_created
+  when: ups_cascade_pve_new_token | bool
+
+- name: Write the PVE token
+  ansible.builtin.copy:
+    content: >-
+      {{ ups_cascade_pve_user }}!{{ ups_cascade_pve_token }}={{
+      (ups_cascade_pve_created.stdout | from_json).value }}
+    dest: /var/lib/ups-cascade/pve-token
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when:
+    - ups_cascade_pve_new_token | bool
+    - not ansible_check_mode
+
+# A token gets the intersection of its own and its user's ACLs, so both need the role.
+- name: Read the PVE ACLs
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/acl
+      - --output-format
+      - json
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: false
+  check_mode: false
+  register: ups_cascade_pve_acls
+
+- name: Grant the PVE node role {{ ups_cascade_pve_role }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - /access/acl
+      - --path
+      - "/nodes/{{ ups_cascade_pve_node }}"
+      - --roles
+      - "{{ ups_cascade_pve_role }}"
+      - "--{{ item.type }}s"
+      - "{{ item.id }}"
+  delegate_to: "{{ ups_cascade_pve_host }}"
+  become: false
+  changed_when: true
+  loop:
+    - type: user
+      id: "{{ ups_cascade_pve_user }}"
+    - type: token
+      id: "{{ ups_cascade_pve_user }}!{{ ups_cascade_pve_token }}"
+  loop_control:
+    label: "{{ item.id }}"
+  when: >-
+    ups_cascade_pve_new_token | bool and item.type == 'token'
+    or ups_cascade_pve_acls.stdout | from_json
+       | selectattr('path', 'eq', '/nodes/' ~ ups_cascade_pve_node)
+       | selectattr('roleid', 'eq', ups_cascade_pve_role)
+       | selectattr('type', 'eq', item.type)
+       | selectattr('ugid', 'eq', item.id)
+       | list | length == 0

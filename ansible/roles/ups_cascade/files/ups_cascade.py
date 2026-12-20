@@ -12,18 +12,23 @@ import argparse
 import base64
 import errno
 import grp
+import http.client
 import json
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 APID_PORT = 50000
 SSH_PORT = 22
+PVE_PORT = 8006
+PVE_RETRY = 15
 EVENT_PREFIX = "@@UPS_EVENT"
 
 STATE_DIR = Path("/var/lib/ups-cascade")
@@ -34,6 +39,9 @@ KUBECONFIG = STATE_DIR / "kubeconfig"
 TALOSCONFIG = STATE_DIR / "talosconfig"
 NAS_SSH_KEY = STATE_DIR / ".ssh" / "id_ed25519"
 NAS_KNOWN_HOSTS = STATE_DIR / ".ssh" / "known_hosts"
+PVE_TOKEN = STATE_DIR / "pve-token"
+PVE_CA = STATE_DIR / "pve-ca.pem"
+PVE_PRIVILEGE = "Sys.PowerMgmt"
 TALOS_SCRIPT = LIB_DIR / "talos-shutdown.sh"
 CEPH_NAMESPACE = "rook-ceph"
 DATA_MODE = 0o640
@@ -119,6 +127,12 @@ class Config:
         self.nas_shutdown_cmd = env_str("UPS_CASCADE_NAS_SHUTDOWN_CMD", "sudo midclt call system.shutdown")
 
         self.nodes = self._parse_nodes(env_str("UPS_CASCADE_NODES"))
+
+        # empty address: no PVE host in the cascade
+        self.pve_addr = env_str("UPS_CASCADE_PVE_ADDR")
+        self.pve_name = env_str("UPS_CASCADE_PVE_NAME")
+        self.pve_node = env_str("UPS_CASCADE_PVE_NODE")
+        self.pve_deadline = env_int("UPS_CASCADE_PVE_DEADLINE", 300)
 
     @staticmethod
     def _parse_nodes(raw: str) -> list[tuple[str, str]]:
@@ -278,6 +292,39 @@ def run(argv: list[str], env: dict | None = None, timeout: int = 60) -> tuple[in
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 
+class _PinnedHTTPS(http.client.HTTPSConnection):
+    """Dials the address and verifies the certificate against the name: no DNS mid power cut."""
+
+    def __init__(self, addr: str, name: str, context: ssl.SSLContext, timeout: float) -> None:
+        super().__init__(addr, PVE_PORT, timeout=timeout, context=context)
+        self.server_name = name
+
+    def connect(self) -> None:
+        sock = socket.create_connection((self.host, self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.server_name)
+
+
+def pve_request(cfg: Config, method: str, path: str, form: dict | None = None,
+                timeout: float = 15) -> tuple[int, str]:
+    """(HTTP status, body) of a PVE API call; status 0 when the API did not answer."""
+    try:
+        token = PVE_TOKEN.read_text(encoding="utf-8").strip()
+        context = ssl.create_default_context(cafile=str(PVE_CA))
+        conn = _PinnedHTTPS(cfg.pve_addr, cfg.pve_name, context, timeout)
+        headers = {"Authorization": f"PVEAPIToken={token}"}
+        body = None
+        if form is not None:
+            body = urlencode(form)
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        conn.request(method, "/api2/json" + path, body=body, headers=headers)
+        resp = conn.getresponse()
+        text = resp.read().decode("utf-8", "replace")
+        conn.close()
+        return resp.status, text
+    except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+        return 0, str(exc)
+
+
 class Cascade:
     def __init__(self, cfg: Config, log: EventLog, state: State) -> None:
         self.cfg = cfg
@@ -302,6 +349,11 @@ class Cascade:
         self.ups_unreachable_logged = False
         self.recover_checked = time.monotonic()
         self.recover_detail = ""
+        self.pve_started: float | None = None
+        self.pve_last_try = 0.0
+        self.pve_issued = False
+        self.pve_done = False
+        self.pve_unreachable_logged = False
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -318,6 +370,11 @@ class Cascade:
         self.fsd_sent = False
         self.proc = None
         self.proc_buffer = b""
+        self.pve_started = None
+        self.pve_last_try = 0.0
+        self.pve_issued = False
+        self.pve_done = False
+        self.pve_unreachable_logged = False
 
     def elapsed(self) -> float:
         return time.monotonic() - self.phase_started
@@ -357,6 +414,9 @@ class Cascade:
             self.ol_since = None
         elif self.ol_since is None:
             self.ol_since = time.monotonic()
+
+        if self.committed and not self.pve_done:
+            self.tick_pve(snap)
 
         handler = {
             IDLE: self.tick_idle,
@@ -483,6 +543,54 @@ class Cascade:
         if not self.cfg.dry_run:
             self.state.committed = True
         self.log.event("point_of_no_return", snap, phase=self.phase, dry_run=self.cfg.dry_run)
+        self.start_pve(snap)
+
+    def start_pve(self, snap: dict | None) -> None:
+        # Committed only: a PVE host that was told to shut down stays off until someone
+        # powers it on, so a blip the cascade aborts must never reach it.
+        if not self.cfg.pve_addr:
+            self.pve_done = True
+            return
+        self.pve_started = time.monotonic()
+        self.log.event("pve_begin", snap, phase=self.phase, host=self.cfg.pve_name, node=self.cfg.pve_node)
+        if self.cfg.dry_run:
+            self.log.event("pve_shutdown_skipped", snap, phase=self.phase, reason="dry_run")
+            self.log.event("pve_down", snap, phase=self.phase, reason="dry_run")
+            self.pve_done = True
+            return
+        self.tick_pve(snap)
+
+    def tick_pve(self, snap: dict | None) -> None:
+        if self.pve_started is None:
+            return
+        timed_out = (time.monotonic() - self.pve_started) >= self.cfg.pve_deadline
+        if not self.pve_issued:
+            # Like the NAS: unreachable is not down. Only an API that accepted the
+            # shutdown and then went away counts as down.
+            if time.monotonic() - self.pve_last_try >= PVE_RETRY:
+                self.pve_last_try = time.monotonic()
+                status, body = pve_request(
+                    self.cfg, "POST", f"/nodes/{quote(self.cfg.pve_node)}/status", {"command": "shutdown"},
+                )
+                if status == 200:
+                    self.pve_issued = True
+                    self.log.event("pve_shutdown_issued", snap, phase=self.phase, status=status)
+                    return
+                if not self.pve_unreachable_logged or status != 0:
+                    self.pve_unreachable_logged = True
+                    event = "pve_unreachable" if status == 0 else "pve_shutdown_failed"
+                    self.log.event(event, snap, phase=self.phase, status=status, output=body[:200])
+            if timed_out:
+                self.log.event("pve_timeout", snap, phase=self.phase, reason="not_issued")
+                self.pve_done = True
+            return
+        if not tcp_open(self.cfg.pve_addr, PVE_PORT):
+            self.log.event("pve_down", snap, phase=self.phase)
+            self.pve_done = True
+            return
+        if timed_out:
+            self.log.event("pve_timeout", snap, phase=self.phase)
+            self.pve_done = True
 
     def tick_talos(self, snap: dict, ob: bool) -> None:
         if self.should_abort(ob):
@@ -589,8 +697,13 @@ class Cascade:
         self.set_phase(NAS)
 
     def tick_nas(self, snap: dict, ob: bool) -> None:
+        # PBS, which PVE backs up to, is a VM on the NAS: PVE goes first.
+        if not self.pve_done:
+            return
         if not self.nas_begun:
             self.nas_begun = True
+            # the NAS deadline counts from here, not from the wait for PVE
+            self.phase_started = time.monotonic()
             self.log.event("nas_begin", snap, phase=NAS, host=self.cfg.nas_host)
             if self.cfg.dry_run:
                 self.log.event("nas_shutdown_skipped", snap, phase=NAS, reason="dry_run")
@@ -863,6 +976,15 @@ def cmd_check(cfg: Config) -> int:
         record(rc == 0, check="kube_rbac", verb=verb, resource=resource)
 
     record(nas_ssh_authenticates(cfg), check="nas_ssh")
+
+    if cfg.pve_addr:
+        status, body = pve_request(cfg, "GET", "/access/permissions?" + urlencode({"path": f"/nodes/{cfg.pve_node}"}))
+        record(status == 200, check="pve_api")
+        try:
+            privileges = json.loads(body)["data"].get(f"/nodes/{cfg.pve_node}", {})
+        except (ValueError, KeyError, AttributeError, TypeError):
+            privileges = {}
+        record(bool(privileges.get(PVE_PRIVILEGE)), check="pve_permission")
 
     lines = [
         "# HELP ups_cascade_check_success 1 if a check of the UPS cascade's credentials and reach passed.",
