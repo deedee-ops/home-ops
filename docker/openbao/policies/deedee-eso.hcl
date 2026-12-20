@@ -3,3 +3,8 @@
 path "deedee/data/kubernetes/*" {
   capabilities = ["read"]
 }
+
+# Migadu account shared with ansible (PBS/PVE notifications), read by smtp-relay.
+path "deedee/data/external/email" {
+  capabilities = ["read"]
+}
