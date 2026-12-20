@@ -47,6 +47,14 @@ reboot-node node:
     done
     kubectl wait --for=condition=Ready "node/$name" --timeout=10m
 
+[doc('Write an os:operator talosconfig (1y) for the desktops, for KeePassXC')]
+operator-config out:
+    talosctl -n "{{ controller }}" config new "{{ out }}" --roles os:operator --crt-ttl 8760h
+    talosctl --talosconfig "{{ out }}" -n "{{ controller }}" version > /dev/null
+    talosctl --talosconfig "{{ out }}" config info -o yaml | yq -e '.roles | (length == 1 and .[0] == "os:operator")' > /dev/null
+    just log info "Operator talosconfig works" path "{{ out }}" \
+        expires "$(talosctl --talosconfig "{{ out }}" config info -o yaml | yq '.certNotAfter')"
+
 [doc('Render Talos config for a node')]
 render-config node:
     IS_CONTROLPLANE="$(just talos machine-controlplane "{{ node }}")"
