@@ -1,0 +1,79 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the VM definitions are complete
+  ansible.builtin.assert:
+    that:
+      - item.vmid is defined
+      - item.name is defined
+      - item.pool is defined
+      - item.disk is defined
+      - item.networks | default([]) | length > 0
+      - item.iso is not defined or item.iso in pve_vm_isos | map(attribute='url') | map('basename')
+    fail_msg: >-
+      {{ item.name | default(item.vmid | default('?')) }}: vmid, name, pool, disk and networks are required,
+      iso must name a file of pve_vm_isos
+    quiet: true
+  loop: "{{ pve_vm_list }}"
+  loop_control:
+    label: "{{ item.name | default(item.vmid | default('?')) }}"
+
+- name: Download the installer images
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    checksum: "{{ item.checksum }}"
+    dest: "{{ pve_vm_iso_dir }}/{{ item.url | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ pve_vm_isos }}"
+  loop_control:
+    label: "{{ item.url | basename }}"
+
+- name: Read the pools
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /pools
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_vm_pools
+
+- name: Assert the pools exist
+  ansible.builtin.assert:
+    that:
+      - pve_vm_missing_pools == []
+    fail_msg: "Missing pools (pve_pbs creates them): {{ pve_vm_missing_pools | join(', ') }}"
+    quiet: true
+  vars:
+    pve_vm_missing_pools: >-
+      {{ pve_vm_list | map(attribute='pool') | unique
+         | difference(pve_vm_pools.stdout | from_json | map(attribute='poolid')) }}
+
+- name: Read the guests
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/resources
+      - --type
+      - vm
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_vm_guests
+
+- name: Create or update the VMs
+  ansible.builtin.include_tasks: vm.yaml
+  loop: "{{ pve_vm_list }}"
+  loop_control:
+    loop_var: pve_vm_item
+    label: "{{ pve_vm_item.vmid }} {{ pve_vm_item.name }}"
+  vars:
+    pve_vm: "{{ pve_vm_defaults | combine(pve_vm_item) }}"
+    pve_vm_found: >-
+      {{ pve_vm_guests.stdout | from_json | selectattr('vmid', 'eq', pve_vm_item.vmid | int) | first | default({}) }}
+    pve_vm_path: "/nodes/{{ ansible_facts['hostname'] }}/qemu/{{ pve_vm_item.vmid }}"
