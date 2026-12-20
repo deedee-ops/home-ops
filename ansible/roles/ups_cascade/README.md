@@ -12,7 +12,7 @@ PowerWalker VI 750 R1U, four outlets:
 | Outlet | Load |
 | --- | --- |
 | 1 | UniFi switch (PoE for the whole network stack), NAS (TrueNAS) |
-| 2 | `blossom` / `bubbles` / `buttercup` (Talos) |
+| 2 | `blossom` / `bubbles` / `buttercup` (Talos), Proxmox VE (`proxmox`) |
 | 3 | `nutpi` (NUT primary) |
 | 4 | ISP router (no configuration possible) |
 
@@ -26,6 +26,8 @@ Ordering is forced by two dependencies:
 
 - Talos mounts **28 NFS shares from `nas-k8s.internal`**. If the NAS goes first those
   mounts hang and the drain stalls. NAS must follow Talos.
+- PVE backs up to PBS, a VM on the NAS, and its guests may use NAS storage. PVE
+  must be down before the NAS.
 - The switch carries all NUT traffic and the Pi coordinates everything, so the Pi
   cuts the bank last, killing itself, the switch and the router together.
 
@@ -96,11 +98,13 @@ TALOS   talos-shutdown.sh --ups   (UPS_DEADLINE 420s, daemon backstop +60s)
         ▼
      ═══ COMMITTED — no abort from here ═══
         ▼
+        │  also: PVE shutdown via its API (in parallel, see "Proxmox VE")
 NODES_DOWN   poll TCP 50000 on .21/.22/.23 until all refuse, or 120s
         │  still answering at the deadline → retry talosctl shutdown from here,
         │  where the per-node exit status is logged, then wait one more window
         ▼   talos_nodes_down | talos_nodes_down_timeout → talos_nodes_down_giving_up
-NAS     wait for TCP 22 to answer, then
+NAS     wait for PVE down (TCP 8006 gone) or ups_cascade_pve_deadline, then
+        wait for TCP 22 to answer, then
         ssh truenas_admin@nas-k8s.internal 'midclt call -j system.shutdown <reason>'
         │    poll TCP 22 until it stops answering, or 300s
         ▼                          nas_begin → nas_down | nas_timeout
@@ -181,6 +185,40 @@ The 15-minute cooldown exists because a flapping grid would otherwise drain the
 cluster repeatedly. A re-trigger inside the cooldown skips the ride-through and
 disallows aborting — by then there is not enough battery left to keep gambling on
 the power coming back.
+
+## Proxmox VE
+
+The PVE host (`ups_cascade_pve_host`, MS-01) is shut down **at the point of no
+return**, not after the ride-through. Nothing powers it back on but the power
+button or AC loss, so a blip the cascade aborts must never reach it. From there it
+runs in parallel with the Talos nodes powering off: `POST
+/nodes/<node>/status command=shutdown`, which makes PVE stop its guests
+(`pve-guests`, the agent's VM among them) and power off. The NAS phase waits for it,
+because PBS, where PVE backs up to, is a VM on the NAS. It counts as down once
+TCP 8006 stops answering after the API accepted the shutdown; like the NAS, an
+unreachable PVE is not a PVE that is down. A refused or unreachable call is
+retried every 15 s. `ups_cascade_pve_deadline` (300 s) counts from the point of no
+return; past it the NAS goes anyway (`pve_timeout`). The NAS deadline starts only
+after that wait. Events: `pve_begin`, `pve_shutdown_issued` |
+`pve_shutdown_failed` | `pve_unreachable`, then `pve_down` | `pve_timeout`.
+
+The PVE host replaced the old claude NUC on the same outlet with a similar
+mini-PC draw, so the budget above is unchanged. In the worst case the wait adds up
+to `ups_cascade_pve_deadline` minus the nodes' power-off time before the NAS
+phase, at the lower post-Talos load.
+
+Credentials: the API is called with a token, user `ups-cascade@pve`, token
+`cascade` (privilege-separated), both holding role `UPSCascade` (`Sys.PowerMgmt`,
+plus `Sys.Audit` for the check) on `/nodes/<node>` only: it can power the node
+off and read its status, nothing else. The role makes it on PVE by delegation and
+writes the secret to `/var/lib/ups-cascade/pve-token` (root, 0600). PVE shows a
+secret only once and cannot regenerate one, so a new secret means a new token: it
+is made when the token or the file is missing, or with
+`-e ups_cascade_pve_rotate_token=true`. The Pi dials `ups_cascade_pve_addr` and
+verifies the certificate against `ups_cascade_pve_name` with the homelab root
+(pinned to `/var/lib/ups-cascade/pve-ca.pem`), so no DNS is involved: Blocky runs
+on the cluster being drained. The hourly check adds `pve_api` and
+`pve_permission` (`Sys.PowerMgmt` on the node, as the token sees it).
 
 ## Event log
 
@@ -522,10 +560,12 @@ None of these can be checked from the repo, and each fails silently:
    flawless shutdown that needs four power buttons pressed is a poor outcome.
    Confirmed working 2026-08-09: all four booted unattended after the bank was
    re-energised.
-5. The NAS accepts the provisioned key and the sudo rule. Note `system.shutdown`
+5. **BIOS "power on after AC loss" on the PVE host** (MS-01) too, or its guests,
+   this box's agent among them, stay off after an outage.
+6. The NAS accepts the provisioned key and the sudo rule. Note `system.shutdown`
    takes a **mandatory reason** since TrueNAS 25.04, and plain `midclt call`
    returns a job id and exits 0 even when the job then fails validation — hence
    `-j` in `ups_cascade_nas_shutdown_cmd`.
-6. `systemctl start ups-cascade-recover` with no marker set logs
+7. `systemctl start ups-cascade-recover` with no marker set logs
    `recover_skipped` and exits 0.
-7. Run once with `ups_cascade_dry_run: true` and read the resulting log.
+8. Run once with `ups_cascade_dry_run: true` and read the resulting log.

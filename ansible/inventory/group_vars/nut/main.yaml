@@ -29,3 +29,9 @@ nut_secondary_password: "{{ openbao_secrets.NUT_SECONDARY_PASSWORD }}"
 ups_cascade_nas_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIINBCEk37pY8s8jr26qsPFSDbBmIzkINVw4bjnbIrnUX"
 ups_cascade_nas_private_key: "{{ openbao_secrets.UPS_CASCADE_NAS_PRIVATE_KEY }}"
 ups_cascade_vault_addr: "{{ openbao_addr }}"
+
+# Proxmox VE, shut down at the point of no return; the token is made on it by delegation
+ups_cascade_pve_host: pve
+ups_cascade_pve_addr: 192.168.42.18
+ups_cascade_pve_name: proxmox.ajgon.casa
+ups_cascade_pve_node: proxmox

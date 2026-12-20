@@ -41,6 +41,21 @@ ups_cascade_nas_user: truenas_admin
 # quotes, so an embedded space would split into two arguments.
 ups_cascade_nas_shutdown_cmd: sudo midclt call -j system.shutdown ups-cascade
 
+# Proxmox VE host shut down at the point of no return, before the NAS (PBS is a VM there).
+# Empty ups_cascade_pve_host leaves PVE out. The API is dialled by address and verified
+# against ups_cascade_pve_name with homelab_ca_certificate, so no DNS is needed mid cut.
+ups_cascade_pve_host: ""
+ups_cascade_pve_addr: ""
+ups_cascade_pve_name: ""
+# PVE node name (its hostname), as in /nodes/<node>
+ups_cascade_pve_node: ""
+ups_cascade_pve_deadline: 300
+ups_cascade_pve_user: ups-cascade@pve
+ups_cascade_pve_token: cascade
+ups_cascade_pve_role: UPSCascade
+# -e ups_cascade_pve_rotate_token=true replaces the token even when it still works
+ups_cascade_pve_rotate_token: false
+
 # The API VIP shares the Pi's subnet but is advertised over BGP, so on-link ARP
 # never resolves it. A /32 with the nodes as next hops is what fixes it - the
 # next hops are taken from ups_cascade_nodes.
