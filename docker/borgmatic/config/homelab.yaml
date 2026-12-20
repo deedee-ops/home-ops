@@ -45,7 +45,7 @@ archive_name_format: 'homelab-{now:%Y-%m-%d-%H%M%S}'
 # retention
 keep_daily: 7
 keep_weekly: 4
-keep_monthly: 3
+keep_monthly: 2
 keep_yearly: 0
 
 # consistency
