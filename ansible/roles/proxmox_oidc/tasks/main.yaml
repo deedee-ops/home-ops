@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_oidc_products
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_oidc_products"
+    quiet: true
+
+- name: Assert the realm is configured
+  ansible.builtin.assert:
+    that:
+      - proxmox_oidc_realm | length > 0
+      - proxmox_oidc_issuer_url is match('https://')
+      - proxmox_oidc_client_id | length > 0
+      - proxmox_oidc_client_secret | length > 0
+    fail_msg: proxmox_oidc_realm, _issuer_url (https), _client_id and _client_secret are required
+    quiet: true
+
+- name: Configure the realm and users
+  ansible.builtin.include_tasks: "{{ proxmox_product }}.yaml"

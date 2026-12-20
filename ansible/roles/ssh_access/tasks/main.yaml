@@ -1,0 +1,79 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Runs in a play with gather_facts: false - facts need a working connection, which is
+# what this role sets up.
+- name: Assert an authorized key is configured
+  ansible.builtin.assert:
+    that:
+      - ssh_access_authorized_keys | length > 0
+    fail_msg: ssh_access_authorized_keys is empty - there is nothing to log in with
+    quiet: true
+
+# accept-new also records the host key of a fresh box, so the password login below
+# passes host_key_checking.
+- name: Probe key based ssh
+  ansible.builtin.command:
+    argv: >-
+      {{ ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'StrictHostKeyChecking=accept-new',
+          '-p', ansible_port | default(22) | string]
+         + (['-i', ansible_ssh_private_key_file] if ansible_ssh_private_key_file is defined else [])
+         + [ansible_user ~ '@' ~ (ansible_host | default(inventory_hostname)), 'true'] }}
+  delegate_to: localhost
+  # ansible.cfg defaults to become, and group vars don't apply to the delegated localhost
+  become: false
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  register: ssh_access_probe
+
+- name: Collect the hosts without key access
+  ansible.builtin.set_fact:
+    ssh_access_locked_out: >-
+      {{ ansible_play_hosts | select('in', ansible_play_hosts
+         | map('extract', hostvars) | selectattr('ssh_access_probe.rc', 'ne', 0)
+         | map(attribute='inventory_hostname')) | list }}
+
+# pause runs once for the whole play, so it asks once for every locked out host.
+- name: Ask for the ssh password
+  ansible.builtin.pause:
+    prompt: "No key access to {{ ssh_access_locked_out | join(', ') }}. Password for {{ ansible_user }}"
+    echo: false
+  register: ssh_access_prompt
+  when: ssh_access_locked_out | length > 0
+
+- name: Log in with the password # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    ansible_password: "{{ ssh_access_prompt.user_input }}"
+  when: ssh_access_probe.rc != 0
+  no_log: true
+
+# follow: on Proxmox VE root's authorized_keys is a symlink into /etc/pve (cluster wide).
+- name: Install the authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ ansible_user }}"
+    key: "{{ item }}"
+    state: present
+    exclusive: false
+    follow: true
+  loop: "{{ ssh_access_authorized_keys }}"
+
+# Check mode installs nothing, so there the password stays for the rest of the run.
+- name: Drop the password # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    ansible_password: ""
+  when:
+    - ssh_access_probe.rc != 0
+    - not ansible_check_mode
+
+- name: Reset the connection
+  ansible.builtin.meta: reset_connection
+
+- name: Verify key based login
+  ansible.builtin.command: "true"
+  changed_when: false
+  check_mode: false
+
+# Only after key login is proven: from then on the password prompt above can no longer help.
+- name: Disable password logins
+  ansible.builtin.include_tasks: disable_password.yaml
+  when: ssh_access_disable_password | bool

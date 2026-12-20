@@ -1,0 +1,5 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Update the CA store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true

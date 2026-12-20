@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Shared by every Proxmox product group (proxmox_backup now, PVE later).
+# Proxmox is administered as root (web UI root@pam, PVE cluster ssh); there is no sudo.
+ansible_user: root
+ansible_become: false
+ansible_python_interpreter: /usr/bin/python3
+
+ca_trust_certificates:
+  homelab-root-ec384: "{{ homelab_ca_certificate }}"
+
+# The LB IPs are BGP-only and sit in the hosts' own subnet, so without a route they are
+# ARPed for and unreachable. envoy-internal (id.ajgon.casa for OIDC, every LAN route).
+lb_routes_destinations:
+  - 192.168.42.30
+lb_routes_nexthops:
+  - 192.168.42.21
+  - 192.168.42.22
+  - 192.168.42.23
+
+# pocket-id; users are <preferred_username>@ajgon.casa. Each product has its own client
+# (id + secret in the product group), see kubernetes/apps/security/pocket-id/clients.
+proxmox_oidc_realm: ajgon.casa
+proxmox_oidc_issuer_url: https://id.ajgon.casa
+proxmox_oidc_username_claim: preferred_username
+proxmox_oidc_admins:
+  - name: ajgon
+
+# OpenBao pki_int ACME, chains to homelab_ca_certificate
+proxmox_acme_account: openbao
+proxmox_acme_directory: https://bao.ajgon.casa/v1/pki_int/acme/directory
+proxmox_acme_contact: deedee@ajgon.casa
+
+openbao_shared_secrets_paths:
+  email: deedee/external/email
+
+# Migadu account shared with smtp-relay (deedee/external/email); the recipient is ours
+proxmox_notifications_smtp_host: "{{ openbao_shared_secrets.email.SMTP_HOST }}"
+proxmox_notifications_smtp_port: "{{ openbao_shared_secrets.email.SMTP_PORT }}"
+proxmox_notifications_smtp_security: "{{ openbao_shared_secrets.email.SMTP_SECURITY }}"
+proxmox_notifications_smtp_username: "{{ openbao_shared_secrets.email.SMTP_USERNAME }}"
+proxmox_notifications_smtp_password: "{{ openbao_shared_secrets.email.SMTP_PASSWORD }}"
+proxmox_notifications_from: "{{ openbao_shared_secrets.email.SMTP_FROM }}"
+proxmox_notifications_mailto:
+  - deedee@ajgon.casa

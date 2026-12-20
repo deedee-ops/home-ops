@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert next hops are configured
+  ansible.builtin.assert:
+    that:
+      - lb_routes_destinations | length == 0 or lb_routes_nexthops | length > 0
+    fail_msg: lb_routes_nexthops is empty - there is nothing to route the LoadBalancer IPs through
+    quiet: true
+
+- name: Assert ifupdown2 manages the network
+  ansible.builtin.command: dpkg-query --show --showformat=${Status} ifupdown2
+  changed_when: false
+  check_mode: false
+  register: lb_routes_ifupdown2
+  failed_when: lb_routes_ifupdown2.stdout != 'install ok installed'
+
+# Static next hops have no liveness detection; with this the kernel skips a next hop
+# whose ARP entry failed, so a dead node stops getting new flows.
+- name: Skip next hops with failed neighbours
+  ansible.posix.sysctl:
+    name: net.ipv4.fib_multipath_use_neigh
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-lb-routes.conf
+    state: present
+
+- name: Write the routes
+  ansible.builtin.template:
+    src: lb-routes.j2
+    dest: /etc/network/interfaces.d/lb-routes
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload the network configuration
+
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the routes
+  ansible.builtin.command:
+    argv:
+      - ip
+      - -json
+      - route
+      - get
+      - "{{ item }}"
+  changed_when: false
+  check_mode: false
+  loop: "{{ lb_routes_destinations }}"
+  register: lb_routes_get
+
+# `ip route get` resolves one next hop; on-link (no gateway) means the route is missing
+- name: Assert the routes go through a node
+  ansible.builtin.assert:
+    that:
+      - (item.stdout | from_json)[0].gateway | default('') in lb_routes_nexthops
+    fail_msg: "{{ item.item }} is not routed via a node: {{ item.stdout }}"
+    quiet: true
+  loop: "{{ lb_routes_get.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode

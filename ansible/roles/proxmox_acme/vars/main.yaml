@@ -1,0 +1,5 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# products with a tasks/<product>.yaml
+proxmox_acme_products:
+  - pbs

@@ -239,3 +239,77 @@ spec:
             description: >-
               Check `garage block list-errors` on the NAS. Missing or corrupt blocks mean objects that can no
               longer be read.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pbs-rules
+spec:
+  groups:
+    - name: pbs.rules
+      rules:
+        - alert: PBSDown
+          expr: up{job="node-exporter",node="pbs"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Proxmox Backup Server is not reachable, backups are not being taken.
+        - alert: PBSServiceDown
+          expr: >-
+            node_systemd_unit_state{node="pbs",state="active",name=~"proxmox-backup.service|proxmox-backup-proxy.service|proxmox-backup-daily-update.timer|pbs-status.timer"}
+            == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.name }} is not active on pbs."
+        - alert: PBSJobFailed
+          expr: pbs_job_last_run_ok{node="pbs"} == 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "PBS {{ $labels.kind }} job {{ $labels.id }} did not end OK."
+            description: Check the task log in the PBS UI (Datastore {{ $labels.store }}, then the job's tab).
+        - alert: PBSJobOverdue
+          expr: time() - pbs_job_next_run_timestamp_seconds{node="pbs"} > 6 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PBS {{ $labels.kind }} job {{ $labels.id }} is {{ $value | humanizeDuration }} past its schedule."
+            description: The job did not start; check proxmox-backup-proxy on pbs.
+        - alert: PBSCertificateExpiringSoon
+          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 21 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The PBS certificate expires in {{ $value | humanizeDuration }}."
+            description: >-
+              ACME renewal from OpenBao starts 30 days before expiry, so it has been failing for days. Check
+              proxmox-backup-daily-update.service on pbs.
+        - alert: PBSCertificateExpiring
+          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 7 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "The PBS certificate expires in {{ $value | humanizeDuration }}."
+        - alert: PBSStatusFailing
+          expr: pbs_status_up{node="pbs"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: pbs-status cannot read the PBS job results, the PBS job alerts are blind.
+        - alert: PBSStatusStale
+          expr: >-
+            (up{job="node-exporter",node="pbs"} == 1)
+            unless on (node) (time() - pbs_status_timestamp_seconds{node="pbs"} < 1800)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The PBS job results on pbs have not been updated for 30 minutes.

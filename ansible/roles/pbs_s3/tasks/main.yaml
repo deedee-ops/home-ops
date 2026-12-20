@@ -1,0 +1,83 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the endpoint is configured
+  ansible.builtin.assert:
+    that:
+      - pbs_s3_id is match('^[A-Za-z0-9_][A-Za-z0-9._-]*$')
+      - pbs_s3_endpoint is match('^https://[^/]+/?$')
+      - pbs_s3_access_key | length > 0
+      - pbs_s3_secret_key | length > 0
+      - pbs_s3_bucket | length > 0
+    fail_msg: pbs_s3_id, _endpoint (https://host[:port]), _access_key, _secret_key and _bucket are required
+    quiet: true
+  no_log: true
+
+# The secret key is only in s3.cfg (the API leaves it out), so the section is parsed from there.
+- name: Read the S3 configuration
+  ansible.builtin.slurp:
+    src: /etc/proxmox-backup/s3.cfg
+  register: pbs_s3_cfg
+  failed_when: false
+  no_log: true
+
+- name: Compare the endpoint
+  ansible.builtin.set_fact:
+    pbs_s3_exists: "{{ pbs_s3_section | length > 0 }}"
+    pbs_s3_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pbs_s3_wanted.items() -%}
+      {%-   if value != pbs_s3_current[key] | default('') -%}
+      {%-     set _ = args.extend(['--delete', key] if value == '' else ['--' ~ key, value]) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ args }}
+    pbs_s3_create_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pbs_s3_wanted.items() if value != '' -%}
+      {%-   set _ = args.extend(['--' ~ key, value]) -%}
+      {%- endfor -%}
+      {{ args }}
+  vars:
+    pbs_s3_text: "{{ (pbs_s3_cfg.content | default('') | b64decode) ~ '\n' }}"
+    pbs_s3_section: >-
+      {{ pbs_s3_text | regex_search('(?m)^s3-endpoint: ' ~ (pbs_s3_id | regex_escape) ~ '\s*\n((?:[ \t]+.*\n)*)', '\1')
+         | default([''], true) | first }}
+    pbs_s3_current: >-
+      {{ dict(pbs_s3_section.splitlines() | map('trim') | select | map('split', ' ', 1)) }}
+    pbs_s3_url: "{{ pbs_s3_endpoint | urlsplit }}"
+    pbs_s3_wanted:
+      endpoint: "{{ pbs_s3_url.hostname }}"
+      port: "{{ pbs_s3_url.port | default('', true) | string }}"
+      region: "{{ pbs_s3_region }}"
+      path-style: "{{ pbs_s3_path_style | bool | string | lower }}"
+      access-key: "{{ pbs_s3_access_key }}"
+      secret-key: "{{ pbs_s3_secret_key }}"
+  no_log: true
+
+- name: Create the endpoint
+  ansible.builtin.command:
+    argv: "{{ ['proxmox-backup-manager', 's3', 'endpoint', 'create', pbs_s3_id] + pbs_s3_create_args }}"
+  changed_when: true
+  when: not pbs_s3_exists
+  no_log: true
+
+# The CLI has no update; the local API does the same as the web UI
+- name: Update the endpoint
+  ansible.builtin.command:
+    argv: "{{ ['proxmox-backup-debug', 'api', 'set', '/config/s3/' ~ pbs_s3_id] + pbs_s3_args }}"
+  changed_when: true
+  when:
+    - pbs_s3_exists
+    - pbs_s3_args | length > 0
+  no_log: true
+
+- name: Check access to the bucket
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - s3
+      - check
+      - "{{ pbs_s3_id }}"
+      - "{{ pbs_s3_bucket }}"
+  changed_when: false
+  when: not ansible_check_mode

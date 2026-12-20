@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Account name: letters, digits, `.`, `_`, `-` (no spaces)
+proxmox_acme_account: ""
+# ACME directory URL; the account is bound to it at registration
+proxmox_acme_directory: ""
+proxmox_acme_contact: ""
+
+# Certificate names, ordered with HTTP-01 (PBS' built-in standalone plugin on :80);
+# empty registers the account only. At most 5.
+proxmox_acme_domains: []

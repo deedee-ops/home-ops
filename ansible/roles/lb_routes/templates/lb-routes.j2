@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# ifupdown2 merges this stanza into the one in /etc/network/interfaces.
+{% set nexthops = lb_routes_nexthops | map('regex_replace', '^(.+)$', 'nexthop via \\1 dev ' ~ lb_routes_interface) | join(' ') %}
+iface {{ lb_routes_interface }}
+{% for destination in lb_routes_destinations %}
+	post-up ip route replace {{ destination }}/32 {{ nexthops }}
+	pre-down ip route del {{ destination }}/32 || true
+{% endfor %}

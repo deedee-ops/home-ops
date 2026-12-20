@@ -1,0 +1,6 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Added to the connection user's authorized_keys; keys already there are kept.
+ssh_access_authorized_keys: []
+# sshd then accepts keys only (root included, by key).
+ssh_access_disable_password: true

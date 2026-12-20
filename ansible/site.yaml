@@ -8,45 +8,101 @@
   tags:
     - always
   tasks:
-    - name: Assert VAULT_TOKEN is set
-      ansible.builtin.assert:
-        that:
-          - lookup('env', 'VAULT_TOKEN') | length > 0
-        fail_msg: VAULT_TOKEN is empty - secrets are read from {{ openbao_addr }} at provision time
-        quiet: true
-      delegate_to: localhost
-      run_once: true
+    # Groups without an OpenBao entry skip the whole play; so does a run given
+    # -e openbao_secrets=... (testing with stand-in values).
+    - name: Read the group secrets from OpenBao
+      when:
+        - openbao_secrets_path is defined
+        - openbao_secrets is not defined
+      block:
+        - name: Assert VAULT_TOKEN is set
+          ansible.builtin.assert:
+            that:
+              - lookup('env', 'VAULT_TOKEN') | length > 0
+            fail_msg: VAULT_TOKEN is empty - secrets are read from {{ openbao_addr }} at provision time
+            quiet: true
+          delegate_to: localhost
 
-    - name: Read the group secrets
-      ansible.builtin.command:
-        argv:
-          - bao
-          - kv
-          - get
-          - -format=json
-          - "{{ openbao_secrets_path }}"
-      environment:
-        VAULT_ADDR: "{{ openbao_addr }}"
-        VAULT_TOKEN: "{{ lookup('env', 'VAULT_TOKEN') }}"
-      delegate_to: localhost
-      register: openbao_read
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      no_log: true
+        - name: Read the group secrets
+          ansible.builtin.command:
+            argv:
+              - bao
+              - kv
+              - get
+              - -format=json
+              - "{{ openbao_secrets_path }}"
+          environment:
+            VAULT_ADDR: "{{ openbao_addr }}"
+            VAULT_TOKEN: "{{ lookup('env', 'VAULT_TOKEN') }}"
+          delegate_to: localhost
+          register: openbao_read
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          no_log: true
 
-    # stderr is bao's own error message and carries no secret values
-    - name: Assert the secrets were read
-      ansible.builtin.assert:
-        that:
-          - openbao_read.rc == 0
-        fail_msg: "bao kv get {{ openbao_secrets_path }} failed: {{ openbao_read.stderr }}"
-        quiet: true
+        # stderr is bao's own error message and carries no secret values
+        - name: Assert the secrets were read
+          ansible.builtin.assert:
+            that:
+              - openbao_read.rc == 0
+            fail_msg: "bao kv get {{ openbao_secrets_path }} failed: {{ openbao_read.stderr }}"
+            quiet: true
 
-    - name: Keep the group secrets
-      ansible.builtin.set_fact:
-        openbao_secrets: "{{ (openbao_read.stdout | from_json).data.data }}"
-      no_log: true
+        - name: Keep the group secrets
+          ansible.builtin.set_fact:
+            openbao_secrets: "{{ (openbao_read.stdout | from_json).data.data }}"
+          no_log: true
+
+    # Keys shared between groups and with the cluster (e.g. the mail account), by name:
+    # openbao_shared_secrets_paths: {email: deedee/external/email} -> openbao_shared_secrets.email.<KEY>
+    - name: Read the shared secrets from OpenBao
+      when:
+        - openbao_shared_secrets_paths is defined
+        - openbao_shared_secrets is not defined
+      block:
+        - name: Read the shared secrets
+          ansible.builtin.command:
+            argv:
+              - bao
+              - kv
+              - get
+              - -format=json
+              - "{{ item.value }}"
+          environment:
+            VAULT_ADDR: "{{ openbao_addr }}"
+            VAULT_TOKEN: "{{ lookup('env', 'VAULT_TOKEN') }}"
+          loop: "{{ openbao_shared_secrets_paths | dict2items }}"
+          loop_control:
+            label: "{{ item.key }}"
+          delegate_to: localhost
+          register: openbao_shared_read
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          no_log: true
+
+        # loops over rc and stderr only: a failed item is printed whole, stdout holds the secrets
+        - name: Assert the shared secrets were read
+          ansible.builtin.assert:
+            that:
+              - item.0 == 0
+            fail_msg: "bao kv get {{ item.2 }} failed: {{ item.1 }}"
+            quiet: true
+          loop: >-
+            {{ openbao_shared_read.results | map(attribute='rc')
+               | zip(openbao_shared_read.results | map(attribute='stderr'),
+                     openbao_shared_read.results | map(attribute='item.value')) | list }}
+          loop_control:
+            label: "{{ item.2 }}"
+
+        - name: Keep the shared secrets
+          ansible.builtin.set_fact:
+            openbao_shared_secrets: >-
+              {{ dict(openbao_shared_read.results | map(attribute='item.key')
+                      | zip(openbao_shared_read.results | map(attribute='stdout') | map('from_json')
+                            | map(attribute='data') | map(attribute='data'))) }}
+          no_log: true
 
 - name: Detect the connection user
   hosts: vps
@@ -98,3 +154,26 @@
     - role: nut
     - role: node_exporter
     - role: ups_cascade
+
+# facts need the working connection ssh_access sets up, hence a play of its own
+- name: Set up ssh access to Proxmox Backup Server
+  hosts: proxmox_backup
+  gather_facts: false
+  roles:
+    - role: ssh_access
+
+- name: Provision Proxmox Backup Server
+  hosts: proxmox_backup
+  gather_facts: true
+  roles:
+    - role: proxmox_repositories
+    - role: proxmox_fake_subscription
+    - role: ca_trust
+    - role: lb_routes
+    # after ca_trust and lb_routes: PBS fetches the issuer's discovery document over them
+    - role: proxmox_oidc
+    - role: proxmox_acme
+    - role: pbs_s3
+    - role: pbs_datastore
+    - role: proxmox_notifications
+    - role: node_exporter

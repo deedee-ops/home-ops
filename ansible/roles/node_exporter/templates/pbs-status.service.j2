@@ -1,0 +1,12 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the Proxmox Backup Server job results
+After=proxmox-backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/node-exporter/pbs-status
+Environment=TEXTFILE_DIR={{ node_exporter_textfile_directory }}
+Nice=10
+LogLevelMax=notice
+SyslogLevel=warning

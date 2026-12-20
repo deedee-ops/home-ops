@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# LoadBalancer IPs to route; only externalTrafficPolicy: Cluster services (any node serves them)
+lb_routes_destinations: []
+# Kubernetes node addresses, used as ECMP next hops
+lb_routes_nexthops: []
+# Interface the nodes are reached on
+lb_routes_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"

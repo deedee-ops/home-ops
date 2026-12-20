@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_notifications_products
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_notifications_products"
+    quiet: true
+
+- name: Assert the endpoint is configured
+  ansible.builtin.assert:
+    that:
+      - proxmox_notifications_endpoint is match('^[A-Za-z0-9_][A-Za-z0-9._-]*$')
+      - proxmox_notifications_smtp_host | length > 0
+      - proxmox_notifications_smtp_port | int > 0
+      - proxmox_notifications_smtp_security in ['starttls', 'tls', 'insecure']
+      - proxmox_notifications_from is match('^[^@ ]+@[^@ ]+$')
+      - proxmox_notifications_mailto | length > 0
+    fail_msg: >-
+      proxmox_notifications_smtp_host, _smtp_port, _smtp_security (starttls|tls|insecure), _from and _mailto
+      are required
+    quiet: true
+
+- name: Configure the notifications
+  ansible.builtin.include_tasks: "{{ proxmox_product }}.yaml"

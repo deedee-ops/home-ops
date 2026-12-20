@@ -1,0 +1,54 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# One prune-job or verify-job: created when missing, otherwise only changed fields are
+# updated ('' -> --delete). Values are compared as lowercase strings.
+- name: Read the jobs of kind {{ pbs_datastore_job_kind }}
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - "{{ pbs_datastore_job_kind }}"
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pbs_datastore_jobs
+
+- name: Compare the {{ pbs_datastore_job_kind }}
+  ansible.builtin.set_fact:
+    pbs_datastore_job_exists: "{{ pbs_datastore_job_found != {} }}"
+    pbs_datastore_job_create_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pbs_datastore_job_wanted.items() if value != '' -%}
+      {%-   set _ = args.extend(['--' ~ key, value]) -%}
+      {%- endfor -%}
+      {{ args }}
+    pbs_datastore_job_update_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pbs_datastore_job_wanted.items() -%}
+      {%-   if value != pbs_datastore_job_found[key] | default('') | string | lower -%}
+      {%-     set _ = args.extend(['--delete', key] if value == '' else ['--' ~ key, value]) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ args }}
+  vars:
+    pbs_datastore_job_found: >-
+      {{ pbs_datastore_jobs.stdout | from_json | selectattr('id', 'eq', pbs_datastore_job_id) | first | default({}) }}
+
+- name: Create the {{ pbs_datastore_job_kind }}
+  ansible.builtin.command:
+    argv: >-
+      {{ ['proxmox-backup-manager', pbs_datastore_job_kind, 'create', pbs_datastore_job_id]
+         + pbs_datastore_job_create_args }}
+  changed_when: true
+  when: not pbs_datastore_job_exists
+
+- name: Update the {{ pbs_datastore_job_kind }}
+  ansible.builtin.command:
+    argv: >-
+      {{ ['proxmox-backup-manager', pbs_datastore_job_kind, 'update', pbs_datastore_job_id]
+         + pbs_datastore_job_update_args }}
+  changed_when: true
+  when:
+    - pbs_datastore_job_exists
+    - pbs_datastore_job_update_args | length > 0

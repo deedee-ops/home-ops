@@ -54,7 +54,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: node_exporter_rpi_throttled | bool or node_exporter_nut_ups | length > 0
+  when: node_exporter_rpi_throttled | bool or node_exporter_nut_ups | length > 0 or node_exporter_pbs_status | bool
 
 - name: Publish the Raspberry Pi throttling flags
   when: node_exporter_rpi_throttled | bool
@@ -123,5 +123,40 @@
     - name: Publish the UPS readings now
       ansible.builtin.systemd_service:
         name: nut-ups.service
+        state: started
+      when: not ansible_check_mode
+
+- name: Publish the Proxmox Backup Server job results
+  when: node_exporter_pbs_status | bool
+  block:
+    - name: Install the PBS status script
+      ansible.builtin.copy:
+        src: pbs-status
+        dest: /usr/local/lib/node-exporter/pbs-status
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the PBS status units
+      ansible.builtin.template:
+        src: "pbs-status.{{ item }}.j2"
+        dest: "/etc/systemd/system/pbs-status.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - service
+        - timer
+
+    - name: Enable and start the PBS status timer
+      ansible.builtin.systemd_service:
+        name: pbs-status.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Publish the PBS status now
+      ansible.builtin.systemd_service:
+        name: pbs-status.service
         state: started
       when: not ansible_check_mode

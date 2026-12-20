@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+proxmox_fake_subscription_deb: >-
+  pve-fake-subscription_{{ proxmox_fake_subscription_version | regex_replace('^v', '') }}+git-1_all.deb
+proxmox_fake_subscription_url: >-
+  https://github.com/Jamesits/pve-fake-subscription/releases/download/{{ proxmox_fake_subscription_version
+  }}/{{ proxmox_fake_subscription_deb | urlencode }}
+proxmox_fake_subscription_cache: /var/cache/pve-fake-subscription
+
+# Command printing the subscription as JSON with a `status` field, and its active value
+proxmox_fake_subscription_check:
+  pbs:
+    argv:
+      - proxmox-backup-manager
+      - subscription
+      - get
+      - --output-format
+      - json
+    active: active

@@ -1,0 +1,178 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Read the ACME accounts
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acme
+      - account
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_accounts
+
+- name: Read the account
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acme
+      - account
+      - info
+      - "{{ proxmox_acme_account }}"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_info
+  when: proxmox_acme_account in proxmox_acme_accounts.stdout | from_json | map(attribute='name')
+
+# The directory is fixed at registration; moving means a new account.
+- name: Assert the account uses the configured directory
+  ansible.builtin.assert:
+    that:
+      - (proxmox_acme_info.stdout | from_json).directory == proxmox_acme_directory
+    fail_msg: >-
+      account {{ proxmox_acme_account }} is registered with {{ (proxmox_acme_info.stdout | from_json).directory }}.
+      Deactivate it (proxmox-backup-manager acme account deactivate {{ proxmox_acme_account }}) to register
+      it again with {{ proxmox_acme_directory }}.
+    quiet: true
+  when: proxmox_acme_info is not skipped
+
+# register asks about external account binding on stdin; OpenBao needs none.
+- name: Register the account
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acme
+      - account
+      - register
+      - "{{ proxmox_acme_account }}"
+      - "{{ proxmox_acme_contact }}"
+      - --directory
+      - "{{ proxmox_acme_directory }}"
+    stdin: "n"
+  changed_when: true
+  when: proxmox_acme_info is skipped
+
+- name: Update the contact
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acme
+      - account
+      - update
+      - "{{ proxmox_acme_account }}"
+      - --contact
+      - "{{ proxmox_acme_contact }}"
+  changed_when: true
+  when:
+    - proxmox_acme_info is not skipped
+    - (proxmox_acme_info.stdout | from_json).account.contact | default([]) != ['mailto:' ~ proxmox_acme_contact]
+
+- name: Read the node configuration
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - node
+      - show
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_node
+  when: proxmox_acme_domains | length > 0
+
+# No plugin = standalone, the HTTP-01 listener PBS runs on :80 during an order
+- name: Configure the certificate domains
+  ansible.builtin.command:
+    argv: "{{ ['proxmox-backup-manager', 'node', 'update'] + proxmox_acme_node_args }}"
+  vars:
+    proxmox_acme_node_args: >-
+      {%- set args = ['--acme', 'account=' ~ proxmox_acme_account] -%}
+      {%- for i in range(5) -%}
+      {%-   if i < proxmox_acme_domains | length -%}
+      {%-     set _ = args.extend(['--acmedomain' ~ i, 'domain=' ~ proxmox_acme_domains[i]]) -%}
+      {%-   elif ('acmedomain' ~ i) in proxmox_acme_node_current -%}
+      {%-     set _ = args.extend(['--delete', 'acmedomain' ~ i]) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ args }}
+    proxmox_acme_node_current: "{{ proxmox_acme_node.stdout | from_json }}"
+    proxmox_acme_node_wanted: >-
+      {%- set wanted = {'acme': 'account=' ~ proxmox_acme_account} -%}
+      {%- for domain in proxmox_acme_domains -%}
+      {%-   set _ = wanted.update({'acmedomain' ~ loop.index0: 'domain=' ~ domain}) -%}
+      {%- endfor -%}
+      {{ wanted }}
+  changed_when: true
+  register: proxmox_acme_node_update
+  when:
+    - proxmox_acme_domains | length > 0
+    - >-
+      proxmox_acme_node_current | dict2items | selectattr('key', 'match', '^acme') | items2dict
+      != proxmox_acme_node_wanted
+
+# Order when the served certificate does not chain to the system store (still the
+# self-signed one) or misses a domain; renewal is PBS' own job, see below.
+- name: Check the certificate
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      pem=/etc/proxmox-backup/proxy.pem
+      openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt -untrusted "$pem" "$pem" >/dev/null
+      openssl x509 -in "$pem" -noout -checkend 0 >/dev/null
+      for domain in {{ proxmox_acme_domains | map('quote') | join(' ') }}; do
+        openssl x509 -in "$pem" -noout -checkhost "$domain" | grep -q 'does match'
+      done
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: proxmox_acme_cert
+  when: proxmox_acme_domains | length > 0
+
+# --force: PBS only orders when the current certificate expires within 30 days
+- name: Order the certificate
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acme
+      - cert
+      - order
+      - --force
+      - "true"
+  changed_when: true
+  when:
+    - proxmox_acme_domains | length > 0
+    - proxmox_acme_cert.rc != 0 or proxmox_acme_node_update is changed
+
+# proxmox-backup-daily-update renews ACME certificates within 30 days of expiry
+- name: Enable the daily renewal
+  ansible.builtin.systemd_service:
+    name: proxmox-backup-daily-update.timer
+    enabled: true
+    state: started
+  when: proxmox_acme_domains | length > 0
+
+- name: Verify the served certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - s_client
+      - -connect
+      - localhost:8007
+      - -servername
+      - "{{ proxmox_acme_domains[0] }}"
+      - -verify_return_error
+      - -verify_hostname
+      - "{{ proxmox_acme_domains[0] }}"
+      - -CAfile
+      - /etc/ssl/certs/ca-certificates.crt
+    stdin: ""
+  changed_when: false
+  check_mode: false
+  when:
+    - proxmox_acme_domains | length > 0
+    - not ansible_check_mode
