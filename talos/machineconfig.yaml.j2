@@ -480,7 +480,20 @@ configuration:
       - path: /readyz
       - path: /healthz
     enabled: true
-  jwt: []
+  jwt:
+    # {% if oidcIssuer | default("") %}
+    - issuer:
+        url: '{{ oidcIssuer }}'
+        audiences:
+          - kubernetes
+      claimMappings:
+        username:
+          claim: preferred_username
+          prefix: "oidc:"
+        groups:
+          claim: groups
+          prefix: "oidc:"
+    # {% endif %}
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
