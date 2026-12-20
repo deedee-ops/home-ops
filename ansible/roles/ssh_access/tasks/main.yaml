@@ -47,15 +47,34 @@
   when: ssh_access_probe.rc != 0
   no_log: true
 
-# follow: on Proxmox VE root's authorized_keys is a symlink into /etc/pve (cluster wide).
+# Not ansible.posix.authorized_key: on Proxmox VE root's authorized_keys is a symlink into /etc/pve
+# (pmxcfs, cluster wide), which refuses the chmod/chown the module does on every write. Keys are
+# only appended, matched by their base64 body, and the file keeps whatever mode it has.
 - name: Install the authorized keys
-  ansible.posix.authorized_key:
-    user: "{{ ansible_user }}"
-    key: "{{ item }}"
-    state: present
-    exclusive: false
-    follow: true
-  loop: "{{ ssh_access_authorized_keys }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      file="$HOME/.ssh/authorized_keys"
+      if [ ! -e "$file" ]; then
+        install -d -m 0700 "$HOME/.ssh"
+        install -m 0600 /dev/null "$file"
+      fi
+      changed=0
+      while IFS= read -r key; do
+        [ -n "$key" ] || continue
+        rest=${key#* }
+        body=${rest%% *}
+        if ! grep -qF -- "$body" "$file"; then
+          if [ -s "$file" ] && [ "$(tail -c 1 "$file")" != "" ]; then printf '\n' >> "$file"; fi
+          printf '%s\n' "$key" >> "$file"
+          changed=1
+        fi
+      done
+      echo "changed=$changed"
+    stdin: "{{ ssh_access_authorized_keys | join('\n') }}"
+    executable: /bin/sh
+  register: ssh_access_keys
+  changed_when: "'changed=1' in ssh_access_keys.stdout"
 
 # Check mode installs nothing, so there the password stays for the rest of the run.
 - name: Drop the password # noqa: var-naming[no-role-prefix]

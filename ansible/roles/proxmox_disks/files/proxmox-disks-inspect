@@ -1,0 +1,100 @@
+#!/usr/bin/python3
+"""Report the disk state proxmox_disks acts on, as JSON. Changes nothing.
+
+Usage: proxmox-disks-inspect '<json spec>'
+spec: {"root_vg", "root_lv", "root_thinpool", "lvmthin": [{"storage", "vg", "thinpool", "device"}]}
+"""
+import json
+import os
+import subprocess
+import sys
+
+
+def run(*argv):
+    return subprocess.run(argv, check=True, capture_output=True, text=True).stdout
+
+
+def lvm(report, *argv):
+    out = json.loads(run(report, "--reportformat", "json", "--units", "b", "--nosuffix", *argv))
+    return out["report"][0][report.rstrip("s") if report != "lvs" else "lv"]
+
+
+def lsblk(path):
+    out = json.loads(run("lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,FSTYPE,SIZE,MOUNTPOINTS", path))
+    return out["blockdevices"][0]
+
+
+def walk(node, depth=0):
+    yield depth, node
+    for child in node.get("children", []):
+        yield from walk(child, depth + 1)
+
+
+def human(size):
+    size = float(size)
+    for unit in ("B", "K", "M", "G", "T"):
+        if size < 1024 or unit == "T":
+            return f"{size:.1f}{unit}"
+        size /= 1024
+
+
+spec = json.loads(sys.argv[1])
+pvs = lvm("pvs", "-o", "pv_name,vg_name")
+vgs = {v["vg_name"]: v for v in lvm("vgs", "-o", "vg_name,vg_free,vg_extent_size,pv_count")}
+lvs = lvm("lvs", "-a", "-o", "vg_name,lv_name,pool_lv,lv_size,segtype")
+active_swap = {os.path.realpath(line.split()[0]) for line in run("swapon", "--show=NAME", "--noheadings").split()}
+storages = json.loads(run("pvesh", "get", "/storage", "--output-format", "json"))
+
+# root disk
+root_vg = spec["root_vg"]
+pool = spec["root_thinpool"]
+root = {
+    "vg_free": int(vgs[root_vg]["vg_free"]) if root_vg in vgs else 0,
+    "extent_size": int(vgs[root_vg]["vg_extent_size"]) if root_vg in vgs else 0,
+    "thinpool_exists": any(lv["vg_name"] == root_vg and lv["lv_name"] == pool for lv in lvs),
+    "thin_volumes": [f"{lv['vg_name']}/{lv['lv_name']} ({human(lv['lv_size'])})"
+                     for lv in lvs if lv["vg_name"] == root_vg and lv["pool_lv"] == pool],
+    "storages": sorted(s["storage"] for s in storages
+                       if s.get("type") == "lvmthin" and s.get("vgname") == root_vg and s.get("thinpool") == pool),
+}
+
+disks = []
+for entry in spec["lvmthin"]:
+    dev = os.path.realpath(entry["device"])
+    disk = {"device": entry["device"], "path": dev, "exists": os.path.exists(dev), "findings": [], "blockers": [],
+            "vgs": [], "done": False, "size": 0}
+    if not disk["exists"]:
+        disks.append(disk)
+        continue
+    tree = lsblk(dev)
+    disk["size"] = int(tree["size"])
+    paths = set()
+    for depth, node in walk(tree):
+        paths.add(node["path"])
+        mounts = [m for m in node.get("mountpoints") or [] if m]
+        if mounts:
+            disk["blockers"].append(f"{node['path']} is mounted at {', '.join(mounts)}")
+        if os.path.realpath(node["path"]) in active_swap:
+            disk["blockers"].append(f"{node['path']} is active swap")
+        if depth > 0 or node.get("fstype"):
+            disk["findings"].append("  " * depth + f"{node['path']} {node['type']} {node.get('fstype') or ''} "
+                                    f"{human(node['size'])}".rstrip())
+    sigs = run("wipefs", "--noheadings", dev).strip()
+    if sigs and not tree.get("children"):
+        disk["findings"].append(f"{dev} signatures: {' '.join(sigs.split())}")
+    on_disk = sorted({p["vg_name"] for p in pvs if p["vg_name"] and os.path.realpath(p["pv_name"]) in paths})
+    for vg in on_disk:
+        elsewhere = [p["pv_name"] for p in pvs if p["vg_name"] == vg and os.path.realpath(p["pv_name"]) not in paths]
+        if elsewhere:
+            disk["blockers"].append(f"VG {vg} also lives on {', '.join(elsewhere)}")
+        if vg == root_vg:
+            disk["blockers"].append(f"VG {vg} is the root VG")
+    disk["vgs"] = on_disk
+    vg_pvs = [p for p in pvs if p["vg_name"] == entry["vg"]]
+    disk["done"] = (on_disk == [entry["vg"]] and len(vg_pvs) == 1
+                    and any(lv["vg_name"] == entry["vg"] and lv["lv_name"] == entry["thinpool"]
+                            and lv["segtype"] == "thin-pool" for lv in lvs))
+    disk["storage"] = next((s for s in storages if s["storage"] == entry["storage"]), {})
+    disks.append(disk)
+
+print(json.dumps({"root": root, "disks": disks}))

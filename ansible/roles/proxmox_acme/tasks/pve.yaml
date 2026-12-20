@@ -1,0 +1,179 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Accounts are cluster wide (/etc/pve/priv/acme), domains per node; pvesh gives JSON, pvenode does not.
+# Writes need the real node name: /nodes/localhost only works for reads.
+- name: Read the ACME accounts
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/acme/account
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_accounts
+
+- name: Read the account
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - "/cluster/acme/account/{{ proxmox_acme_account }}"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_info
+  when: proxmox_acme_account in proxmox_acme_accounts.stdout | from_json | map(attribute='name')
+
+# The directory is fixed at registration; moving means a new account.
+- name: Assert the account uses the configured directory
+  ansible.builtin.assert:
+    that:
+      - (proxmox_acme_info.stdout | from_json).directory == proxmox_acme_directory
+    fail_msg: >-
+      account {{ proxmox_acme_account }} is registered with {{ (proxmox_acme_info.stdout | from_json).directory }}.
+      Deactivate it (pvenode acme account deactivate {{ proxmox_acme_account }}) to register it again with
+      {{ proxmox_acme_directory }}.
+    quiet: true
+  when: proxmox_acme_info is not skipped
+
+- name: Register the account
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /cluster/acme/account
+      - --name
+      - "{{ proxmox_acme_account }}"
+      - --contact
+      - "{{ proxmox_acme_contact }}"
+      - --directory
+      - "{{ proxmox_acme_directory }}"
+  changed_when: true
+  when: proxmox_acme_info is skipped
+
+- name: Update the contact
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/cluster/acme/account/{{ proxmox_acme_account }}"
+      - --contact
+      - "{{ proxmox_acme_contact }}"
+  changed_when: true
+  when:
+    - proxmox_acme_info is not skipped
+    - (proxmox_acme_info.stdout | from_json).account.contact | default([]) != ['mailto:' ~ proxmox_acme_contact]
+
+- name: Read the node configuration
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - "/nodes/{{ ansible_facts['hostname'] }}/config"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_node
+  when: proxmox_acme_domains | length > 0
+
+# No plugin = standalone, the HTTP-01 listener PVE runs on :80 during an order
+- name: Configure the certificate domains
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/nodes/' ~ ansible_facts['hostname'] ~ '/config'] + proxmox_acme_node_args }}"
+  vars:
+    proxmox_acme_node_args: >-
+      {%- set args = ['--acme', 'account=' ~ proxmox_acme_account] -%}
+      {%- set deletes = [] -%}
+      {%- for i in range(5) -%}
+      {%-   if i < proxmox_acme_domains | length -%}
+      {%-     set _ = args.extend(['--acmedomain' ~ i, 'domain=' ~ proxmox_acme_domains[i]]) -%}
+      {%-   elif ('acmedomain' ~ i) in proxmox_acme_node_current -%}
+      {%-     set _ = deletes.append('acmedomain' ~ i) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ args + (['--delete', deletes | join(',')] if deletes else []) }}
+    proxmox_acme_node_current: "{{ proxmox_acme_node.stdout | from_json }}"
+    proxmox_acme_node_wanted: >-
+      {%- set wanted = {'acme': 'account=' ~ proxmox_acme_account} -%}
+      {%- for domain in proxmox_acme_domains -%}
+      {%-   set _ = wanted.update({'acmedomain' ~ loop.index0: 'domain=' ~ domain}) -%}
+      {%- endfor -%}
+      {{ wanted }}
+  changed_when: true
+  register: proxmox_acme_node_update
+  when:
+    - proxmox_acme_domains | length > 0
+    - >-
+      proxmox_acme_node_current | dict2items | selectattr('key', 'match', '^acme') | items2dict
+      != proxmox_acme_node_wanted
+
+# Order when there is no custom certificate yet (pveproxy still serves the self-signed
+# pve-ssl.pem), it does not chain to the system store, or it misses a domain.
+- name: Check the certificate
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      pem=/etc/pve/local/pveproxy-ssl.pem
+      openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt -untrusted "$pem" "$pem" >/dev/null
+      openssl x509 -in "$pem" -noout -checkend 0 >/dev/null
+      for domain in {{ proxmox_acme_domains | map('quote') | join(' ') }}; do
+        openssl x509 -in "$pem" -noout -checkhost "$domain" | grep -q 'does match'
+      done
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: proxmox_acme_cert
+  when: proxmox_acme_domains | length > 0
+
+# --force: replaces a custom certificate PVE did not order itself
+- name: Order the certificate
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - "/nodes/{{ ansible_facts['hostname'] }}/certificates/acme/certificate"
+      - --force
+      - "1"
+  changed_when: true
+  when:
+    - proxmox_acme_domains | length > 0
+    - proxmox_acme_cert.rc != 0 or proxmox_acme_node_update is changed
+
+# pve-daily-update renews ACME certificates within 30 days of expiry
+- name: Enable the daily renewal
+  ansible.builtin.systemd_service:
+    name: pve-daily-update.timer
+    enabled: true
+    state: started
+  when: proxmox_acme_domains | length > 0
+
+# The order restarts pveproxy; give it a moment to listen again.
+- name: Verify the served certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - s_client
+      - -connect
+      - localhost:8006
+      - -servername
+      - "{{ proxmox_acme_domains[0] }}"
+      - -verify_return_error
+      - -verify_hostname
+      - "{{ proxmox_acme_domains[0] }}"
+      - -CAfile
+      - /etc/ssl/certs/ca-certificates.crt
+    stdin: ""
+  changed_when: false
+  check_mode: false
+  register: proxmox_acme_served
+  retries: 10
+  delay: 3
+  until: proxmox_acme_served.rc == 0
+  when:
+    - proxmox_acme_domains | length > 0
+    - not ansible_check_mode

@@ -1,0 +1,153 @@
+#!/usr/bin/python3
+"""Publishes Proxmox VE guest, backup, storage, thin pool, SMART and API
+certificate state for the node exporter's textfile collector."""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+
+OUT = os.path.join(os.environ["TEXTFILE_DIR"], "pve_status.prom")
+CERT = "/etc/pve/local/pveproxy-ssl.pem"
+NODE = socket.gethostname().split(".")[0]
+
+
+def esc(value):
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def labels(**kv):
+    return "{" + ",".join(f'{k}="{esc(v)}"' for k, v in kv.items()) + "}"
+
+
+def run(argv, check=True, timeout=60):
+    return subprocess.run(argv, check=check, capture_output=True, text=True, timeout=timeout).stdout
+
+
+def api_get(path, *args):
+    return json.loads(run(["pvesh", "get", path, *args, "--output-format", "json"]))
+
+
+metrics = {}
+helps = {
+    "pve_status_up": "1 if every query of this run succeeded.",
+    "pve_status_timestamp_seconds": "When the PVE status was last read.",
+    "pve_certificate_expiry_timestamp_seconds": "When the PVE API certificate expires.",
+    "pve_guest_running": "1 if the guest is running.",
+    "pve_guest_onboot": "1 if the guest starts on boot.",
+    "pve_guest_in_backup_job": "1 if a backup job covers the guest.",
+    "pve_guest_last_backup_timestamp_seconds": "When the guest's newest backup on the storage was taken.",
+    "pve_backup_last_task_ok": "1 if the newest finished vzdump task ended OK.",
+    "pve_backup_last_task_timestamp_seconds": "When the newest finished vzdump task ended.",
+    "pve_storage_active": "1 if the enabled storage is active (reachable).",
+    "pve_thinpool_data_ratio": "Used fraction of the LVM thin pool's data.",
+    "pve_thinpool_metadata_ratio": "Used fraction of the LVM thin pool's metadata.",
+    "pve_disk_smart_passed": "1 if the disk's SMART overall health check passed.",
+    "pve_disk_nvme_critical_warning": "NVMe critical warning bits (0 = none).",
+    "pve_disk_nvme_percentage_used": "NVMe estimated endurance used, in percent (may exceed 100).",
+    "pve_disk_nvme_media_errors": "NVMe unrecovered data integrity errors.",
+}
+up = 1
+
+
+def add(name, lbl, value):
+    metrics.setdefault(name, []).append(f"{name}{lbl} {value}")
+
+
+def section(what, func):
+    global up
+    try:
+        func()
+    except Exception as err:  # noqa: BLE001 - any failure only marks the run as down
+        print(f"reading {what} failed: {err}", file=sys.stderr)
+        up = 0
+
+
+def cert():
+    stamp = run(["openssl", "x509", "-in", CERT, "-noout", "-enddate"], timeout=10).strip().split("=", 1)[1]
+    expiry = datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+    add("pve_certificate_expiry_timestamp_seconds", labels(file=CERT), int(expiry.timestamp()))
+
+
+def thinpools():
+    report = json.loads(run(["lvs", "--reportformat", "json", "-S", "lv_attr=~^t",
+                             "-o", "vg_name,lv_name,data_percent,metadata_percent"]))
+    for lv in report["report"][0]["lv"]:
+        lbl = labels(vg=lv["vg_name"], lv=lv["lv_name"])
+        add("pve_thinpool_data_ratio", lbl, float(lv["data_percent"]) / 100)
+        add("pve_thinpool_metadata_ratio", lbl, float(lv["metadata_percent"]) / 100)
+
+
+def guests():
+    uncovered = {str(g["vmid"]) for g in api_get("/cluster/backup-info/not-backed-up")}
+    for guest in api_get("/cluster/resources", "--type", "vm"):
+        if guest.get("template") or guest.get("node") != NODE:
+            continue
+        vmid = str(guest["vmid"])
+        config = api_get(f"/nodes/{NODE}/{guest['type']}/{vmid}/config")
+        lbl = labels(vmid=vmid, name=guest.get("name", ""), type=guest["type"], pool=guest.get("pool", ""))
+        add("pve_guest_running", lbl, 1 if guest.get("status") == "running" else 0)
+        add("pve_guest_onboot", lbl, 1 if config.get("onboot") else 0)
+        add("pve_guest_in_backup_job", lbl, 0 if vmid in uncovered else 1)
+
+
+def storages():
+    for store in api_get(f"/nodes/{NODE}/storage"):
+        if not store.get("enabled", 1):
+            continue
+        name = store["storage"]
+        add("pve_storage_active", labels(storage=name, type=store.get("type", "")), 1 if store.get("active") else 0)
+        if not store.get("active") or "backup" not in store.get("content", "").split(","):
+            continue
+        newest = {}
+        for item in api_get(f"/nodes/{NODE}/storage/{name}/content", "--content", "backup"):
+            if "vmid" in item and "ctime" in item:
+                newest[item["vmid"]] = max(newest.get(item["vmid"], 0), item["ctime"])
+        for vmid, ctime in newest.items():
+            add("pve_guest_last_backup_timestamp_seconds", labels(vmid=vmid, storage=name), ctime)
+
+
+def backup_tasks():
+    tasks = [t for t in api_get(f"/nodes/{NODE}/tasks", "--typefilter", "vzdump", "--limit", "20")
+             if t.get("endtime")]
+    if tasks:
+        task = max(tasks, key=lambda t: t["endtime"])
+        add("pve_backup_last_task_ok", "", 1 if task.get("status") == "OK" else 0)
+        add("pve_backup_last_task_timestamp_seconds", "", task["endtime"])
+
+
+def smart():
+    for dev in json.loads(run(["smartctl", "--scan-open", "-j"], check=False))["devices"]:
+        # exit status is a bit mask of findings, not only errors: parse the JSON regardless
+        data = json.loads(run(["smartctl", "-j", "-a", dev["name"]], check=False))
+        if "smart_status" not in data:
+            continue
+        lbl = labels(device=dev["name"], model=data.get("model_name", ""), serial=data.get("serial_number", ""))
+        add("pve_disk_smart_passed", lbl, 1 if data["smart_status"].get("passed") else 0)
+        log = data.get("nvme_smart_health_information_log")
+        if log:
+            add("pve_disk_nvme_critical_warning", lbl, log.get("critical_warning", 0))
+            add("pve_disk_nvme_percentage_used", lbl, log.get("percentage_used", 0))
+            add("pve_disk_nvme_media_errors", lbl, log.get("media_errors", 0))
+
+
+section(CERT, cert)
+section("thin pools", thinpools)
+section("guests", guests)
+section("storages", storages)
+section("vzdump tasks", backup_tasks)
+section("SMART", smart)
+add("pve_status_up", "", up)
+add("pve_status_timestamp_seconds", "", int(time.time()))
+
+with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(OUT), prefix=".pve_status.", delete=False) as tmp:
+    for name in helps:
+        if name not in metrics:
+            continue
+        tmp.write(f"# HELP {name} {helps[name]}\n# TYPE {name} gauge\n")
+        tmp.write("\n".join(metrics[name]) + "\n")
+os.chmod(tmp.name, 0o644)
+os.replace(tmp.name, OUT)

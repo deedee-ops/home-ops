@@ -3,3 +3,5 @@
 proxmox_oidc_products:
   pbs:
     admin_role: Admin
+  pve:
+    admin_role: Administrator

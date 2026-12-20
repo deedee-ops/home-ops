@@ -1,0 +1,85 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# No fingerprint: the PBS certificate chains to the homelab root (ca_trust), and a pinned
+# fingerprint would break on every ACME renewal. Secret and key live in /etc/pve/priv/storage.
+- name: Read the storage of {{ pve_pbs_item.storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /storage
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_storage_list
+
+- name: Read the encryption key of {{ pve_pbs_item.storage }}
+  ansible.builtin.slurp:
+    src: "/etc/pve/priv/storage/{{ pve_pbs_item.storage }}.enc"
+  register: pve_pbs_enc
+  failed_when: false
+  no_log: true
+
+- name: Compare the storage {{ pve_pbs_item.storage }}
+  ansible.builtin.set_fact:
+    pve_pbs_storage_exists: "{{ pve_pbs_found != {} }}"
+    pve_pbs_storage_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pve_pbs_wanted.items() if value != pve_pbs_found[key] | default('') | string -%}
+      {%-   set _ = args.extend(['--' ~ key, value]) -%}
+      {%- endfor -%}
+      {%- if pve_pbs_token_secret is defined -%}
+      {%-   set _ = args.extend(['--password', pve_pbs_token_secret]) -%}
+      {%- endif -%}
+      {%- if pve_pbs_current_key != (pve_pbs_encryption_key | from_json) -%}
+      {%-   set _ = args.extend(['--encryption-key', pve_pbs_encryption_key | from_json | to_json]) -%}
+      {%- endif -%}
+      {{ args + (['--delete', 'fingerprint'] if pve_pbs_found.fingerprint is defined else []) }}
+  vars:
+    pve_pbs_found: >-
+      {{ pve_pbs_storage_list.stdout | from_json | selectattr('storage', 'eq', pve_pbs_item.storage) | first
+         | default({}) }}
+    pve_pbs_current_key: >-
+      {{ (pve_pbs_enc.content | b64decode | from_json) if pve_pbs_enc.content is defined else {} }}
+    pve_pbs_wanted:
+      server: "{{ pve_pbs_server }}"
+      datastore: "{{ pve_pbs_item.datastore }}"
+      username: "{{ pve_pbs_user }}!{{ pve_pbs_token }}"
+      content: backup
+  no_log: true
+
+- name: Create the storage {{ pve_pbs_item.storage }}
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesh', 'create', '/storage', '--storage', pve_pbs_item.storage, '--type', 'pbs']
+         + pve_pbs_storage_args }}
+  changed_when: true
+  when: not pve_pbs_storage_exists
+  no_log: true
+
+- name: Update the storage {{ pve_pbs_item.storage }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/storage/' ~ pve_pbs_item.storage] + pve_pbs_storage_args }}"
+  changed_when: true
+  when:
+    - pve_pbs_storage_exists
+    - pve_pbs_storage_args | length > 0
+  no_log: true
+
+- name: Verify the storage is active {{ pve_pbs_item.storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesm
+      - status
+      - --storage
+      - "{{ pve_pbs_item.storage }}"
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_active
+  retries: 5
+  delay: 3
+  until: >-
+    pve_pbs_active.rc == 0
+    and (pve_pbs_active.stdout_lines | select('match', '^' ~ pve_pbs_item.storage ~ '\s+pbs\s+active') | length) > 0
+  when: not ansible_check_mode

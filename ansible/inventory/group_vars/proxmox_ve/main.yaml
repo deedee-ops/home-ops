@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+ssh_access_authorized_keys: "{{ pve_authorized_keys }}"
+
+proxmox_product: pve
+
+openbao_secrets_path: deedee/ansible/pve
+
+# PocketIDOIDCClient proxmox; the id is not secret, but kept next to the secret
+proxmox_oidc_client_id: "{{ openbao_secrets.PVE_OIDC_CLIENT_ID }}"
+proxmox_oidc_client_secret: "{{ openbao_secrets.PVE_OIDC_CLIENT_SECRET }}"
+
+# Backups to PBS: a guest's pool picks the datastore (persistent is mirrored offsite, ephemeral NAS only)
+pve_pbs_host: pbs
+pve_pbs_server: pbs.ajgon.casa
+pve_pbs_encryption_key: "{{ openbao_secrets.PVE_PBS_ENCRYPTION_KEY }}"
+pve_pbs_storages:
+  - storage: pbs-persistent
+    datastore: persistent
+    pool: persistent
+  - storage: pbs-ephemeral
+    datastore: ephemeral
+    pool: ephemeral
+# throwaway guests: no backups, no backup alerts
+pve_pbs_nobackup_pools:
+  - throwaway
+
+node_exporter_systemd_unit_include: >-
+  (pve-cluster|pvedaemon|pveproxy|pvestatd|pvescheduler|qmeventd|pve-firewall|pve-guests|pve-daily-update|pve-status)[.](service|timer)
+node_exporter_pve_status: true

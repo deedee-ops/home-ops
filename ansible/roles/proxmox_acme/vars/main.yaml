@@ -3,3 +3,4 @@
 # products with a tasks/<product>.yaml
 proxmox_acme_products:
   - pbs
+  - pve

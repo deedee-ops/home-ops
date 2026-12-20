@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
-# Shared by every Proxmox product group (proxmox_backup now, PVE later).
+# Shared by every Proxmox product group (proxmox_backup, proxmox_ve).
 # Proxmox is administered as root (web UI root@pam, PVE cluster ssh); there is no sudo.
 ansible_user: root
 ansible_become: false
