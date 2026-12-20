@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_repositories_products
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_repositories_products"
+    quiet: true
+
+# The files are conffiles of the product package: disabling them in place (the documented
+# way) keeps dpkg from bringing them back on upgrades, which deleting would not guarantee.
+# deb822 fields are unordered, so the first line lands in the (only) stanza.
+- name: Disable the enterprise repositories
+  ansible.builtin.lineinfile:
+    path: "/etc/apt/sources.list.d/{{ item }}"
+    regexp: '^Enabled:'
+    line: "Enabled: false"
+    insertbefore: BOF
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ proxmox_repositories_products[proxmox_product].enterprise }}"
+  register: proxmox_repositories_enterprise
+
+- name: Add the no-subscription repositories
+  ansible.builtin.deb822_repository:
+    name: "{{ item.name }}"
+    types: deb
+    uris: "{{ item.uris }}"
+    suites: "{{ proxmox_repositories_suite }}"
+    components: "{{ item.components }}"
+    signed_by: /usr/share/keyrings/proxmox-archive-keyring.gpg
+  loop: "{{ proxmox_repositories_products[proxmox_product].no_subscription }}"
+  register: proxmox_repositories_no_subscription
+
+- name: Update the apt cache
+  ansible.builtin.apt:
+    update_cache: true
+  when: proxmox_repositories_enterprise is changed or proxmox_repositories_no_subscription is changed

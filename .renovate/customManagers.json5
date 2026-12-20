@@ -45,6 +45,19 @@
     },
     {
       customType: "regex",
+      description: "Process ansible release attachments (version + sha256 of the asset)",
+      managerFilePatterns: ["/(^|/)ansible/.+\\.ya?ml$/"],
+      matchStrings: [
+        // # renovate: datasource=github-release-attachments depName=Jamesits/pve-fake-subscription digest=sha256
+        // proxmox_fake_subscription_version: v0.0.12
+        // proxmox_fake_subscription_sha256: <sha256 of the release asset>
+        //
+        // The trailing `digest=sha256` keeps the generic annotated-dependency matcher above off it.
+        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) digest=sha256\\n[^:\\n]+: (?<currentValue>\\S+)\\n[^:\\n]+: (?<currentDigest>[a-f0-9]{64})",
+      ],
+    },
+    {
+      customType: "regex",
       description: "Process OCI dependencies",
       managerFilePatterns: ["/\\.yaml(?:\\.j2)?$/"],
       matchStrings: ["oci://(?<depName>[^:]+):(?<currentValue>\\S+)"],

@@ -1,0 +1,68 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_fake_subscription_check
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_fake_subscription_check"
+    quiet: true
+
+- name: Block the subscription server
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^\S+\s+shop\.maurer-it\.com\s*$'
+    line: 127.0.0.1 shop.maurer-it.com
+    state: "{{ 'present' if proxmox_fake_subscription_block_shop else 'absent' }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# Old versions stay behind (a few KiB each); nothing reads them.
+- name: Create the package cache directory
+  ansible.builtin.file:
+    path: "{{ proxmox_fake_subscription_cache }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: proxmox_fake_subscription_cache_dir
+
+- name: Download the package
+  ansible.builtin.get_url:
+    url: "{{ proxmox_fake_subscription_url }}"
+    dest: "{{ proxmox_fake_subscription_cache }}/{{ proxmox_fake_subscription_deb }}"
+    checksum: "sha256:{{ proxmox_fake_subscription_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: proxmox_fake_subscription_download
+  # check mode creates nothing, and get_url needs the directory even to compare
+  when: not (ansible_check_mode and proxmox_fake_subscription_cache_dir is changed)
+
+# postinst enables the daily timer and writes the subscription file right away
+- name: Install the package
+  ansible.builtin.apt:
+    deb: "{{ proxmox_fake_subscription_cache }}/{{ proxmox_fake_subscription_deb }}"
+    state: present
+  # check mode downloads nothing, so before the first real run there is no .deb to look at
+  when: >-
+    not ansible_check_mode
+    or (proxmox_fake_subscription_download is not skipped and proxmox_fake_subscription_download is not changed)
+
+- name: Read the subscription status
+  ansible.builtin.command:
+    argv: "{{ proxmox_fake_subscription_check[proxmox_product].argv }}"
+  changed_when: false
+  check_mode: false
+  register: proxmox_fake_subscription_status
+
+- name: Assert the subscription reads as active
+  ansible.builtin.assert:
+    that:
+      - proxmox_fake_subscription_state == proxmox_fake_subscription_check[proxmox_product].active
+    fail_msg: "subscription status is {{ proxmox_fake_subscription_state }}"
+    quiet: true
+  vars:
+    proxmox_fake_subscription_state: "{{ (proxmox_fake_subscription_status.stdout | from_json).status }}"
+  when: not ansible_check_mode

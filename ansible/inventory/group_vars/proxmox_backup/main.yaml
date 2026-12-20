@@ -1,0 +1,27 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+openbao_secrets_path: deedee/ansible/pbs
+
+ssh_access_authorized_keys: "{{ pbs_authorized_keys }}"
+
+proxmox_product: pbs
+
+# PocketIDOIDCClient pbs; the id is not secret, but kept next to the secret
+proxmox_oidc_client_id: "{{ openbao_secrets.PBS_OIDC_CLIENT_ID }}"
+proxmox_oidc_client_secret: "{{ openbao_secrets.PBS_OIDC_CLIENT_SECRET }}"
+
+# homelab S3 on the NAS; host and region here, credentials and bucket in OpenBao
+pbs_s3_id: homelab
+pbs_s3_endpoint: https://s3.ajgon.casa
+pbs_s3_region: eu-central-1
+pbs_s3_access_key: "{{ openbao_secrets.PBS_S3_ACCESS_KEY }}"
+pbs_s3_secret_key: "{{ openbao_secrets.PBS_S3_SECRET_KEY }}"
+pbs_s3_bucket: "{{ openbao_secrets.PBS_S3_BUCKET }}"
+
+# persistent is mirrored offsite from the NAS (deedee/scripts s3/backup), ephemeral stays on the NAS
+pbs_datastore_list:
+  - name: persistent
+  - name: ephemeral
+
+node_exporter_systemd_unit_include: "(proxmox-backup.*|pbs-status)[.](service|timer)"
+node_exporter_pbs_status: true

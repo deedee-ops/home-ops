@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Endpoint id in PBS, referenced by S3 datastores
+pbs_s3_id: ""
+# https://host[:port]; PBS stores host and port separately
+pbs_s3_endpoint: ""
+pbs_s3_region: ""
+# Path style (https://host/bucket) instead of virtual hosts (https://bucket.host)
+pbs_s3_path_style: true
+pbs_s3_access_key: ""
+pbs_s3_secret_key: ""
+# Checked for access after every run
+pbs_s3_bucket: ""

@@ -1,0 +1,6 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# ifreload only re-runs post-up for changed interfaces and never takes the link down
+- name: Reload the network configuration
+  ansible.builtin.command: ifreload -a
+  changed_when: true

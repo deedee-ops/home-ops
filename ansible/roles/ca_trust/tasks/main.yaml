@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the certificates are PEM
+  ansible.builtin.assert:
+    that:
+      - item.value is search('^-----BEGIN CERTIFICATE-----')
+      - item.value is search('-----END CERTIFICATE-----\s*$')
+    fail_msg: "ca_trust_certificates.{{ item.key }} is not a PEM certificate"
+    quiet: true
+  loop: "{{ ca_trust_certificates | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Install ca-certificates
+  ansible.builtin.apt:
+    name: ca-certificates
+    state: present
+
+# update-ca-certificates only picks up *.crt from here; removing an entry from the
+# variable leaves its file behind, delete it by hand and rerun update-ca-certificates.
+- name: Install the certificates
+  ansible.builtin.copy:
+    content: "{{ item.value | trim }}\n"
+    dest: "/usr/local/share/ca-certificates/{{ item.key }}.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ ca_trust_certificates | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Update the CA store
+
+# the bundle has to be current before later roles talk TLS to homelab services
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers

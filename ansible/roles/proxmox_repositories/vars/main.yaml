@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# enterprise: conffiles the product ships under /etc/apt/sources.list.d, disabled in place
+# no_subscription: written to /etc/apt/sources.list.d/<name>.sources
+proxmox_repositories_products:
+  pbs:
+    enterprise:
+      - pbs-enterprise.sources
+    no_subscription:
+      - name: proxmox
+        uris: http://download.proxmox.com/debian/pbs
+        components: pbs-no-subscription

@@ -1,0 +1,17 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# SMTP endpoint the notifications go out through
+proxmox_notifications_endpoint: email
+proxmox_notifications_smtp_host: ""
+proxmox_notifications_smtp_port: 587
+# starttls, tls or insecure
+proxmox_notifications_smtp_security: starttls
+proxmox_notifications_smtp_username: ""
+proxmox_notifications_smtp_password: ""
+proxmox_notifications_from: ""
+proxmox_notifications_mailto: []
+# Severities the default matcher sends (info, notice, warning, error); the jobs' failures
+# are also alerted on by Prometheus, so info (every successful GC/verify) stays out.
+proxmox_notifications_severities:
+  - warning
+  - error

@@ -41,6 +41,25 @@ spec:
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: ScrapeConfig
 metadata:
+  name: node-exporter-pbs
+spec:
+  scheme: HTTP
+  staticConfigs:
+    - targets:
+        - pbs.internal:9100
+  metricsPath: /metrics
+  relabelings:
+    - action: replace
+      targetLabel: job
+      replacement: node-exporter
+    - action: replace
+      targetLabel: node
+      replacement: pbs
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/scrapeconfig_v1alpha1.json
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
   name: smartctl-exporter
 spec:
   scheme: HTTP
