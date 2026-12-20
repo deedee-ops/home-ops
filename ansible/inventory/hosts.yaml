@@ -29,3 +29,18 @@ nut:
         # yamllint disable-line rule:line-length
         - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
         - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
+
+proxmox:
+  children:
+    proxmox_backup:
+      hosts:
+        pbs:
+          ansible_host: pbs.internal
+          proxmox_acme_domains:
+            - pbs.ajgon.casa
+
+          pbs_authorized_keys:
+            - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+            # yamllint disable-line rule:line-length
+            - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
+            - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"

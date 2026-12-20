@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Configure the datastores
+  ansible.builtin.include_tasks: datastore.yaml
+  loop: "{{ pbs_datastore_list }}"
+  loop_control:
+    loop_var: pbs_datastore_entry
+    label: "{{ pbs_datastore_entry.name | default('?') }}"

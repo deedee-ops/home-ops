@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Publishes Proxmox Backup Server job results and the API certificate expiry
+for the node exporter's textfile collector."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+
+OUT = os.path.join(os.environ["TEXTFILE_DIR"], "pbs_status.prom")
+CERT = "/etc/proxmox-backup/proxy.pem"
+# kind -> (API path, field naming the job)
+KINDS = {
+    "gc": ("/admin/gc", "store"),
+    "prune": ("/admin/prune", "id"),
+    "verify": ("/admin/verify", "id"),
+    "sync": ("/admin/sync", "id"),
+}
+
+
+def esc(value):
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def labels(**kv):
+    return "{" + ",".join(f'{k}="{esc(v)}"' for k, v in kv.items()) + "}"
+
+
+def api_get(path):
+    out = subprocess.run(
+        ["proxmox-backup-debug", "api", "get", path, "--output-format", "json"],
+        check=True, capture_output=True, text=True, timeout=60,
+    ).stdout
+    return json.loads(out)
+
+
+def cert_expiry():
+    out = subprocess.run(
+        ["openssl", "x509", "-in", CERT, "-noout", "-enddate"],
+        check=True, capture_output=True, text=True, timeout=10,
+    ).stdout.strip()
+    stamp = out.split("=", 1)[1]
+    return int(datetime.strptime(stamp, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc).timestamp())
+
+
+metrics = {}
+helps = {
+    "pbs_status_up": "1 if every PBS query of this run succeeded.",
+    "pbs_status_timestamp_seconds": "When the PBS status was last read.",
+    "pbs_job_last_run_ok": "1 if the job's last run ended OK (warnings and errors are 0).",
+    "pbs_job_last_run_timestamp_seconds": "When the job's last run ended.",
+    "pbs_job_next_run_timestamp_seconds": "When the job is scheduled to run next.",
+    "pbs_certificate_expiry_timestamp_seconds": "When the PBS API certificate expires.",
+}
+
+
+def add(name, lbl, value):
+    metrics.setdefault(name, []).append(f"{name}{lbl} {value}")
+
+
+up = 1
+for kind, (path, key) in KINDS.items():
+    try:
+        jobs = api_get(path)
+    except Exception as err:  # noqa: BLE001 - any failure only marks the run as down
+        print(f"reading {path} failed: {err}", file=sys.stderr)
+        up = 0
+        continue
+    for job in jobs:
+        lbl = labels(kind=kind, id=job.get(key, ""), store=job.get("store", ""))
+        if "next-run" in job:
+            add("pbs_job_next_run_timestamp_seconds", lbl, job["next-run"])
+        if "last-run-state" in job:
+            add("pbs_job_last_run_ok", lbl, 1 if job["last-run-state"] == "OK" else 0)
+        if "last-run-endtime" in job:
+            add("pbs_job_last_run_timestamp_seconds", lbl, job["last-run-endtime"])
+
+try:
+    add("pbs_certificate_expiry_timestamp_seconds", labels(file=CERT), cert_expiry())
+except Exception as err:  # noqa: BLE001
+    print(f"reading {CERT} failed: {err}", file=sys.stderr)
+    up = 0
+
+add("pbs_status_up", "", up)
+add("pbs_status_timestamp_seconds", "", int(time.time()))
+
+with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(OUT), prefix=".pbs_status.", delete=False) as tmp:
+    for name in helps:
+        if name not in metrics:
+            continue
+        tmp.write(f"# HELP {name} {helps[name]}\n# TYPE {name} gauge\n")
+        tmp.write("\n".join(metrics[name]) + "\n")
+os.chmod(tmp.name, 0o644)
+os.replace(tmp.name, OUT)

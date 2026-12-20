@@ -1,10 +1,11 @@
 # Ansible
 
-Provisioning for plain (non-Talos) machines: the `vps` group (`mandark`) and the
-`nut` group (`nutpi`). The VPS gets the unprivileged user, a swapfile, Tailscale, Docker
-and its compose stacks, and the RustDesk server keypair. The Pi owns the UPS over USB and
-orchestrates the ordered shutdown of the rest of the homelab; it gets the same unprivileged
-user and sshd lockdown, with the user in a `debug` group that can read its diagnostics.
+Provisioning for plain (non-Talos) machines: the `vps` group (`mandark`), the `nut`
+group (`nutpi`) and the `proxmox_backup` group (`pbs`, Proxmox Backup Server). The VPS gets the
+unprivileged user, a swapfile, Tailscale, Docker and its compose stacks, and the
+RustDesk server keypair. The Pi owns the UPS over USB and orchestrates the ordered
+shutdown of the rest of the homelab; it gets the same unprivileged user and sshd
+lockdown, with the user in a `debug` group that can read its diagnostics.
 
 ## Usage
 
@@ -16,6 +17,7 @@ export VAULT_TOKEN='...'              # OpenBao, see "Secrets"
 ansible-playbook site.yaml -e vps_host=mandark                  # vps group, from a tailnet device
 ansible-playbook site.yaml -e vps_host=mandark --check --diff   # dry run
 ansible-playbook site.yaml --limit nut
+ansible-playbook site.yaml --limit proxmox_backup
 ```
 
 `vps_host` has no default and must be passed for the `vps` plays; `--limit nut`
@@ -29,7 +31,9 @@ and the `bao` CLI.
 ## Inventory
 
 Per-host settings live in `inventory/hosts.yaml`, shared ones in
-`inventory/group_vars/<group>/`. Anything without a default fails the run when
+`inventory/group_vars/<group>/`. `proxmox` is a parent group: what every Proxmox product
+needs (root login, CA trust, LB routes) is in `group_vars/proxmox`, the product groups
+(`proxmox_backup`, PVE later) hold only what differs. Anything without a default fails the run when
 missing, rather than silently provisioning something half-configured.
 
 | Variable | Default | Purpose |
@@ -43,6 +47,9 @@ missing, rather than silently provisioning something half-configured.
 | `vps_port` | `22` | SSH port |
 | `nut_authorized_keys` | — | Authoritative content of the Pi user's `authorized_keys` |
 | `nut_user` | `ajgon` | Unprivileged user on the Pi, connected as and managed |
+| `pbs_authorized_keys` | — | Keys added to root's `authorized_keys` on the PBS host |
+| `proxmox_product` | — | `pbs` (`pve` later): which Proxmox product the host runs |
+| `homelab_ca_certificate` | in `group_vars/all` | PEM of the homelab root CA (EC384), for `ca_trust` |
 
 ## Connection user
 
@@ -65,10 +72,21 @@ on the control node with the `bao` CLI and `$VAULT_TOKEN` and keeps it as the
 `openbao_secrets` fact; `main.yaml` maps each key to the variable a role expects, so you
 can see which secret feeds what without reading OpenBao.
 
+Groups without `openbao_secrets_path` skip that play. So does a run given
+`-e '{"openbao_secrets": {...}}'`, which is how to test with stand-in values.
+
+Keys shared with other groups or the cluster have their own path, read by the same play
+for groups that name them in `openbao_shared_secrets_paths` (`{name: path}`) and kept as
+`openbao_shared_secrets.<name>.<KEY>`; `-e '{"openbao_shared_secrets": {...}}'` skips it.
+`deedee/external/email` (the Migadu account) is one: smtp-relay reads it too, so the login,
+host, port and TLS mode change in one place.
+
 | Path | Keys |
 | --- | --- |
 | `deedee/ansible/vps` | `TAILSCALE_AUTH_KEY`, `RUSTDESK_PRIVATE_KEY`, `RUSTDESK_PUBLIC_KEY` |
 | `deedee/ansible/nut` | `NUT_ADMIN_PASSWORD`, `NUT_PRIMARY_PASSWORD`, `NUT_SECONDARY_PASSWORD`, `UPS_CASCADE_NAS_PRIVATE_KEY` |
+| `deedee/ansible/pbs` | `PBS_OIDC_CLIENT_ID`, `PBS_OIDC_CLIENT_SECRET`, `PBS_S3_ACCESS_KEY`, `PBS_S3_SECRET_KEY`, `PBS_S3_BUCKET` |
+| `deedee/external/email` (shared, `proxmox`) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`/`tls`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` |
 
 ```sh
 bao kv get deedee/ansible/vps
@@ -130,6 +148,302 @@ VPS has.
 The user is deliberately **not** in the `docker` group: socket access to a root daemon is
 root, which would make the sudo password decorative. Use `sudo docker`, or set
 `docker_users` if you disagree.
+
+### ssh_access
+
+The Proxmox hosts (PBS now, PVE later) are run as root, as Proxmox expects (`root@pam`
+in the web UI, root ssh between PVE cluster nodes), so there is no unprivileged user and
+no `sudo`. The role runs first, in a play with `gather_facts: false`, and makes sure the
+connection user can log in with a key:
+
+1. A key based `ssh` probe from the control node (`BatchMode`, `accept-new`, so a fresh
+   box's host key gets recorded).
+2. If the probe fails, `pause` asks for the password once for the whole play, listing the
+   hosts that need it, and the role logs in with it. ansible-core's default
+   `password_mechanism` (`ssh_askpass`) handles this; `sshpass` is not needed.
+3. `ssh_access_authorized_keys` are **added** to the user's `authorized_keys`. Keys already
+   there are kept, unlike the `user` role: on PVE root's file is a symlink into `/etc/pve`
+   holding the other cluster nodes' keys, which is also why the module follows symlinks.
+4. The password is dropped, the connection reset, and a no-op command proves the key login.
+5. Only then sshd is switched to keys only (`/etc/ssh/sshd_config.d/99-home-ops.conf`:
+   `PermitRootLogin prohibit-password`, no password or keyboard-interactive auth), reloaded,
+   and the key login is proven again. From then on step 2 cannot help: a host that lost its
+   keys needs the console (or `ssh_access_disable_password: false` before it happens).
+   The web UI's `root@pam` password login is PAM, not sshd, and keeps working.
+
+In `--check` the keys are not installed, so the password stays in use for the rest of
+the run.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ssh_access_authorized_keys` | `[]` | Keys to add; empty fails the run |
+| `ssh_access_disable_password` | `true` | Make sshd accept keys only |
+
+### proxmox_repositories
+
+Swaps the enterprise apt repositories, which answer `401` without a subscription and
+break every `apt update`, for the no-subscription ones, as the Proxmox docs describe. The
+enterprise `.sources` files are conffiles of the product package, so they get
+`Enabled: false` in place instead of being deleted, and dpkg leaves them alone on
+upgrades. The no-subscription repository is written as a deb822
+`/etc/apt/sources.list.d/<name>.sources`. What each product needs lives in
+`vars/main.yaml`, keyed by `proxmox_product`; only `pbs` is filled in so far (PVE adds
+`pve-enterprise` and the Ceph repository).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_product` | — | Selects the repositories in `vars/main.yaml` |
+| `proxmox_repositories_suite` | the Debian codename | `Suites:` of the added repositories |
+
+### proxmox_fake_subscription
+
+Hides the "No valid subscription" dialog with
+[pve-fake-subscription](https://github.com/Jamesits/pve-fake-subscription): a Python script
+and a daily timer that write a fake, locally valid subscription cache
+(`/etc/proxmox-backup/subscription` on PBS, `/etc/subscription` on PVE). It changes no
+system file and works across Proxmox updates. The `.deb` is downloaded on the host into
+`/var/cache/pve-fake-subscription`, checked against the pinned sha256 and installed; its
+postinst starts the timer and writes the cache right away. The role then asserts the
+product reports the subscription as active. `shop.maurer-it.com`, where the key would be
+checked, is pointed at `127.0.0.1` in `/etc/hosts`.
+
+Don't press **Check** on the Subscription page: it drops the cache and shows the host as
+unlicensed until the next timer run. The fake key gives no access to the enterprise
+repository, hence `proxmox_repositories`. To undo: `apt purge pve-fake-subscription`.
+
+Renovate bumps `proxmox_fake_subscription_version` and `_sha256` together (custom
+manager in `.renovate/customManagers.json5`, keyed on `digest=sha256` in the annotation),
+taking the new digest from the release's `sha256sum.txt`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_product` | — | Selects the status check in `vars/main.yaml` |
+| `proxmox_fake_subscription_version` | pinned | Release tag |
+| `proxmox_fake_subscription_sha256` | pinned | sha256 of the release `.deb` |
+| `proxmox_fake_subscription_block_shop` | `true` | Point `shop.maurer-it.com` at localhost |
+
+### ca_trust
+
+Adds CA certificates to the system trust store: each entry of `ca_trust_certificates`
+becomes `/usr/local/share/ca-certificates/<name>.crt`, and a handler runs
+`update-ca-certificates` (flushed at the end of the role, so later roles already trust
+it). Everything that uses the OpenSSL default store picks it up: curl, apt, Python, and
+the Proxmox daemons for outgoing TLS (S3 datastores, remotes). The `proxmox_backup` group
+installs `homelab_ca_certificate`, the EC384 root that also goes into `CA_BUNDLE` and
+Talos' `TrustedRootsConfig`; keep the copies in step when it is ever replaced.
+
+Removing an entry does not remove its file: delete it by hand and rerun
+`update-ca-certificates`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ca_trust_certificates` | `{}` | Name → PEM certificate |
+
+### lb_routes
+
+The Cilium LoadBalancer IPs (`192.168.42.0/26`) are advertised over BGP only and nothing
+answers ARP for them, but they sit inside VLAN 42's own `/24`. Any host there - VM or bare
+metal - treats them as on-link, ARPs, and fails with "no route to host" after ~3 s. Hosts
+on other VLANs are fine, the gateway routes for them. Via the same-VLAN gateway does not
+work either (UniFi drops the hairpin), so the role adds a `/32` per IP with the node
+addresses as ECMP next hops, the same fix `ups_cascade` uses for the API VIP:
+
+```sh
+ip route replace 192.168.42.30/32 nexthop via 192.168.42.21 dev nic0 nexthop via ...
+```
+
+It is an ifupdown2 `post-up`/`pre-down` pair in `/etc/network/interfaces.d/lb-routes`, a
+second `iface` stanza that ifupdown2 merges into the main one, so `/etc/network/interfaces`
+(which the Proxmox UI rewrites) stays untouched and the route comes back on boot and
+`ifup`. A change is applied with `ifreload -a`, which never takes the link down, and the role
+checks with `ip route get` that each IP goes through a node.
+
+Static next hops have no liveness detection; `net.ipv4.fib_multipath_use_neigh=1` makes the
+kernel skip a next hop whose ARP entry failed, so a dead node stops getting new flows.
+Only list services with `externalTrafficPolicy: Cluster` (any node serves them), e.g.
+envoy-internal `.30` / external `.31`; kube-api `.20` is fine too (apiserver on every node),
+`Local` ones like jellyfin `.35` or blocky `.53` are not. `group_vars/proxmox` routes `.30`:
+`id.ajgon.casa` (OIDC) and every LAN route.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `lb_routes_destinations` | `[]` | LoadBalancer IPs to route |
+| `lb_routes_nexthops` | `[]` | Node addresses, required when there are destinations |
+| `lb_routes_interface` | default route interface | Interface of the stanza and the next hops |
+
+### proxmox_oidc
+
+An OpenID Connect realm against pocket-id, plus pre-created admin users, so the first
+login already lands as a full admin without a pause or a manual step. A user
+`<name>@<realm>` that exists before its first login simply logs in: the realm
+authenticates, the user record and its ACLs are whatever the role created. With
+`proxmox_oidc_autocreate: false` nobody else gets in, whoever the IdP lets through.
+
+`group_vars/proxmox` sets the realm `ajgon.casa` (dots are allowed in realm names) with
+`username-claim preferred_username`, so pocket-id's `ajgon` becomes `ajgon@ajgon.casa`,
+and lists the admins. Each product has its own pocket-id client
+(`kubernetes/apps/security/pocket-id/clients`, callback `https://<host>.ajgon.casa`), so
+the client id and secret live in the product group, both read from OpenBao (the operator
+does not store the secret in the cluster; the id, `status.clientID`, is kept next to it).
+
+The username claim decides who someone is on the box. pocket-id runs with
+`allowOwnAccountEdit: true`, so a user can rename themselves; the client only admits the
+`admins` group, which bounds that to people who are admins anyway. `sub` would be immune,
+at the cost of UUID user names.
+
+PBS has no user groups, so there is no groups-claim mapping; admins get `Admin` on `/`
+one by one. The realm is compared with `openid show` (root only, it includes the secret;
+all of it runs under `no_log`) and only changed fields are updated. Two PBS quirks: the
+username claim cannot be updated (the role fails and says to delete the realm), and any
+update that does not repeat `--default true` clears the default flag, so the role always
+repeats it. Users and ACLs are only added: removing an admin from the list leaves the user.
+
+The redirect URI is the browser's origin, so the client's callback has to match how the
+UI is opened (`https://pbs.ajgon.casa`, not `:8007`).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_oidc_realm` | — | Realm name, the `@<realm>` part of user ids |
+| `proxmox_oidc_issuer_url` | — | `https://` issuer |
+| `proxmox_oidc_client_id` | — | Client id |
+| `proxmox_oidc_client_secret` | — | Client secret |
+| `proxmox_oidc_username_claim` | `preferred_username` | Claim used as user name; fixed at creation |
+| `proxmox_oidc_scopes` | `email`, `profile` | Requested scopes (`openid` is implied) |
+| `proxmox_oidc_default` | `true` | Preselect the realm on the login page |
+| `proxmox_oidc_autocreate` | `false` | Create unknown users on login |
+| `proxmox_oidc_comment` | `""` | Realm comment |
+| `proxmox_oidc_admins` | `[]` | `{name, email}` (email optional): user + admin role on `/` |
+
+### proxmox_acme
+
+Registers an ACME account against OpenBao's `pki_int` mount
+(`https://bao.ajgon.casa/v1/pki_int/acme/directory`, no external account binding, no terms
+of service), so certificates chain to the homelab root `ca_trust` installs. In PBS the
+directory is a property of the account, and account names allow no spaces, hence
+`openbao`. The directory is fixed at registration: if it differs, the role fails and says to
+deactivate the account; the contact is updated in place.
+
+With `proxmox_acme_domains` (per host in `hosts.yaml`) the node gets those domains with the
+built-in `standalone` plugin: HTTP-01, PBS listens on `:80` only while an order runs, so
+the name has to resolve to the host from OpenBao (the NAS). The role orders a certificate
+(`acme cert order --force`; without it PBS only orders within 30 days of expiry) when the
+one served does not chain to the system store, has expired or misses a domain, or when the
+domains changed, then checks `:8007` serves a certificate that verifies for the first
+domain. Renewal is PBS' own: `proxmox-backup-daily-update.timer` renews ACME certificates
+within 30 days of expiry. OpenBao issues ~32-day certificates, so that is every few days.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_acme_account` | — | Account name (`[A-Za-z0-9_][A-Za-z0-9._-]*`) |
+| `proxmox_acme_directory` | — | ACME directory URL |
+| `proxmox_acme_contact` | — | Contact email of the account |
+| `proxmox_acme_domains` | `[]` | Certificate names (max 5); empty registers the account only |
+
+### proxmox_notifications
+
+Sends notifications through an SMTP endpoint (`email`), with the account from
+`deedee/external/email`, straight to the mail provider rather than through the in-cluster
+smtp-relay (Proxmox must still mail while the cluster is down). The built-in
+`default-matcher` routes to the local sendmail (`mail-to-root`), which delivers nowhere; the
+role points it at the endpoint and has it match `proxmox_notifications_severities` only
+(warning and error by default; successful GC/verify runs are info, and job failures are
+also alerted on by Prometheus). The password is read from `notifications-priv.cfg`, as
+the API never returns it. PBS now; PVE gets a `tasks/pve.yaml`.
+
+`proxmox-backup-manager notification target test email` sends a test mail.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_notifications_endpoint` | `email` | Endpoint name |
+| `proxmox_notifications_smtp_host` | — | SMTP server |
+| `proxmox_notifications_smtp_port` | `587` | Port |
+| `proxmox_notifications_smtp_security` | `starttls` | `starttls`, `tls` or `insecure` |
+| `proxmox_notifications_smtp_username` | `""` | Login; empty sends without auth |
+| `proxmox_notifications_smtp_password` | `""` | Password |
+| `proxmox_notifications_from` | — | From address |
+| `proxmox_notifications_mailto` | `[]` | Recipients |
+| `proxmox_notifications_severities` | warning, error | Severities the default matcher sends |
+
+### pbs_s3
+
+PBS only (PVE backs up through PBS). Configures an S3 endpoint for S3-backed datastores:
+the homelab S3 server on the NAS, as endpoint `homelab` in `group_vars/proxmox_backup`,
+named after the role rather than the server so it survives a change of S3 implementation.
+Host and region are plain variables there, the access key, secret key and bucket come from
+OpenBao. TLS is verified against the system store, so `ca_trust` has to run first.
+
+The CLI can create endpoints but not update them, and the API leaves the secret key out,
+so the role parses the endpoint's section of `/etc/proxmox-backup/s3.cfg` (root only, under
+`no_log`), creates it with `s3 endpoint create` when missing and otherwise sends only the
+changed fields through the local API (`proxmox-backup-debug api set /config/s3/<id>`, what
+the web UI does). Every run ends with `s3 check <id> <bucket>`, which fails on wrong
+credentials, region or bucket.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `pbs_s3_id` | — | Endpoint id, referenced by datastores |
+| `pbs_s3_endpoint` | — | `https://host[:port]` |
+| `pbs_s3_region` | `""` | Region of the S3 server |
+| `pbs_s3_path_style` | `true` | `https://host/bucket` addressing instead of virtual hosts |
+| `pbs_s3_access_key` | — | Access key |
+| `pbs_s3_secret_key` | — | Secret key |
+| `pbs_s3_bucket` | — | Bucket the access check runs against |
+
+### pbs_datastore
+
+PBS only. S3-backed datastores (`pbs_datastore_list` in `group_vars/proxmox_backup`) on the
+`pbs_s3` endpoint and bucket, each with its local cache in `/mnt/datastore/<name>` on the root
+filesystem. PBS prefixes the objects with the datastore name (`<bucket>/<name>/...`), so all
+of them share one bucket. Names need at least 3 characters.
+
+- `persistent`: guests whose backups must survive the NAS. The NAS mirrors its prefix with
+  `deedee/scripts` `s3/backup` (`S3_BUCKETS=...,proxmox/persistent`) into
+  `/mnt/fast/backups/s3/proxmox/persistent`, which borg takes offsite.
+- `ephemeral`: guests for which the copy on the NAS is enough.
+
+The split has to be per datastore: snapshots share the datastore's chunk store
+(`<name>/.chunks`, deduplicated across all its guests and namespaces), so the objects of one
+guest cannot be picked out of a datastore. A PVE backup job picks the class by its target
+storage. Every guest gets its own backup group in it (`vm/<id>`, `ct/<id>`), so the list is
+set once and not touched when guests come and go. A datastore dropped from the list is left
+alone (remove it by hand; `--destroy-data true` also deletes its prefix in the bucket).
+
+Datastores are always created with `--reuse-datastore`: without it a datastore recreated on
+an existing prefix starts empty, although the objects are still in the bucket. PBS refuses a
+prefix that still holds an `.in-use` marker, even one naming this very host; only a clean
+`datastore remove` deletes the marker. After a crash or a restore from the mirror, run once
+with `-e pbs_datastore_overwrite_in_use=true`, and only when no other PBS writes to the prefix.
+Tested 2026-12-20: backup, NAS mirror, prefix wiped, mirror uploaded back, one run with the
+flag, snapshot restored with matching checksums. The upload must set a content type, PBS
+rejects objects without one:
+
+```sh
+aws --endpoint-url https://s3.ajgon.casa s3 sync --content-type application/octet-stream \
+  /mnt/fast/backups/s3/proxmox/persistent s3://proxmox/persistent/
+```
+
+Backend and path cannot change on an existing datastore: the role fails and says to remove
+it (the bucket keeps the data).
+
+Next to each: garbage collection on the datastore's `gc-schedule`, a prune job
+`<name>-prune` and a verify job `<name>-verify`, created when missing and otherwise
+updated field by field (keep options not listed are removed).
+
+`pbs_datastore_list` entries take `name` plus any key of `pbs_datastore_defaults` to override it:
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `name` | — | Datastore name and bucket prefix |
+| `path` | `/mnt/datastore/<name>` | Local cache |
+| `s3_endpoint` | `pbs_s3_id` | `pbs_s3` endpoint id |
+| `s3_bucket` | `pbs_s3_bucket` | Bucket |
+| `overwrite_in_use` | `pbs_datastore_overwrite_in_use`, else `false` | Take over a prefix with an `.in-use` marker |
+| `gc_schedule` | `daily` | Garbage collection |
+| `prune_schedule` | `daily` | Prune job |
+| `prune_keep` | 7 daily, 4 weekly, 6 monthly | `keep-*` options of the prune job |
+| `verify_schedule` | `weekly` | Verify job |
+| `verify_ignore_verified` | `true` | Skip snapshots verified recently |
+| `verify_outdated_after` | `30` | Days until a verified snapshot is verified again |
 
 ### swapfile
 
@@ -366,6 +680,7 @@ only, so their state can be alerted on.
 | `node_exporter_systemd_unit_include` | `""` | Regex of units for the systemd collector; empty disables it |
 | `node_exporter_rpi_throttled` | `false` | Publish the Raspberry Pi firmware's under-voltage and throttling flags |
 | `node_exporter_nut_ups` | `""` | NUT UPS (on the local `upsd`) whose readings to publish; empty disables it |
+| `node_exporter_pbs_status` | `false` | Publish Proxmox Backup Server job results and certificate expiry |
 
 With `node_exporter_rpi_throttled` a timer runs `vcgencmd get_throttled` every minute and writes
 `rpi_throttled{flag, when}` (`when="now"` or `"since_boot"`) to the textfile directory. The
@@ -380,6 +695,13 @@ With `node_exporter_nut_ups` another timer reads `upsc <ups>@localhost` every mi
 no NUT exporter, and a one-minute resolution is enough for load and runtime trends; the cascade
 itself polls `upsc` on its own and does not depend on this. `output.voltage` is left out: the
 PowerWalker reports a bogus ~11 V there.
+
+With `node_exporter_pbs_status` a 5-minute timer runs `pbs-status`, which reads the GC, prune,
+verify and sync jobs through `proxmox-backup-debug api get` (PBS has no Prometheus endpoint of its
+own) and writes `pbs_job_last_run_ok{kind,id,store}` (1 only for `OK`, warnings count as 0),
+`pbs_job_last_run_timestamp_seconds`, `pbs_job_next_run_timestamp_seconds`,
+`pbs_certificate_expiry_timestamp_seconds` (the API certificate) and `pbs_status_up`. A job
+shows its last run only after one has ended. The alerts are `pbs-rules` in kube-prometheus-stack.
 
 ### ups_cascade
 

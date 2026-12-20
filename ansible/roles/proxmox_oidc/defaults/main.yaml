@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Realm name; users are <claim value>@<realm>. Dots are allowed.
+proxmox_oidc_realm: ""
+proxmox_oidc_issuer_url: ""
+proxmox_oidc_client_id: ""
+proxmox_oidc_client_secret: ""
+# Becomes the user name. Fixed at creation: changing it means deleting the realm.
+proxmox_oidc_username_claim: preferred_username
+proxmox_oidc_scopes:
+  - email
+  - profile
+proxmox_oidc_comment: ""
+# Preselected realm on the login page
+proxmox_oidc_default: true
+# Off: only the users below can log in, whoever else the IdP lets through
+proxmox_oidc_autocreate: false
+
+# Pre-created users with the product's admin role on /: [{name: <claim value>, email: <optional>}]
+proxmox_oidc_admins: []

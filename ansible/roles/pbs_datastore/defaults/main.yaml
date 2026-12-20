@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# One entry per datastore: name (3+ characters, also the object prefix in the bucket) plus
+# any key of pbs_datastore_defaults to override it. Datastores dropped from the list are left alone.
+pbs_datastore_list: []
+
+pbs_datastore_defaults:
+  # Local cache of the S3 datastore; empty = /mnt/datastore/<name>
+  path: ""
+  # the pbs_s3 role's endpoint and bucket
+  s3_endpoint: "{{ pbs_s3_id | default('') }}"
+  s3_bucket: "{{ pbs_s3_bucket | default('') }}"
+  # Take over a prefix that still has an .in-use marker (any hostname, this one's too): needed
+  # after a crash or a restore from the mirror, never while another PBS may still write to it.
+  # -e pbs_datastore_overwrite_in_use=true sets it for every datastore of one run.
+  overwrite_in_use: "{{ pbs_datastore_overwrite_in_use | default(false) }}"
+  # systemd calendar events
+  gc_schedule: daily
+  prune_schedule: daily
+  # keep-last, keep-hourly, keep-daily, keep-weekly, keep-monthly, keep-yearly; unset ones are removed
+  prune_keep:
+    keep-daily: 7
+    keep-weekly: 4
+    keep-monthly: 6
+  verify_schedule: weekly
+  verify_ignore_verified: true
+  # Days after which a verified snapshot is verified again
+  verify_outdated_after: 30

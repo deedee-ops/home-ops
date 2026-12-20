@@ -1,0 +1,110 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Merge the datastore settings
+  ansible.builtin.set_fact:
+    pbs_datastore_item: >-
+      {{ pbs_datastore_merged | combine({'path': pbs_datastore_merged.path
+                                         or '/mnt/datastore/' ~ pbs_datastore_merged.name}) }}
+  vars:
+    pbs_datastore_merged: "{{ pbs_datastore_defaults | combine({'name': ''}, pbs_datastore_entry) }}"
+
+- name: Assert the datastore is configured
+  ansible.builtin.assert:
+    that:
+      - pbs_datastore_item.name is match('^[A-Za-z0-9_][A-Za-z0-9._-]{2,}$')
+      - pbs_datastore_item.path is match('^/')
+      - pbs_datastore_item.s3_endpoint | length > 0
+      - pbs_datastore_item.s3_bucket | length > 0
+    fail_msg: every pbs_datastore_list entry needs name (3+ characters), an absolute path, s3_endpoint and s3_bucket
+    quiet: true
+
+- name: Create the datastore parent directory
+  ansible.builtin.file:
+    path: "{{ pbs_datastore_item.path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the datastores
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - datastore
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pbs_datastore_existing
+
+- name: Find the datastore {{ pbs_datastore_item.name }}
+  ansible.builtin.set_fact:
+    pbs_datastore_current: >-
+      {{ pbs_datastore_existing.stdout | from_json | selectattr('name', 'eq', pbs_datastore_item.name)
+         | first | default({}) }}
+    pbs_datastore_backend: >-
+      type=s3,client={{ pbs_datastore_item.s3_endpoint }},bucket={{ pbs_datastore_item.s3_bucket }}
+
+# Backend and path cannot be changed on an existing datastore.
+- name: Assert the datastore backend and path are unchanged
+  ansible.builtin.assert:
+    that:
+      - pbs_datastore_current.backend == pbs_datastore_backend
+      - pbs_datastore_current.path == pbs_datastore_item.path
+    fail_msg: >-
+      datastore {{ pbs_datastore_item.name }} is {{ pbs_datastore_current.backend }}
+      at {{ pbs_datastore_current.path }}, not {{ pbs_datastore_backend }} at {{ pbs_datastore_item.path }}.
+      Remove it (proxmox-backup-manager datastore remove {{ pbs_datastore_item.name }}, the bucket keeps the
+      data) to recreate it.
+    quiet: true
+  when: pbs_datastore_current != {}
+
+# --reuse-datastore picks up what the prefix already holds (a rebuilt PBS gets its backups
+# back); without it the new datastore starts empty although the objects stay in the bucket.
+# It is harmless on an empty prefix.
+- name: Create the datastore
+  ansible.builtin.command:
+    argv: >-
+      {{ ['proxmox-backup-manager', 'datastore', 'create', pbs_datastore_item.name, pbs_datastore_item.path,
+          '--backend', pbs_datastore_backend, '--reuse-datastore', 'true',
+          '--gc-schedule', pbs_datastore_item.gc_schedule]
+         + (['--overwrite-in-use', 'true'] if pbs_datastore_item.overwrite_in_use | bool else []) }}
+  changed_when: true
+  when: pbs_datastore_current == {}
+
+- name: Update the garbage collection schedule
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - datastore
+      - update
+      - "{{ pbs_datastore_item.name }}"
+      - --gc-schedule
+      - "{{ pbs_datastore_item.gc_schedule }}"
+  changed_when: true
+  when:
+    - pbs_datastore_current != {}
+    - pbs_datastore_current['gc-schedule'] | default('') != pbs_datastore_item.gc_schedule
+
+- name: Configure the prune job
+  ansible.builtin.include_tasks: job.yaml
+  vars:
+    pbs_datastore_job_kind: prune-job
+    pbs_datastore_job_id: "{{ pbs_datastore_item.name }}-prune"
+    pbs_datastore_job_wanted: >-
+      {{ {'store': pbs_datastore_item.name, 'schedule': pbs_datastore_item.prune_schedule}
+         | combine(dict(['keep-last', 'keep-hourly', 'keep-daily', 'keep-weekly', 'keep-monthly', 'keep-yearly']
+                        | zip(['keep-last', 'keep-hourly', 'keep-daily', 'keep-weekly', 'keep-monthly', 'keep-yearly']
+                              | map('extract', pbs_datastore_item.prune_keep) | map('default', '') | map('string')))) }}
+
+- name: Configure the verify job
+  ansible.builtin.include_tasks: job.yaml
+  vars:
+    pbs_datastore_job_kind: verify-job
+    pbs_datastore_job_id: "{{ pbs_datastore_item.name }}-verify"
+    pbs_datastore_job_wanted:
+      store: "{{ pbs_datastore_item.name }}"
+      schedule: "{{ pbs_datastore_item.verify_schedule }}"
+      ignore-verified: "{{ pbs_datastore_item.verify_ignore_verified | bool | string | lower }}"
+      outdated-after: "{{ pbs_datastore_item.verify_outdated_after | string }}"

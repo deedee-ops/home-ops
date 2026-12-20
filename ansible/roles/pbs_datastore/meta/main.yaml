@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: pbs_datastore
+  author: ajgon
+  description: S3-backed Proxmox Backup Server datastore with garbage collection, prune and verify jobs
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - proxmox
+    - backup
+dependencies: []

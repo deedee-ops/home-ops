@@ -1,0 +1,9 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Version and sha256 of the release .deb move together (renovate customManagers.json5).
+# renovate: datasource=github-release-attachments depName=Jamesits/pve-fake-subscription digest=sha256
+proxmox_fake_subscription_version: v0.0.12
+proxmox_fake_subscription_sha256: 758a1870d32f8c43de83a7085e147235b8896c302489f64461eb694822c59104
+
+# Points the subscription server at localhost, so the fake key is never checked upstream.
+proxmox_fake_subscription_block_shop: true

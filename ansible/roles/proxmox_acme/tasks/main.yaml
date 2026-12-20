@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_acme_products
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_acme_products"
+    quiet: true
+
+- name: Assert the account is configured
+  ansible.builtin.assert:
+    that:
+      - proxmox_acme_account is match('^[A-Za-z0-9_][A-Za-z0-9._-]*$')
+      - proxmox_acme_directory is match('https://')
+      - proxmox_acme_contact is search('@')
+    fail_msg: proxmox_acme_account (no spaces), _directory (https) and _contact (email) are required
+    quiet: true
+
+- name: Configure the account
+  ansible.builtin.include_tasks: "{{ proxmox_product }}.yaml"
