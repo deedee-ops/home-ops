@@ -79,8 +79,8 @@ renew-certs:
     just bootstrap kubeconfig
     crt="$(kubectl config view --raw --minify -o jsonpath='{.users[0].user.client-certificate-data}')"
     just log info "New kubeconfig" expires "$(base64 -d <<< "$crt" | openssl x509 -noout -enddate | cut -d= -f2)"
-    just log warn "Now copy the new talosconfig to OpenBao (devenv overwrites it on shell entry)" \
-        path "$CLUSTER/talos" key TALOSCONFIG from "$TALOSCONFIG"
+    just log warn "Now copy both to OpenBao (devenv overwrites them on shell entry)" \
+        path "$CLUSTER/talos" TALOSCONFIG "$TALOSCONFIG" KUBECONFIG "$KUBECONFIG"
 
 [confirm("Reset node " + node + "? [y/N]")]
 [doc('Reset a node')]
