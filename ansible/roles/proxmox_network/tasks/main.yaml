@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the NICs are configured
+  ansible.builtin.assert:
+    that:
+      - proxmox_network_interfaces | length > 0
+      - proxmox_network_interfaces | map(attribute='name') | unique | length == proxmox_network_interfaces | length
+      - >-
+        proxmox_network_interfaces | map(attribute='mac') | map('lower') | unique | length
+        == proxmox_network_interfaces | length
+      - >-
+        proxmox_network_interfaces | map(attribute='name') | select('match', '^(?!vmbr)[a-z][a-z0-9]{0,13}$')
+        | list | length == proxmox_network_interfaces | length
+      - >-
+        proxmox_network_interfaces | map(attribute='mac') | select('match', '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+        | list | length == proxmox_network_interfaces | length
+    fail_msg: proxmox_network_interfaces needs unique names (not vmbr*, up to 14 characters) and unique MACs
+    quiet: true
+
+- name: Assert the VLANs are configured
+  ansible.builtin.assert:
+    that:
+      - proxmox_network_vlans | length > 0
+      - >-
+        proxmox_network_vlans | map(attribute='vlan') | map('int') | select('ge', 1) | select('le', 4094)
+        | list | length == proxmox_network_vlans | length
+      - proxmox_network_vlans | map(attribute='vlan') | unique | length == proxmox_network_vlans | length
+      - >-
+        proxmox_network_vlans | map(attribute='interface') | reject('in', proxmox_network_names) | list
+        | length == 0
+      - proxmox_network_bridges | unique | length == proxmox_network_bridges | length
+      - >-
+        proxmox_network_bridges | select('match', '^vmbr[0-9]{1,4}$') | list | length
+        == proxmox_network_bridges | length
+      - proxmox_network_vlans | selectattr('gateway', 'defined') | list | length <= 1
+      - proxmox_network_vlans | selectattr('gateway', 'defined') | rejectattr('address', 'defined') | list | length == 0
+      - proxmox_network_untagged | map(attribute='interface') | unique | length == proxmox_network_untagged | length
+    fail_msg: >-
+      proxmox_network_vlans needs unique VLAN ids (1-4094) on known interfaces, bridges named vmbrN, at most one
+      gateway (with an address) and at most one untagged VLAN per interface
+    quiet: true
+  vars:
+    proxmox_network_names: "{{ proxmox_network_interfaces | map(attribute='name') | list }}"
+    proxmox_network_bridges: >-
+      {%- set bridges = [] -%}
+      {%- for vlan in proxmox_network_vlans -%}
+      {%-   set _ = bridges.append(vlan.bridge | default('vmbr' ~ vlan.vlan)) -%}
+      {%- endfor -%}
+      {{ bridges }}
+    proxmox_network_untagged: >-
+      {{ proxmox_network_vlans | selectattr('untagged', 'defined') | selectattr('untagged') | list }}
+
+- name: Pin the NIC names to their MACs
+  ansible.builtin.include_tasks: links.yaml
+
+- name: Configure the bridges
+  ansible.builtin.include_tasks: interfaces.yaml

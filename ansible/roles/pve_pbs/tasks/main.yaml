@@ -1,0 +1,56 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the PBS settings are complete
+  ansible.builtin.assert:
+    that:
+      - pve_pbs_host | length > 0
+      - pve_pbs_server | length > 0
+      - pve_pbs_encryption_key | length > 0
+      - (pve_pbs_encryption_key | from_json).fingerprint is defined
+    fail_msg: pve_pbs_host, pve_pbs_server and pve_pbs_encryption_key (key JSON with a fingerprint) are required
+    quiet: true
+
+- name: Set up the PBS user, token and ACLs
+  ansible.builtin.import_tasks: pbs.yaml
+
+- name: Configure the PBS storages
+  ansible.builtin.include_tasks: storage.yaml
+  loop: "{{ pve_pbs_storages }}"
+  loop_control:
+    loop_var: pve_pbs_item
+    label: "{{ pve_pbs_item.storage }}"
+
+- name: Read the pools
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /pools
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_all_pools
+
+- name: Create the pools that are not backed up
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /pools
+      - --poolid
+      - "{{ item }}"
+      - --comment
+      - Not backed up on purpose, managed by Ansible
+  changed_when: true
+  loop: "{{ pve_pbs_nobackup_pools }}"
+  when: item not in pve_pbs_all_pools.stdout | from_json | map(attribute='poolid')
+
+- name: Configure the pools and backup jobs
+  ansible.builtin.include_tasks: job.yaml
+  loop: "{{ pve_pbs_storages }}"
+  loop_control:
+    loop_var: pve_pbs_item
+    label: "{{ pve_pbs_item.pool }}"
+  vars:
+    pve_pbs_job_id: "backup-{{ pve_pbs_item.pool }}"

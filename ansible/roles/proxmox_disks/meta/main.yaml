@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: proxmox_disks
+  author: ajgon
+  description: Proxmox VE disk layout - grow root over the installer's thin pool, LVM-thin storages on whole disks
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - proxmox
+    - lvm
+dependencies: []

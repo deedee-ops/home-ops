@@ -1,0 +1,91 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# A guest's backup class is its pool: adding it to the pool puts it in the job.
+- name: Read the pools for {{ pve_pbs_item.pool }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /pools
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_pools
+
+- name: Create the pool {{ pve_pbs_item.pool }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /pools
+      - --poolid
+      - "{{ pve_pbs_item.pool }}"
+      - --comment
+      - "Guests backed up to {{ pve_pbs_item.storage }}, managed by Ansible"
+  changed_when: true
+  when: pve_pbs_item.pool not in pve_pbs_pools.stdout | from_json | map(attribute='poolid')
+
+- name: Read the backup jobs for {{ pve_pbs_item.pool }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/backup
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_jobs
+
+- name: Compare the backup job for {{ pve_pbs_item.pool }}
+  ansible.builtin.set_fact:
+    pve_pbs_job_exists: "{{ pve_pbs_job_found != {} }}"
+    pve_pbs_job_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in pve_pbs_job_wanted.items() if value != pve_pbs_job_found[key] | default('') | string -%}
+      {%-   set _ = args.extend(['--' ~ key, value]) -%}
+      {%- endfor -%}
+      {%- if pve_pbs_prune_found != pve_pbs_prune_wanted -%}
+      {%-   set _ = args.extend(['--prune-backups', pve_pbs_prune_wanted]) -%}
+      {%- endif -%}
+      {{ args }}
+  vars:
+    pve_pbs_job: "{{ pve_pbs_job_defaults | combine(pve_pbs_item) }}"
+    pve_pbs_job_found: >-
+      {{ pve_pbs_jobs.stdout | from_json | selectattr('id', 'eq', pve_pbs_job_id) | first | default({}) }}
+    # keep-x=n,... with sorted keys, the form the CLI takes; the API returns a dict
+    pve_pbs_prune_found: >-
+      {%- set parts = [] -%}
+      {%- for key, value in (pve_pbs_job_found['prune-backups'] | default({})).items() -%}
+      {%-   set _ = parts.append(key ~ '=' ~ value) -%}
+      {%- endfor -%}
+      {{ parts | sort | join(',') }}
+    pve_pbs_prune_wanted: >-
+      {%- set parts = [] -%}
+      {%- for key, value in pve_pbs_job.prune_backups.items() -%}
+      {%-   set _ = parts.append(key ~ '=' ~ value) -%}
+      {%- endfor -%}
+      {{ parts | sort | join(',') }}
+    pve_pbs_job_wanted:
+      schedule: "{{ pve_pbs_job.schedule }}"
+      storage: "{{ pve_pbs_item.storage }}"
+      pool: "{{ pve_pbs_item.pool }}"
+      mode: "{{ pve_pbs_job.mode }}"
+      enabled: "1"
+      notes-template: "{{ pve_pbs_job.notes_template }}"
+      comment: "{{ pve_pbs_item.pool }} pool to {{ pve_pbs_item.storage }}, managed by Ansible"
+
+- name: Create the backup job for {{ pve_pbs_item.pool }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'create', '/cluster/backup', '--id', pve_pbs_job_id] + pve_pbs_job_args }}"
+  changed_when: true
+  when: not pve_pbs_job_exists
+
+- name: Update the backup job for {{ pve_pbs_item.pool }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/cluster/backup/' ~ pve_pbs_job_id] + pve_pbs_job_args }}"
+  changed_when: true
+  when:
+    - pve_pbs_job_exists
+    - pve_pbs_job_args | length > 0

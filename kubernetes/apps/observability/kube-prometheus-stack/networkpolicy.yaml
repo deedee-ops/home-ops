@@ -53,6 +53,7 @@ specs:
       - toFQDNs:
           - matchName: nutpi.internal
           - matchName: pbs.internal
+          - matchName: proxmox.internal
         toPorts:
           - ports:
               - port: "9100"

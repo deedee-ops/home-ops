@@ -1,0 +1,203 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# PBS creates the token secret and shows it once, so it is handed straight to PVE's storage config
+# and never stored anywhere else; a rebuilt PVE (or a lost secret) just gets a new one.
+- name: Read the PBS users
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - user
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_users
+
+- name: Create the PBS user
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - user
+      - create
+      - "{{ pve_pbs_user }}"
+      - --comment
+      - Proxmox VE backups (token only), managed by Ansible
+  changed_when: true
+  delegate_to: "{{ pve_pbs_host }}"
+  when: pve_pbs_user not in pve_pbs_users.stdout | from_json | map(attribute='userid')
+
+- name: Read the PBS ACLs
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acl
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_acls
+
+- name: Grant the user DatastoreBackup on the datastores
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acl
+      - update
+      - "/datastore/{{ item.datastore }}"
+      - DatastoreBackup
+      - --auth-id
+      - "{{ pve_pbs_user }}"
+  changed_when: true
+  delegate_to: "{{ pve_pbs_host }}"
+  loop: "{{ pve_pbs_storages }}"
+  loop_control:
+    label: "{{ item.datastore }}"
+  when: >-
+    pve_pbs_acls.stdout | from_json
+    | selectattr('ugid', 'eq', pve_pbs_user)
+    | selectattr('path', 'eq', '/datastore/' ~ item.datastore)
+    | selectattr('roleid', 'eq', 'DatastoreBackup') | length == 0
+
+- name: Read the PBS tokens
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - user
+      - list-tokens
+      - "{{ pve_pbs_user }}"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_tokens
+  when: not ansible_check_mode or pve_pbs_user in pve_pbs_users.stdout | from_json | map(attribute='userid')
+
+# Names from tokenid (user@realm!name)
+- name: List the token names
+  ansible.builtin.set_fact:
+    pve_pbs_token_names: >-
+      {{ pve_pbs_tokens.stdout | default('[]') | from_json
+         | map(attribute='tokenid') | map('split', '!') | map('last') | list }}
+
+- name: Read the PVE storages
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - "/nodes/{{ ansible_facts['hostname'] }}/storage"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_pbs_storage_status
+
+- name: Check which storages hold a token secret
+  ansible.builtin.stat:
+    path: "/etc/pve/priv/storage/{{ item.storage }}.pw"
+  loop: "{{ pve_pbs_storages }}"
+  loop_control:
+    label: "{{ item.storage }}"
+  register: pve_pbs_pw_files
+
+# New secret when the token is missing, a storage has none, a storage is not active (PBS is
+# reachable, the delegated reads above prove it, so a rejected secret is the likely reason)
+# or on request.
+- name: Decide on a new token secret
+  ansible.builtin.set_fact:
+    pve_pbs_new_token: >-
+      {{ pve_pbs_rotate_token | bool
+         or pve_pbs_token not in pve_pbs_token_names
+         or pve_pbs_pw_files.results | rejectattr('stat.exists') | list | length > 0
+         or pve_pbs_storages | map(attribute='storage')
+            | difference(pve_pbs_storage_status.stdout | from_json
+                         | selectattr('active', 'eq', 1) | map(attribute='storage'))
+            | length > 0 }}
+
+# The manager CLI prints no JSON for this; the API returns the secret (value) once.
+- name: Generate the token
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-debug
+      - api
+      - create
+      - "/access/users/{{ pve_pbs_user }}/token/{{ pve_pbs_token }}"
+      - --comment
+      - Proxmox VE backups, managed by Ansible
+      - --output-format
+      - json
+  changed_when: true
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_created_token
+  when:
+    - pve_pbs_new_token | bool
+    - pve_pbs_token not in pve_pbs_token_names
+  no_log: true
+
+- name: Regenerate the token secret, keeping its ACLs
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-debug
+      - api
+      - set
+      - "/access/users/{{ pve_pbs_user }}/token/{{ pve_pbs_token }}"
+      - --regenerate
+      - "true"
+      - --output-format
+      - json
+  changed_when: true
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_regenerated_token
+  when:
+    - pve_pbs_new_token | bool
+    - pve_pbs_token in pve_pbs_token_names
+  no_log: true
+
+- name: Keep the new token secret
+  ansible.builtin.set_fact:
+    pve_pbs_token_secret: >-
+      {%- set result = pve_pbs_created_token if pve_pbs_created_token is not skipped else pve_pbs_regenerated_token -%}
+      {%- set data = result.stdout | from_json -%}
+      {{ data.value | default(data.secret) }}
+  when: pve_pbs_new_token | bool
+  no_log: true
+
+- name: Read the PBS ACLs again
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acl
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ pve_pbs_host }}"
+  register: pve_pbs_acls_after
+
+# A token's privileges are the intersection of its own ACLs and its user's, so both get the role;
+# the token's are granted once it exists (a new token starts without any).
+- name: Grant the token DatastoreBackup on the datastores
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acl
+      - update
+      - "/datastore/{{ item.datastore }}"
+      - DatastoreBackup
+      - --auth-id
+      - "{{ pve_pbs_user }}!{{ pve_pbs_token }}"
+  changed_when: true
+  delegate_to: "{{ pve_pbs_host }}"
+  loop: "{{ pve_pbs_storages }}"
+  loop_control:
+    label: "{{ item.datastore }}"
+  when: >-
+    pve_pbs_acls_after.stdout | from_json
+    | selectattr('ugid', 'eq', pve_pbs_user ~ '!' ~ pve_pbs_token)
+    | selectattr('path', 'eq', '/datastore/' ~ item.datastore)
+    | selectattr('roleid', 'eq', 'DatastoreBackup') | length == 0

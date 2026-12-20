@@ -1,0 +1,76 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the disk layout is configured
+  ansible.builtin.assert:
+    that:
+      - item.storage | default('') is match('^[A-Za-z][A-Za-z0-9._-]*$')
+      - item.vg | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.+-]*$')
+      - item.vg != proxmox_disks_root_vg
+      - item.thinpool | default('') is match('^[A-Za-z0-9_][A-Za-z0-9_.+-]*$')
+      - item.device | default('') is match('^/dev/disk/by-id/')
+    fail_msg: >-
+      every proxmox_disks_lvmthin entry needs storage, vg (not {{ proxmox_disks_root_vg }}), thinpool and a
+      /dev/disk/by-id/ device
+    quiet: true
+  loop: "{{ proxmox_disks_lvmthin }}"
+  loop_control:
+    label: "{{ item.storage | default('?') }}"
+
+- name: Assert storages, VGs and devices are unique
+  ansible.builtin.assert:
+    that:
+      - proxmox_disks_lvmthin | map(attribute='storage') | unique | length == proxmox_disks_lvmthin | length
+      - proxmox_disks_lvmthin | map(attribute='vg') | unique | length == proxmox_disks_lvmthin | length
+      - proxmox_disks_lvmthin | map(attribute='device') | unique | length == proxmox_disks_lvmthin | length
+    fail_msg: proxmox_disks_lvmthin entries must not share a storage, vg or device
+    quiet: true
+
+- name: Inspect the disks
+  ansible.builtin.script:
+    cmd: >-
+      proxmox-disks-inspect
+      {{ {'root_vg': proxmox_disks_root_vg, 'root_lv': proxmox_disks_root_lv,
+          'root_thinpool': proxmox_disks_root_thinpool, 'lvmthin': proxmox_disks_lvmthin} | to_json | quote }}
+    executable: /usr/bin/python3
+  changed_when: false
+  check_mode: false
+  register: proxmox_disks_inspect
+
+- name: Keep the disk state
+  ansible.builtin.set_fact:
+    proxmox_disks_state: "{{ proxmox_disks_inspect.stdout | from_json }}"
+
+- name: Assert the devices exist and are not in use
+  ansible.builtin.assert:
+    that:
+      - item.exists
+      - item.blockers | length == 0
+    fail_msg: "{{ item.device }}: {{ 'does not exist' if not item.exists else item.blockers | join('; ') }}"
+    quiet: true
+  loop: "{{ proxmox_disks_state.disks }}"
+  loop_control:
+    label: "{{ item.device }}"
+
+- name: List what would be destroyed
+  ansible.builtin.set_fact:
+    proxmox_disks_destroy: >-
+      {{ ((proxmox_disks_state.root.thin_volumes | map('regex_replace', '^', 'thin volume ') | list)
+          if proxmox_disks_drop_root_thinpool | bool else [])
+         + (proxmox_disks_state.disks | rejectattr('done') | selectattr('findings')
+            | map(attribute='device') | map('regex_replace', '^', 'everything on ') | list)
+         + (proxmox_disks_state.disks | rejectattr('done') | map(attribute='findings') | flatten) }}
+
+- name: Ask before destroying data
+  ansible.builtin.include_tasks: confirm.yaml
+  when: not proxmox_disks_confirmed | bool
+
+- name: Grow root over the installer's thin pool
+  ansible.builtin.include_tasks: root.yaml
+  when: proxmox_disks_drop_root_thinpool | bool
+
+- name: Set up the LVM-thin storages
+  ansible.builtin.include_tasks: lvmthin.yaml
+  loop: "{{ proxmox_disks_lvmthin | zip(proxmox_disks_state.disks) | list }}"
+  loop_control:
+    loop_var: proxmox_disks_pair
+    label: "{{ proxmox_disks_pair.0.storage }}"

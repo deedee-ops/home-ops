@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Match]
+MACAddress={{ item.mac | lower }}
+Type=ether
+
+[Link]
+Name={{ item.name }}

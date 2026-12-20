@@ -1,0 +1,64 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Included only when the configuration changed: meta reset_connection takes no condition, so it
+# cannot sit in a conditional block.
+- name: Clear the confirmation of an earlier run
+  ansible.builtin.file:
+    path: /run/proxmox-network-confirmed
+    state: absent
+
+# Detached from this ssh session, which the reload may cut. Without the confirmation
+# (ansible reconnecting) in time, the previous file comes back.
+- name: Apply in the background, rolling back unless confirmed
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --unit=proxmox-network-apply
+      - --collect
+      - --quiet
+      - /bin/bash
+      - -c
+      - >-
+        cp -p /etc/network/interfaces /etc/network/interfaces.rollback &&
+        cp /etc/network/interfaces.ansible /etc/network/interfaces &&
+        ifreload -a;
+        for i in $(seq {{ proxmox_network_rollback_timeout }}); do
+          [ -e /run/proxmox-network-confirmed ] && exit 0; sleep 1;
+        done;
+        echo "proxmox_network: not confirmed, rolling back" >&2;
+        cp /etc/network/interfaces.rollback /etc/network/interfaces && ifreload -a; exit 1
+  changed_when: true
+
+- name: Let the reload start
+  ansible.builtin.wait_for:
+    timeout: 10
+  delegate_to: localhost
+  become: false
+
+- name: Reconnect
+  ansible.builtin.meta: reset_connection
+
+- name: Wait for the host on the new configuration
+  ansible.builtin.wait_for_connection:
+    timeout: "{{ proxmox_network_rollback_timeout - 20 }}"
+
+- name: Check the gateway answers
+  ansible.builtin.command:
+    argv:
+      - ping
+      - -c3
+      - -W2
+      - "{{ proxmox_network_vlans | selectattr('gateway', 'defined') | map(attribute='gateway') | first }}"
+  changed_when: false
+  when: proxmox_network_vlans | selectattr('gateway', 'defined') | list | length > 0
+
+- name: Confirm the new configuration
+  ansible.builtin.file:
+    path: /run/proxmox-network-confirmed
+    state: touch
+    mode: "0600"
+
+- name: Refresh the network facts
+  ansible.builtin.setup:
+    gather_subset:
+      - network

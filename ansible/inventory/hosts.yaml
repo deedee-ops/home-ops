@@ -43,4 +43,46 @@ proxmox:
             - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
             # yamllint disable-line rule:line-length
             - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
-            - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
+    proxmox_ve:
+      hosts:
+        pve:
+          ansible_host: proxmox.internal
+          proxmox_acme_domains:
+            - proxmox.ajgon.casa
+
+          pve_authorized_keys:
+            - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+            # yamllint disable-line rule:line-length
+            - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
+
+          # OS on the 256G Patriot (installer layout), VMs on the whole 1T Kingston
+          proxmox_disks_drop_root_thinpool: true
+          proxmox_disks_lvmthin:
+            - storage: local-lvm
+              vg: vms
+              thinpool: data
+              device: /dev/disk/by-id/nvme-KINGSTON_OM8PGP41024Q-A0_50026B7382DA5EF6
+
+          proxmox_network_interfaces:
+            - name: nic0
+              mac: "58:47:ca:76:66:35"
+            - name: nic1
+              mac: "58:47:ca:76:66:36"
+            - name: nic2
+              mac: "58:47:ca:76:66:33"
+            - name: nic3
+              mac: "58:47:ca:76:66:34"
+          # all on nic0 (USW Pro Max 16 PoE port 12: 42 native, 2 and 3 tagged)
+          proxmox_network_vlans:
+            - vlan: 42
+              interface: nic0
+              untagged: true
+              address: 192.168.42.18/24
+              gateway: 192.168.42.1
+              comment: Kubernetes
+            - vlan: 2
+              interface: nic0
+              comment: Home
+            - vlan: 3
+              interface: nic0
+              comment: IoT

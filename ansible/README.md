@@ -1,7 +1,8 @@
 # Ansible
 
 Provisioning for plain (non-Talos) machines: the `vps` group (`mandark`), the `nut`
-group (`nutpi`) and the `proxmox_backup` group (`pbs`, Proxmox Backup Server). The VPS gets the
+group (`nutpi`), the `proxmox_backup` group (`pbs`, Proxmox Backup Server) and the `proxmox_ve`
+group (`proxmox`, Proxmox VE). The VPS gets the
 unprivileged user, a swapfile, Tailscale, Docker and its compose stacks, and the
 RustDesk server keypair. The Pi owns the UPS over USB and orchestrates the ordered
 shutdown of the rest of the homelab; it gets the same unprivileged user and sshd
@@ -18,6 +19,7 @@ ansible-playbook site.yaml -e vps_host=mandark                  # vps group, fro
 ansible-playbook site.yaml -e vps_host=mandark --check --diff   # dry run
 ansible-playbook site.yaml --limit nut
 ansible-playbook site.yaml --limit proxmox_backup
+ansible-playbook site.yaml --limit proxmox_ve
 ```
 
 `vps_host` has no default and must be passed for the `vps` plays; `--limit nut`
@@ -33,7 +35,7 @@ and the `bao` CLI.
 Per-host settings live in `inventory/hosts.yaml`, shared ones in
 `inventory/group_vars/<group>/`. `proxmox` is a parent group: what every Proxmox product
 needs (root login, CA trust, LB routes) is in `group_vars/proxmox`, the product groups
-(`proxmox_backup`, PVE later) hold only what differs. Anything without a default fails the run when
+(`proxmox_backup`, `proxmox_ve`) hold only what differs. Anything without a default fails the run when
 missing, rather than silently provisioning something half-configured.
 
 | Variable | Default | Purpose |
@@ -48,7 +50,8 @@ missing, rather than silently provisioning something half-configured.
 | `nut_authorized_keys` | — | Authoritative content of the Pi user's `authorized_keys` |
 | `nut_user` | `ajgon` | Unprivileged user on the Pi, connected as and managed |
 | `pbs_authorized_keys` | — | Keys added to root's `authorized_keys` on the PBS host |
-| `proxmox_product` | — | `pbs` (`pve` later): which Proxmox product the host runs |
+| `pve_authorized_keys` | — | Keys added to root's `authorized_keys` on the PVE host |
+| `proxmox_product` | — | `pbs` or `pve`: which Proxmox product the host runs |
 | `homelab_ca_certificate` | in `group_vars/all` | PEM of the homelab root CA (EC384), for `ca_trust` |
 
 ## Connection user
@@ -86,6 +89,7 @@ host, port and TLS mode change in one place.
 | `deedee/ansible/vps` | `TAILSCALE_AUTH_KEY`, `RUSTDESK_PRIVATE_KEY`, `RUSTDESK_PUBLIC_KEY` |
 | `deedee/ansible/nut` | `NUT_ADMIN_PASSWORD`, `NUT_PRIMARY_PASSWORD`, `NUT_SECONDARY_PASSWORD`, `UPS_CASCADE_NAS_PRIVATE_KEY` |
 | `deedee/ansible/pbs` | `PBS_OIDC_CLIENT_ID`, `PBS_OIDC_CLIENT_SECRET`, `PBS_S3_ACCESS_KEY`, `PBS_S3_SECRET_KEY`, `PBS_S3_BUCKET` |
+| `deedee/ansible/pve` | `PVE_OIDC_CLIENT_ID`, `PVE_OIDC_CLIENT_SECRET`, `PVE_PBS_ENCRYPTION_KEY` (key file JSON) |
 | `deedee/external/email` (shared, `proxmox`) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`/`tls`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` |
 
 ```sh
@@ -149,9 +153,66 @@ The user is deliberately **not** in the `docker` group: socket access to a root 
 root, which would make the sudo password decorative. Use `sudo docker`, or set
 `docker_users` if you disagree.
 
+### proxmox_disks
+
+PVE only. The disk layout is per host (`inventory/hosts.yaml`), the role holds none of it:
+
+- `proxmox_disks_drop_root_thinpool`: removes the installer's thin pool (`pve/data`) and
+  the storage on it (`local-lvm`), then grows `pve/root` over all free space of the VG
+  (`lvextend --resizefs`, online). Swap stays.
+- `proxmox_disks_lvmthin`: one LVM-thin storage per whole disk. The disk gets a GPT with
+  one LVM partition, a VG, and a thin pool over all of it (metadata 1% of the disk, at
+  most 16 GiB, as PVE's own disk API sizes it), then the PVE storage. The storage ID may
+  be the installer's `local-lvm`: it is removed with the old pool and added again on the
+  new one, so PVE's defaults keep working. PVE's API is not used for this because it names
+  the VG and pool after the storage ID.
+
+Devices are given as `/dev/disk/by-id/` paths, since `nvme0n1`/`nvme1n1` can swap between
+boots. A disk already holding the wanted VG and pool is left alone. Anything else on it
+(partitions, filesystems, other VGs), and thin volumes in the installer's pool, are listed
+and the run waits for `yes` (once for all hosts; `-e proxmox_disks_confirmed=true` for
+non-interactive runs, no TTY answers no). A disk with something mounted, active swap, the
+root VG, or a VG reaching onto another disk fails the run instead.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_disks_drop_root_thinpool` | `false` | Drop `pve/data` and grow root |
+| `proxmox_disks_root_vg` / `_root_lv` / `_root_thinpool` | `pve` / `root` / `data` | Installer layout |
+| `proxmox_disks_lvmthin` | `[]` | `storage`, `vg`, `thinpool`, `device` (by-id), optional `content` (`rootdir,images`) |
+| `proxmox_disks_confirmed` | `false` | Skip the confirmation prompt |
+
+### proxmox_network
+
+Network layout per host (`inventory/hosts.yaml`), the role holds none of it.
+
+- `proxmox_network_interfaces` pins NIC names to MACs, in the same systemd `.link` files the
+  PVE installer writes (`/usr/local/lib/systemd/network/50-pmx-<name>.link`), so a name
+  survives slot, driver and kernel changes. A renamed NIC only gets its name on the next
+  boot; until then the role stops before touching the bridges.
+- `proxmox_network_vlans`: one bridge per VLAN, `vmbr<vlan>`, on a pinned NIC, tagged
+  (`nic0.3`) or as the port's native VLAN (`untagged: true`). VMs attach to the bridge (a
+  VM in two VLANs gets two NICs), so moving a VLAN to another NIC is one line here and
+  invisible to the VMs. Only the VLAN with an `address` has the host on it (VLAN 42); the
+  others carry VM traffic only, so the PVE UI and ssh are not on the Home/IoT networks.
+
+The role owns `/etc/network/interfaces` (network changes made in the PVE UI are reverted on
+the next run); `interfaces.d` stays sourced for `lb_routes`. A change is applied from a
+detached `systemd-run` unit (`proxmox-network-apply`): it swaps the file and runs
+`ifreload -a`, and unless ansible reconnects and the gateway answers within
+`proxmox_network_rollback_timeout` (120 s), it restores the previous file and reloads again.
+Tested with a wrong gateway: the run fails and the host is back on the old config after 2
+minutes. ifupdown2's own syntax check is weak (it rejects PVE's `bridge-fd 0`, misses
+unknown keywords), so only its invalid-value errors stop the run; the rollback covers the rest.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_network_interfaces` | `[]` | `name`, `mac` of each physical NIC |
+| `proxmox_network_vlans` | `[]` | `vlan`, `interface`, optional `untagged`, `address`, `gateway` (one), `comment`, `bridge` |
+| `proxmox_network_rollback_timeout` | `120` | Seconds before an unconfirmed change is rolled back |
+
 ### ssh_access
 
-The Proxmox hosts (PBS now, PVE later) are run as root, as Proxmox expects (`root@pam`
+The Proxmox hosts (PBS, PVE) are run as root, as Proxmox expects (`root@pam`
 in the web UI, root ssh between PVE cluster nodes), so there is no unprivileged user and
 no `sudo`. The role runs first, in a play with `gather_facts: false`, and makes sure the
 connection user can log in with a key:
@@ -163,7 +224,9 @@ connection user can log in with a key:
    `password_mechanism` (`ssh_askpass`) handles this; `sshpass` is not needed.
 3. `ssh_access_authorized_keys` are **added** to the user's `authorized_keys`. Keys already
    there are kept, unlike the `user` role: on PVE root's file is a symlink into `/etc/pve`
-   holding the other cluster nodes' keys, which is also why the module follows symlinks.
+   holding the other cluster nodes' keys. pmxcfs refuses chmod/chown, which
+   `ansible.posix.authorized_key` does on every write, so a small script appends the missing
+   keys (matched by their base64 body) through the symlink instead.
 4. The password is dropped, the connection reset, and a no-op command proves the key login.
 5. Only then sshd is switched to keys only (`/etc/ssh/sshd_config.d/99-home-ops.conf`:
    `PermitRootLogin prohibit-password`, no password or keyboard-interactive auth), reloaded,
@@ -187,8 +250,8 @@ enterprise `.sources` files are conffiles of the product package, so they get
 `Enabled: false` in place instead of being deleted, and dpkg leaves them alone on
 upgrades. The no-subscription repository is written as a deb822
 `/etc/apt/sources.list.d/<name>.sources`. What each product needs lives in
-`vars/main.yaml`, keyed by `proxmox_product`; only `pbs` is filled in so far (PVE adds
-`pve-enterprise` and the Ceph repository).
+`vars/main.yaml`, keyed by `proxmox_product`. PVE also disables the installer's enterprise
+Ceph repository (`ceph.sources`); there is no Ceph on the host, so nothing replaces it.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -292,7 +355,8 @@ The username claim decides who someone is on the box. pocket-id runs with
 at the cost of UUID user names.
 
 PBS has no user groups, so there is no groups-claim mapping; admins get `Admin` on `/`
-one by one. The realm is compared with `openid show` (root only, it includes the secret;
+one by one, on PVE `Administrator` (no groups-claim either, for the same list on both).
+The realm is compared with `openid show` (root only, it includes the secret;
 all of it runs under `no_log`) and only changed fields are updated. Two PBS quirks: the
 username claim cannot be updated (the role fails and says to delete the realm), and any
 update that does not repeat `--default true` clears the default flag, so the role always
@@ -300,6 +364,11 @@ repeats it. Users and ACLs are only added: removing an admin from the list leave
 
 The redirect URI is the browser's origin, so the client's callback has to match how the
 UI is opened (`https://pbs.ajgon.casa`, not `:8007`).
+
+On PVE the realm is managed with `pveum realm add|modify` and read with `pvesh get
+/access/domains/<realm>`, which includes `client-key`; booleans come back as `0`/`1` and
+unset fields are left out, cleared ones are sent as `--delete`. The username claim is
+fixed at creation there too.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -332,6 +401,13 @@ domains changed, then checks `:8007` serves a certificate that verifies for the 
 domain. Renewal is PBS' own: `proxmox-backup-daily-update.timer` renews ACME certificates
 within 30 days of expiry. OpenBao issues ~32-day certificates, so that is every few days.
 
+PVE works the same through `pvesh`: the account is cluster wide (`/cluster/acme/account`),
+the domains are node config (`acme`, `acmedomain0..4`, written to the node's real name, as
+`/nodes/localhost` only works for reads). The certificate is checked in
+`/etc/pve/local/pveproxy-ssl.pem` (missing while pveproxy serves the self-signed
+`pve-ssl.pem`), ordered with `--force 1`, served on `:8006`, and renewed by
+`pve-daily-update.timer`.
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `proxmox_acme_account` | — | Account name (`[A-Za-z0-9_][A-Za-z0-9._-]*`) |
@@ -348,9 +424,13 @@ smtp-relay (Proxmox must still mail while the cluster is down). The built-in
 role points it at the endpoint and has it match `proxmox_notifications_severities` only
 (warning and error by default; successful GC/verify runs are info, and job failures are
 also alerted on by Prometheus). The password is read from `notifications-priv.cfg`, as
-the API never returns it. PBS now; PVE gets a `tasks/pve.yaml`.
+the API never returns it (`/etc/pve/priv/notifications.cfg` on PVE).
 
-`proxmox-backup-manager notification target test email` sends a test mail.
+PVE's API rejects `--port` on create (it arrives as a string), so the endpoint is created
+with the server, sender, mode and recipients only and then updated with the rest.
+
+`proxmox-backup-manager notification target test email` (PBS) or `pvesh create
+/cluster/notifications/targets/email/test` (PVE) sends a test mail.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -363,6 +443,46 @@ the API never returns it. PBS now; PVE gets a `tasks/pve.yaml`.
 | `proxmox_notifications_from` | — | From address |
 | `proxmox_notifications_mailto` | `[]` | Recipients |
 | `proxmox_notifications_severities` | warning, error | Severities the default matcher sends |
+
+### pve_pbs
+
+PVE backups to PBS. Runs in the PVE play and does the PBS half through `delegate_to:
+pve_pbs_host`, so one run sets up both ends.
+
+- **PBS**: user `pve@pbs` (no password, token only) and token `pve@pbs!pve`, both with
+  `DatastoreBackup` on every listed datastore (a token gets the intersection of its own and
+  its user's ACLs). PBS generates the secret and shows it once, so it goes straight into PVE's
+  storage config (`/etc/pve/priv/storage/<id>.pw`) and nowhere else. A new secret is made
+  when the token is missing, a storage has none or is not active, or with
+  `-e pve_pbs_rotate_token=true`; rotation uses the API's `--regenerate`, which keeps the ACLs.
+  A rebuilt PVE therefore just gets a fresh secret.
+- **Storages** `pbs-<datastore>` against `pve_pbs_server`, all encrypted client side with
+  `pve_pbs_encryption_key`. No fingerprint is pinned: the PBS certificate chains to the
+  homelab root (`ca_trust` runs first), and a pinned fingerprint would break on every ACME
+  renewal. The key is compared with `/etc/pve/priv/storage/<id>.enc` and replaced when it
+  differs; backups made with the old key need the old key to restore.
+- **Pools and jobs**: one pool per storage and a job `backup-<pool>` that backs up the pool's
+  guests to it. A guest's pool is its backup class: put a VM in `persistent` (mirrored
+  offsite) or `ephemeral` (NAS only). Retention is the PBS prune job's (`keep-all` on the
+  PVE side; `DatastoreBackup` cannot prune anyway). Guests that never need a backup go in a
+  pool of `pve_pbs_nobackup_pools` (`throwaway`): no job, and `PVEGuestNotInBackupJob` skips it.
+  A guest in no pool at all is not backed up either, but alerts.
+
+The encryption key is created once with `proxmox-backup-client key create --kdf none pve.key`
+and kept in OpenBao and offline outside the homelab: without it the backups are unreadable,
+even with PBS and the mirror intact. `proxmox-backup-client key show pve.key` prints the
+fingerprint to compare with `encryption-key` in `/etc/pve/storage.cfg`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `pve_pbs_host` | — | Inventory name of the PBS host |
+| `pve_pbs_server` | — | Name PVE connects to, as in the PBS certificate |
+| `pve_pbs_user` / `pve_pbs_token` | `pve@pbs` / `pve` | PBS user and token name |
+| `pve_pbs_encryption_key` | — | Key file JSON, shared by all storages |
+| `pve_pbs_rotate_token` | `false` | Replace the token secret even when it works |
+| `pve_pbs_storages` | `[]` | `{storage, datastore, pool}` plus overrides of `pve_pbs_job_defaults` |
+| `pve_pbs_nobackup_pools` | `[]` | Pools created without a job, for throwaway guests |
+| `pve_pbs_job_defaults` | 21:00, snapshot, keep-all | `schedule`, `mode`, `prune_backups`, `notes_template` |
 
 ### pbs_s3
 
@@ -681,6 +801,7 @@ only, so their state can be alerted on.
 | `node_exporter_rpi_throttled` | `false` | Publish the Raspberry Pi firmware's under-voltage and throttling flags |
 | `node_exporter_nut_ups` | `""` | NUT UPS (on the local `upsd`) whose readings to publish; empty disables it |
 | `node_exporter_pbs_status` | `false` | Publish Proxmox Backup Server job results and certificate expiry |
+| `node_exporter_pve_status` | `false` | Publish Proxmox VE guest, backup, storage, thin pool, SMART and certificate state |
 
 With `node_exporter_rpi_throttled` a timer runs `vcgencmd get_throttled` every minute and writes
 `rpi_throttled{flag, when}` (`when="now"` or `"since_boot"`) to the textfile directory. The
@@ -702,6 +823,26 @@ own) and writes `pbs_job_last_run_ok{kind,id,store}` (1 only for `OK`, warnings 
 `pbs_job_last_run_timestamp_seconds`, `pbs_job_next_run_timestamp_seconds`,
 `pbs_certificate_expiry_timestamp_seconds` (the API certificate) and `pbs_status_up`. A job
 shows its last run only after one has ended. The alerts are `pbs-rules` in kube-prometheus-stack.
+
+With `node_exporter_pve_status` a 5-minute timer runs `pve-status` (`pvesh`, `lvs`, `smartctl`; PVE's
+own metrics server only pushes to InfluxDB/Graphite) and writes:
+
+- `pve_guest_running`, `pve_guest_onboot`, `pve_guest_in_backup_job{vmid,name,type,pool}` (templates are
+  skipped; coverage from `/cluster/backup-info/not-backed-up`)
+- `pve_guest_last_backup_timestamp_seconds{vmid,storage}`: newest backup per guest on every active
+  storage with `backup` content (PBS included), so a stale or missing backup is seen whichever
+  job or storage took it
+- `pve_backup_last_task_ok` / `_timestamp_seconds`: the newest finished vzdump task
+- `pve_storage_active{storage,type}`: enabled storages, e.g. PBS unreachable
+- `pve_thinpool_data_ratio` / `_metadata_ratio{vg,lv}`: LVM thin pools, invisible to the filesystem
+  collector (full metadata corrupts the pool)
+- `pve_disk_smart_passed`, `pve_disk_nvme_critical_warning`, `_percentage_used`, `_media_errors`
+  `{device,model,serial}`
+- `pve_certificate_expiry_timestamp_seconds` (`pveproxy-ssl.pem`) and `pve_status_up` (0 when any
+  section failed; the rest is still written)
+
+The alerts are `pve-rules` in kube-prometheus-stack; disk space, memory and failed units come from
+the stack's default node-exporter rules.
 
 ### ups_cascade
 

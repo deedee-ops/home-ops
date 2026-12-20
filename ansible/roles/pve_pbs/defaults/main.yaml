@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Inventory name of the PBS host: the user, token and ACLs are made there (delegate_to)
+pve_pbs_host: ""
+# Name PVE connects to; must match the PBS certificate, which is verified against the system store
+pve_pbs_server: ""
+pve_pbs_user: pve@pbs
+pve_pbs_token: pve
+# Key JSON from `proxmox-backup-client key create --kdf none`, used for every storage
+pve_pbs_encryption_key: ""
+# -e pve_pbs_rotate_token=true replaces the token secret even when it still works
+pve_pbs_rotate_token: false
+# One entry per PBS datastore: storage (PVE id), datastore, pool (PVE pool whose guests the job backs up)
+# plus any key of pve_pbs_job_defaults to override it
+pve_pbs_storages: []
+# Pools for guests that are never backed up on purpose (no job; the backup alerts skip them)
+pve_pbs_nobackup_pools: []
+pve_pbs_job_defaults:
+  schedule: "21:00"
+  mode: snapshot
+  # retention is the PBS prune job's; DatastoreBackup could not prune anyway
+  prune_backups:
+    keep-all: 1
+  # PVE's own template syntax, not Jinja
+  notes_template: !unsafe "{{guestname}}"

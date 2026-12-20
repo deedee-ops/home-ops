@@ -313,3 +313,164 @@ spec:
             severity: warning
           annotations:
             summary: The PBS job results on pbs have not been updated for 30 minutes.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pve-rules
+spec:
+  groups:
+    - name: pve.rules
+      rules:
+        - alert: PVEDown
+          expr: up{job="node-exporter",node="proxmox"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Proxmox VE is not reachable, its VMs are likely down too.
+        - alert: PVEServiceDown
+          expr: >-
+            node_systemd_unit_state{node="proxmox",state="active",name=~"pve-cluster.service|pvedaemon.service|pveproxy.service|pvestatd.service|pvescheduler.service|qmeventd.service|pve-firewall.service|pve-daily-update.timer|pve-status.timer"}
+            == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.name }} is not active on proxmox."
+        - alert: PVEGuestDown
+          expr: (pve_guest_running{node="proxmox"} == 0) and on (vmid) (pve_guest_onboot{node="proxmox"} == 1)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.type }} {{ $labels.vmid }} ({{ $labels.name }}) starts on boot but is not running."
+        - alert: PVEGuestNotInBackupJob
+          expr: pve_guest_in_backup_job{node="proxmox",pool!="throwaway"} == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.type }} {{ $labels.vmid }} ({{ $labels.name }}) is not covered by any backup job."
+            description: Put it in the persistent or ephemeral pool, or throwaway to skip backups on purpose.
+        - alert: PVEGuestNeverBackedUp
+          expr: >-
+            (pve_guest_in_backup_job{node="proxmox"} == 1)
+            unless on (vmid) pve_guest_last_backup_timestamp_seconds{node="proxmox"}
+          for: 26h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.type }} {{ $labels.vmid }} ({{ $labels.name }}) has no backup on any storage."
+        - alert: PVEGuestBackupStale
+          expr: >-
+            (time() - max by (vmid) (pve_guest_last_backup_timestamp_seconds{node="proxmox"}) > 36 * 3600)
+            * on (vmid) group_left (name, type) (pve_guest_in_backup_job{node="proxmox"} == 1)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: >-
+              {{ $labels.type }} {{ $labels.vmid }} ({{ $labels.name }}): newest backup is
+              {{ $value | humanizeDuration }} old.
+            description: Check the backup job's task log on proxmox (Node proxmox, Task History).
+        - alert: PVEBackupFailed
+          expr: pve_backup_last_task_ok{node="proxmox"} == 0
+          labels:
+            severity: warning
+          annotations:
+            summary: The last backup run on proxmox did not end OK.
+            description: Check the vzdump task log (Node proxmox, Task History); it clears with the next OK run.
+        - alert: PVEStorageInactive
+          expr: pve_storage_active{node="proxmox"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Storage {{ $labels.storage }} ({{ $labels.type }}) is not reachable from proxmox."
+        - alert: PVEThinPoolFillingUp
+          expr: pve_thinpool_data_ratio{node="proxmox"} > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Thin pool {{ $labels.vg }}/{{ $labels.lv }} is {{ $value | humanizePercentage }} full."
+            description: A full thin pool pauses or corrupts the guests writing to it. Free or add space.
+        - alert: PVEThinPoolFull
+          expr: >-
+            pve_thinpool_data_ratio{node="proxmox"} > 0.95
+            or pve_thinpool_metadata_ratio{node="proxmox"} > 0.8
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: >-
+              Thin pool {{ $labels.vg }}/{{ $labels.lv }} is {{ $value | humanizePercentage }} full (data or
+              metadata).
+            description: >-
+              Running out of metadata corrupts the pool; grow it with lvextend --poolmetadatasize. Out of data pauses
+              the writing guests.
+        - alert: PVEDiskSmartFailed
+          expr: pve_disk_smart_passed{node="proxmox"} == 0 or pve_disk_nvme_critical_warning{node="proxmox"} > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "Disk {{ $labels.model }} ({{ $labels.serial }}) reports a SMART failure or critical warning."
+            description: Check smartctl -a {{ $labels.device }} on proxmox and replace the disk.
+        - alert: PVEDiskWornOut
+          expr: pve_disk_nvme_percentage_used{node="proxmox"} >= 90
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVMe {{ $labels.model }} ({{ $labels.serial }}) has used {{ $value }}% of its rated endurance."
+        - alert: PVEDiskMediaErrors
+          expr: increase(pve_disk_nvme_media_errors{node="proxmox"}[1h]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVMe {{ $labels.model }} ({{ $labels.serial }}) logged new unrecovered media errors."
+        - alert: PVEHighTemperature
+          expr: >-
+            node_hwmon_temp_crit_celsius{node="proxmox"} - on (chip, sensor) node_hwmon_temp_celsius{node="proxmox"}
+            < 5
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.chip }} {{ $labels.sensor }} on proxmox is within 5°C of its critical temperature."
+        - alert: PVECertificateExpiringSoon
+          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 21 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The PVE certificate expires in {{ $value | humanizeDuration }}."
+            description: >-
+              ACME renewal from OpenBao starts 30 days before expiry, so it has been failing for days. Check
+              pve-daily-update.service on proxmox.
+        - alert: PVECertificateExpiring
+          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 7 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "The PVE certificate expires in {{ $value | humanizeDuration }}."
+        - alert: PVEStatusFailing
+          expr: pve_status_up{node="proxmox"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: pve-status cannot read part of the PVE state, the PVE guest/backup/disk alerts are blind.
+            description: See journalctl -u pve-status.service on proxmox.
+        - alert: PVEStatusStale
+          expr: >-
+            (up{job="node-exporter",node="proxmox"} == 1)
+            unless on (node) (time() - pve_status_timestamp_seconds{node="proxmox"} < 1800)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The PVE status on proxmox has not been updated for 30 minutes.

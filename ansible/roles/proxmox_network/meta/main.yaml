@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: proxmox_network
+  author: ajgon
+  description: Proxmox NICs pinned by MAC and one bridge per VLAN, applied with automatic rollback
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - proxmox
+    - network
+dependencies: []

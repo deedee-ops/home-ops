@@ -1,0 +1,117 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# One disk: GPT with a single LVM partition, a VG on it, a thin pool over all of it, and the
+# PVE storage. Skipped up to the storage once the VG and pool are in place.
+- name: Name the disk of storage {{ proxmox_disks_pair.0.storage }}
+  ansible.builtin.set_fact:
+    proxmox_disks_entry: "{{ proxmox_disks_pair.0 }}"
+    proxmox_disks_disk: "{{ proxmox_disks_pair.1 }}"
+    proxmox_disks_part: "{{ proxmox_disks_pair.0.device }}-part1"
+
+- name: Wipe the disk and create the thin pool
+  when: not proxmox_disks_disk.done
+  block:
+    - name: Deactivate and remove the VGs on the disk
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          vgchange --activate n {{ item | quote }}
+          vgremove --force --force --yes {{ item | quote }}
+        executable: /bin/bash
+      changed_when: true
+      loop: "{{ proxmox_disks_disk.vgs }}"
+
+    # wipefs on the partitions first, so no stale LVM or filesystem signature reappears
+    # when a partition with the same offset is created again.
+    - name: Wipe the disk
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          lsblk -lnpo PATH,TYPE {{ proxmox_disks_disk.path | quote }} | awk '$2 == "part" {print $1}' \
+            | xargs -r wipefs --all --quiet
+          wipefs --all --quiet {{ proxmox_disks_disk.path | quote }}
+          sgdisk --zap-all {{ proxmox_disks_disk.path | quote }} >/dev/null
+          sgdisk --new 1:0:0 --typecode 1:8e00 --change-name 1:{{ proxmox_disks_entry.vg | quote }} \
+            {{ proxmox_disks_disk.path | quote }} >/dev/null
+          udevadm settle
+          test -b {{ proxmox_disks_part | quote }}
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Create the VG
+      ansible.builtin.command:
+        argv:
+          - vgcreate
+          - --yes
+          - "{{ proxmox_disks_entry.vg }}"
+          - "{{ proxmox_disks_part }}"
+      changed_when: true
+
+    # Metadata as PVE's own disk API sizes it: 1% of the disk, at most 16 GiB.
+    - name: Create the thin pool
+      ansible.builtin.command:
+        argv:
+          - lvcreate
+          - --yes
+          - --type
+          - thin-pool
+          - --extents
+          - 100%FREE
+          - --poolmetadatasize
+          - "{{ [proxmox_disks_disk.size // 100 // 1048576, 16384] | min }}m"
+          - --name
+          - "{{ proxmox_disks_entry.thinpool }}"
+          - "{{ proxmox_disks_entry.vg }}"
+      changed_when: true
+
+- name: Assert nothing else uses the storage ID {{ proxmox_disks_entry.storage }}
+  ansible.builtin.assert:
+    that:
+      - proxmox_disks_storage == {} or proxmox_disks_storage.type == 'lvmthin'
+      - >-
+        proxmox_disks_storage == {}
+        or (proxmox_disks_storage.vgname == proxmox_disks_entry.vg
+            and proxmox_disks_storage.thinpool == proxmox_disks_entry.thinpool)
+        or (proxmox_disks_storage.vgname == proxmox_disks_root_vg and proxmox_disks_drop_root_thinpool | bool)
+    fail_msg: >-
+      storage {{ proxmox_disks_entry.storage }} is {{ proxmox_disks_storage.type | default('?') }} on
+      {{ proxmox_disks_storage.vgname | default('?') }}/{{ proxmox_disks_storage.thinpool | default('?') }};
+      remove it (pvesm remove {{ proxmox_disks_entry.storage }}) or pick another storage ID
+    quiet: true
+  vars:
+    proxmox_disks_storage: "{{ proxmox_disks_disk.storage }}"
+
+# The root step removed a storage of this ID on the installer's pool, so it is added anew.
+- name: Add the storage {{ proxmox_disks_entry.storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesm
+      - add
+      - lvmthin
+      - "{{ proxmox_disks_entry.storage }}"
+      - --vgname
+      - "{{ proxmox_disks_entry.vg }}"
+      - --thinpool
+      - "{{ proxmox_disks_entry.thinpool }}"
+      - --content
+      - "{{ proxmox_disks_content }}"
+  changed_when: true
+  when: proxmox_disks_disk.storage == {} or proxmox_disks_disk.storage.vgname != proxmox_disks_entry.vg
+  vars:
+    proxmox_disks_content: "{{ proxmox_disks_entry.content | default(['rootdir', 'images']) | join(',') }}"
+
+- name: Update the content of the storage {{ proxmox_disks_entry.storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesm
+      - set
+      - "{{ proxmox_disks_entry.storage }}"
+      - --content
+      - "{{ proxmox_disks_content }}"
+  changed_when: true
+  when:
+    - proxmox_disks_disk.storage != {}
+    - proxmox_disks_disk.storage.vgname == proxmox_disks_entry.vg
+    - proxmox_disks_disk.storage.content.split(',') | sort != proxmox_disks_content.split(',') | sort
+  vars:
+    proxmox_disks_content: "{{ proxmox_disks_entry.content | default(['rootdir', 'images']) | join(',') }}"

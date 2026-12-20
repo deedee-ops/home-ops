@@ -1,0 +1,175 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# The realm config (client-key included) is in /etc/pve/domains.cfg, read through the API.
+- name: Read the realm
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/domains
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_oidc_realms
+
+- name: Read the realm settings
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - "/access/domains/{{ proxmox_oidc_realm }}"
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_oidc_realm_get
+  when: proxmox_oidc_realm in proxmox_oidc_realms.stdout | from_json | map(attribute='realm')
+  no_log: true
+
+# Booleans come back as 0/1 and unset fields are left out; create passes every non-empty
+# field, modify only the ones that differ ('' -> --delete).
+- name: Compare the realm
+  ansible.builtin.set_fact:
+    proxmox_oidc_current: "{{ proxmox_oidc_found }}"
+    proxmox_oidc_create_args: >-
+      {%- set args = [] -%}
+      {%- for key, value in proxmox_oidc_wanted.items() if value != '' -%}
+      {%-   set _ = args.extend(['--' ~ key, value]) -%}
+      {%- endfor -%}
+      {{ args }}
+    proxmox_oidc_update_args: >-
+      {%- set args = [] -%}
+      {%- set deletes = [] -%}
+      {%- for key, value in proxmox_oidc_wanted.items() -%}
+      {%-   set default = '0' if value in ['0', '1'] else '' -%}
+      {%-   if value != proxmox_oidc_found[key] | default(default) | string -%}
+      {%-     if value == '' -%}{%- set _ = deletes.append(key) -%}
+      {%-     else -%}{%- set _ = args.extend(['--' ~ key, value]) -%}
+      {%-     endif -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ args + (['--delete', deletes | join(',')] if deletes else []) }}
+  vars:
+    proxmox_oidc_found: >-
+      {{ (proxmox_oidc_realm_get.stdout | from_json) if proxmox_oidc_realm_get is not skipped else {} }}
+    proxmox_oidc_wanted:
+      issuer-url: "{{ proxmox_oidc_issuer_url }}"
+      client-id: "{{ proxmox_oidc_client_id }}"
+      client-key: "{{ proxmox_oidc_client_secret }}"
+      scopes: "{{ proxmox_oidc_scopes | join(' ') }}"
+      default: "{{ proxmox_oidc_default | bool | int | string }}"
+      autocreate: "{{ proxmox_oidc_autocreate | bool | int | string }}"
+      comment: "{{ proxmox_oidc_comment }}"
+  no_log: true
+
+- name: Assert the username claim is unchanged
+  ansible.builtin.assert:
+    that:
+      - proxmox_oidc_current == {} or proxmox_oidc_current_claim == proxmox_oidc_username_claim
+    fail_msg: >-
+      realm {{ proxmox_oidc_realm }} uses username-claim {{ proxmox_oidc_current_claim }}, which cannot be
+      changed. Delete the realm (pveum realm delete {{ proxmox_oidc_realm }}) to recreate it; users created for
+      the old claim keep their names.
+    quiet: true
+  vars:
+    proxmox_oidc_current_claim: "{{ proxmox_oidc_current['username-claim'] | default('sub') }}"
+
+- name: Create the realm
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pveum', 'realm', 'add', proxmox_oidc_realm, '--type', 'openid',
+          '--username-claim', proxmox_oidc_username_claim] + proxmox_oidc_create_args }}
+  changed_when: true
+  when: proxmox_oidc_current == {}
+  no_log: true
+
+- name: Update the realm
+  ansible.builtin.command:
+    argv: "{{ ['pveum', 'realm', 'modify', proxmox_oidc_realm] + proxmox_oidc_update_args }}"
+  changed_when: true
+  when:
+    - proxmox_oidc_current != {}
+    - proxmox_oidc_update_args | length > 0
+  no_log: true
+
+- name: Read the users
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - user
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_oidc_users
+
+# An OpenID user needs no password: the realm authenticates, the user only has to exist.
+- name: Create the admins
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pveum', 'user', 'add', item.name ~ '@' ~ proxmox_oidc_realm]
+         + (['--email', item.email] if item.email | default('') else []) }}
+  changed_when: true
+  loop: "{{ proxmox_oidc_admins }}"
+  loop_control:
+    label: "{{ item.name }}@{{ proxmox_oidc_realm }}"
+  when: (item.name ~ '@' ~ proxmox_oidc_realm) not in proxmox_oidc_users.stdout | from_json | map(attribute='userid')
+
+- name: Update the admins' email
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - user
+      - modify
+      - "{{ item.name }}@{{ proxmox_oidc_realm }}"
+      - --email
+      - "{{ item.email }}"
+  changed_when: true
+  loop: "{{ proxmox_oidc_admins }}"
+  loop_control:
+    label: "{{ item.name }}@{{ proxmox_oidc_realm }}"
+  when:
+    - item.email | default('') | length > 0
+    - proxmox_oidc_user | length > 0
+    - proxmox_oidc_user[0].email | default('') != item.email
+  vars:
+    proxmox_oidc_user: >-
+      {{ proxmox_oidc_users.stdout | from_json | selectattr('userid', 'eq', item.name ~ '@' ~ proxmox_oidc_realm) }}
+
+- name: Read the ACLs
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - acl
+      - list
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_oidc_acls
+
+- name: Grant the admin role on /
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - acl
+      - modify
+      - /
+      - --users
+      - "{{ item.name }}@{{ proxmox_oidc_realm }}"
+      - --roles
+      - "{{ proxmox_oidc_products.pve.admin_role }}"
+      - --propagate
+      - "1"
+  changed_when: true
+  loop: "{{ proxmox_oidc_admins }}"
+  loop_control:
+    label: "{{ item.name }}@{{ proxmox_oidc_realm }}"
+  when: >-
+    proxmox_oidc_acls.stdout | from_json
+    | selectattr('ugid', 'eq', item.name ~ '@' ~ proxmox_oidc_realm)
+    | selectattr('path', 'eq', '/')
+    | selectattr('roleid', 'eq', proxmox_oidc_products.pve.admin_role)
+    | selectattr('propagate', 'eq', 1) | length == 0

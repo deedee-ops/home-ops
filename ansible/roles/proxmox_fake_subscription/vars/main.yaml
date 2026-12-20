@@ -17,3 +17,11 @@ proxmox_fake_subscription_check:
       - --output-format
       - json
     active: active
+  pve:
+    argv:
+      - pvesh
+      - get
+      - /nodes/localhost/subscription
+      - --output-format
+      - json
+    active: active

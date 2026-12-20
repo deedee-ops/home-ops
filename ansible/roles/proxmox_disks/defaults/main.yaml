@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# The installer's LVM on the boot disk: VG pve with root, swap and the thin pool data.
+proxmox_disks_root_vg: pve
+proxmox_disks_root_lv: root
+# Drop the installer's thin pool (and the storage on it) and grow root into the whole VG.
+proxmox_disks_drop_root_thinpool: false
+proxmox_disks_root_thinpool: data
+
+# LVM-thin storages, each on one whole disk (a by-id path, kernel names move between boots):
+# - storage: local-lvm        # PVE storage ID
+#   vg: vms
+#   thinpool: data
+#   device: /dev/disk/by-id/nvme-...
+#   content: [rootdir, images] # optional
+proxmox_disks_lvmthin: []
+
+# Skips the "are you sure" prompt before data is destroyed (non-interactive runs only).
+proxmox_disks_confirmed: false

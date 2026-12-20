@@ -1,0 +1,68 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Same files and place as the PVE installer and pve-network-interface-pinning.
+- name: Write the NIC name pinning
+  ansible.builtin.template:
+    src: link.j2
+    dest: "/usr/local/lib/systemd/network/50-pmx-{{ item.name }}.link"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ proxmox_network_interfaces }}"
+  loop_control:
+    label: "{{ item.name }} = {{ item.mac }}"
+  register: proxmox_network_links
+
+- name: Find other pinnings of our MACs
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      for f in /usr/local/lib/systemd/network/*.link; do
+        [ -e "$f" ] || continue
+        mac=$(sed -n 's/^MACAddress=//p' "$f" | tr 'A-F' 'a-f')
+        case " {{ proxmox_network_interfaces | map(attribute='mac') | map('lower') | join(' ') }} " in
+          *" $mac "*) echo "$f" ;;
+        esac
+      done
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false
+  register: proxmox_network_pinned
+
+- name: Remove the other pinnings of our MACs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ proxmox_network_pinned.stdout_lines
+       | reject('in', proxmox_network_interfaces | map(attribute='name')
+                      | map('regex_replace', '^(.*)$', '/usr/local/lib/systemd/network/50-pmx-\1.link') | list)
+       | list }}
+
+# A rename needs a reboot (a NIC in use cannot be renamed); until then the bridges below
+# would point at names that do not exist yet.
+- name: Read the current NIC names
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      for n in /sys/class/net/*; do
+        [ -e "$n/device" ] && echo "$(basename "$n") $(cat "$n/address")"
+      done
+      true
+    executable: /bin/bash
+  changed_when: false
+  check_mode: false
+  register: proxmox_network_current
+
+- name: Assert every NIC already has its pinned name
+  ansible.builtin.assert:
+    that:
+      - (item.name ~ ' ' ~ item.mac | lower) in proxmox_network_current.stdout_lines
+    fail_msg: >-
+      {{ item.mac }} is not named {{ item.name }} yet. The pinning is written; reboot, then run again
+      (or check the MAC: {{ proxmox_network_current.stdout_lines | join(', ') }})
+    quiet: true
+  loop: "{{ proxmox_network_interfaces }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
