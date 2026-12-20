@@ -6,8 +6,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 CLUSTER="${CLUSTER:-deedee}"
-export TALOSCONFIG="${TALOSCONFIG:-${ROOT_DIR}/talos/${CLUSTER}/talosconfig}"
-export KUBECONFIG="${KUBECONFIG:-${ROOT_DIR}/talos/${CLUSTER}/kubeconfig}"
+CONFIG_DIR="${HOME_OPS_CONFIG_DIR:-${XDG_RUNTIME_DIR:+${XDG_RUNTIME_DIR}/home-ops/${CLUSTER}}}"
+CONFIG_DIR="${CONFIG_DIR:-${ROOT_DIR}/talos/${CLUSTER}}"
+export TALOSCONFIG="${TALOSCONFIG:-${CONFIG_DIR}/talosconfig}"
+export KUBECONFIG="${KUBECONFIG:-${CONFIG_DIR}/kubeconfig}"
 
 DRAIN_TIMEOUT="${DRAIN_TIMEOUT:-600}"
 MOUNT_TIMEOUT="${MOUNT_TIMEOUT:-600}"
