@@ -24,9 +24,6 @@ spec:
               - /etc/frp/frps.toml
             env:
               TZ: Europe/Warsaw
-            envFrom:
-              - secretRef:
-                  name: frps-secret
             probes:
               liveness:
                 enabled: true
@@ -51,6 +48,8 @@ spec:
                 memory: 256Mi
     defaultPodOptions:
       automountServiceAccountToken: false
+      labels:
+        egress.cilium.io/auth: "true"
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
@@ -119,6 +118,13 @@ spec:
             readOnly: true
           - path: /etc/frp/frps.toml
             subPath: frps.toml
+            readOnly: true
+      homelab-root-ca:
+        type: configMap
+        name: homelab-root-ca
+        globalMounts:
+          - path: /etc/ssl/certs/ca-certificates.crt
+            subPath: ca.crt
             readOnly: true
       tls:
         type: secret

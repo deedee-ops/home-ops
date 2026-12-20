@@ -1,8 +1,9 @@
 bindPort = 7000
 vhostHTTPPort = 8080
 
-auth.method = "token"
-auth.token = "{{ .Envs.FRP_AUTH_TOKEN }}"
+auth.method = "oidc"
+auth.oidc.issuer = "https://id.${ROOT_DOMAIN}"
+auth.oidc.audience = "frp"
 
 transport.tls.force = true
 transport.tls.certFile = "/tls/tls.crt"
