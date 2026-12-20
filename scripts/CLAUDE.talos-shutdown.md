@@ -15,6 +15,13 @@ Do not re-add explanatory comments to the script; extend this file instead.
 ./scripts/talos-shutdown.sh --ups        # unattended, driven by ups-cascade
 ```
 
+Credentials: `TALOSCONFIG` / `KUBECONFIG` from the environment win (`ups-cascade` passes
+`/var/lib/ups-cascade/*`; the devenv shell exports the admin pair). Unset, they default to the same
+place as the just modules: `$HOME_OPS_CONFIG_DIR`, else `$XDG_RUNTIME_DIR/home-ops/<cluster>/` (tmpfs,
+filled from OpenBao by devenv), else `talos/<cluster>/` in the checkout. Run by hand outside devenv,
+the desktop's own session vars apply: the Pocket ID kubeconfig and the `os:operator` talosconfig,
+which may shut nodes down; `--dry-run` shows whether preflight accepts them.
+
 Interactively it asks nothing. Running it *is* the decision; it is destructive
 from the first `kubectl cordon`. Timeouts are `DRAIN_TIMEOUT` and `MOUNT_TIMEOUT`
 at the top of the file (env-overridable, default 600s).

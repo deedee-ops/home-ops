@@ -231,11 +231,26 @@ in
     export MINIJINJA_CONFIG_FILE="$ROOT_DIR/.minijinja.toml"
     export VAULT_ADDR=https://bao.ajgon.casa
 
-    kc="$ROOT_DIR/talos/$CLUSTER/kubeconfig"
-    [ -f "$kc" ] && export KUBECONFIG=$kc
-    tc="$ROOT_DIR/talos/$CLUSTER/talosconfig"
-    [ -f "$tc" ] && export TALOSCONFIG=$tc
-    ${pkgs.lib.getExe pkgs.openbao} kv get -field=TALOSCONFIG "$CLUSTER/talos" > "$ROOT_DIR/talos/$CLUSTER/talosconfig"
+    # admin client configs live in tmpfs, never in the checkout (same path as .just/cluster.just)
+    if [ -n "''${XDG_RUNTIME_DIR:-}" ]; then
+      cfg="$XDG_RUNTIME_DIR/home-ops/$CLUSTER"
+      install -d -m 0700 "$XDG_RUNTIME_DIR/home-ops" "$cfg"
+      for f in kubeconfig talosconfig; do
+        if [ -e "$ROOT_DIR/talos/$CLUSTER/$f" ]; then
+          printf '\n\033[1;31mWARNING: talos/%s/%s holds admin credentials on disk, delete it\033[0m\n\n' "$CLUSTER" "$f" >&2
+        fi
+      done
+    else
+      cfg="$ROOT_DIR/talos/$CLUSTER"
+    fi
+    for f in kubeconfig:KUBECONFIG talosconfig:TALOSCONFIG; do
+      if (umask 077 && ${pkgs.lib.getExe pkgs.openbao} kv get -field="''${f#*:}" "$CLUSTER/talos" > "$cfg/''${f%:*}.new"); then
+        mv "$cfg/''${f%:*}.new" "$cfg/''${f%:*}"
+        export "''${f#*:}=$cfg/''${f%:*}"
+      else
+        rm -f "$cfg/''${f%:*}.new"
+      fi
+    done
 
     # admin client certs (1y TTL) are not auto-renewed and nothing in the cluster alerts on the talosconfig one
     _cert_warn() {
@@ -246,10 +261,11 @@ in
       ${pkgs.lib.getExe pkgs.openssl} x509 -noout -checkend 2592000 <<< "$crt" > /dev/null 2>&1 && return 0
       printf '\n\033[1;31mWARNING: %s client certificate expires %s, run: just talos renew-certs\033[0m\n\n' "$1" "$end" >&2
     }
-    _cert_warn talosconfig '.contexts[.context].crt' "$ROOT_DIR/talos/$CLUSTER/talosconfig"
+    _cert_warn talosconfig '.contexts[.context].crt' "$cfg/talosconfig"
     _cert_warn kubeconfig '.["current-context"] as $c | (.contexts[] | select(.name == $c) | .context.user) as $u
-      | .users[] | select(.name == $u) | .user["client-certificate-data"]' "$ROOT_DIR/talos/$CLUSTER/kubeconfig"
+      | .users[] | select(.name == $u) | .user["client-certificate-data"]' "$cfg/kubeconfig"
     unset -f _cert_warn
+    unset cfg f
 
     # opentofu
     echo "$TOFU_TFVARS" > "$ROOT_DIR/opentofu/terraform.tfvars"
