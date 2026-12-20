@@ -186,6 +186,10 @@
     group: root
     mode: "0644"
 
+- name: Set up the PVE shutdown token
+  ansible.builtin.include_tasks: pve.yaml
+  when: ups_cascade_pve_host | length > 0
+
 - name: Deploy the Talos shutdown script
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../scripts/talos-shutdown.sh"
