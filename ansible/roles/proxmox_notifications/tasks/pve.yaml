@@ -1,0 +1,147 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# Create passes no --port (and no credentials, set by the update): pvesh hands it to the notification
+# backend as a string, which it rejects on create (not on update). The endpoint is created bare and then
+# updated, port included.
+- name: Read the SMTP endpoints
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/notifications/endpoints/smtp
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_notifications_smtp_list
+
+- name: Create the SMTP endpoint
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesh', 'create', '/cluster/notifications/endpoints/smtp', '--name', proxmox_notifications_endpoint,
+          '--server', proxmox_notifications_smtp_host, '--from-address', proxmox_notifications_from,
+          '--mode', proxmox_notifications_smtp_security]
+         + proxmox_notifications_mailto_args }}
+  vars:
+    proxmox_notifications_mailto_args: >-
+      {%- set args = [] -%}
+      {%- for address in proxmox_notifications_mailto -%}
+      {%-   set _ = args.extend(['--mailto', address]) -%}
+      {%- endfor -%}
+      {{ args }}
+  changed_when: true
+  register: proxmox_notifications_created
+  when: proxmox_notifications_endpoint not in proxmox_notifications_smtp_list.stdout | from_json | map(attribute='name')
+
+- name: Read the SMTP endpoints again
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/notifications/endpoints/smtp
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_notifications_smtp_reread
+  when: proxmox_notifications_created is not skipped
+
+# The API never returns the password; it is only in the private config.
+- name: Read the private notification config
+  ansible.builtin.slurp:
+    src: /etc/pve/priv/notifications.cfg
+  register: proxmox_notifications_priv
+  failed_when: false
+  no_log: true
+
+- name: Compare the SMTP endpoint
+  ansible.builtin.set_fact:
+    proxmox_notifications_args: >-
+      {%- set args = [] -%}
+      {%- set deletes = [] -%}
+      {%- for key, value in proxmox_notifications_wanted.items() -%}
+      {%-   if value != proxmox_notifications_current[key] | default([] if key == 'mailto' else '') -%}
+      {%-     if key == 'mailto' -%}
+      {%-       for address in value -%}{%- set _ = args.extend(['--mailto', address]) -%}{%- endfor -%}
+      {%-     elif value == '' -%}
+      {%-       set _ = deletes.append(key) -%}
+      {%-     else -%}
+      {%-       set _ = args.extend(['--' ~ key, value]) -%}
+      {%-     endif -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {%- for key in deletes -%}{%- set _ = args.extend(['--delete', key]) -%}{%- endfor -%}
+      {{ args }}
+  vars:
+    proxmox_notifications_found: >-
+      {{ (proxmox_notifications_smtp_reread if proxmox_notifications_created is not skipped
+          else proxmox_notifications_smtp_list).stdout | from_json
+         | selectattr('name', 'eq', proxmox_notifications_endpoint) | first | default({}) }}
+    proxmox_notifications_priv_text: >-
+      {{ (proxmox_notifications_priv.content | default('') | b64decode) ~ '\n' }}
+    proxmox_notifications_password: >-
+      {{ proxmox_notifications_priv_text
+         | regex_search('(?m)^smtp: ' ~ (proxmox_notifications_endpoint | regex_escape)
+                        ~ '\s*\n(?:[ \t]+.*\n)*?[ \t]+password (.*)\n', '\1')
+         | default([''], true) | first }}
+    proxmox_notifications_current:
+      server: "{{ proxmox_notifications_found.server | default('') }}"
+      port: "{{ proxmox_notifications_found.port | default('') | string }}"
+      mode: "{{ proxmox_notifications_found.mode | default('tls') }}"
+      username: "{{ proxmox_notifications_found.username | default('') }}"
+      password: "{{ proxmox_notifications_password }}"
+      from-address: "{{ proxmox_notifications_found['from-address'] | default('') }}"
+      mailto: "{{ proxmox_notifications_found.mailto | default([]) }}"
+    proxmox_notifications_wanted:
+      server: "{{ proxmox_notifications_smtp_host }}"
+      port: "{{ proxmox_notifications_smtp_port | string }}"
+      mode: "{{ proxmox_notifications_smtp_security }}"
+      username: "{{ proxmox_notifications_smtp_username }}"
+      password: "{{ proxmox_notifications_smtp_password }}"
+      from-address: "{{ proxmox_notifications_from }}"
+      mailto: "{{ proxmox_notifications_mailto }}"
+  no_log: true
+
+- name: Update the SMTP endpoint
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesh', 'set', '/cluster/notifications/endpoints/smtp/' ~ proxmox_notifications_endpoint]
+         + proxmox_notifications_args }}
+  changed_when: true
+  when:
+    - proxmox_notifications_args | length > 0
+    - not ansible_check_mode or proxmox_notifications_created is skipped
+  no_log: true
+
+- name: Read the default matcher
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /cluster/notifications/matchers/default-matcher
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: proxmox_notifications_matcher
+
+# The built-in matcher routes to the local sendmail (mail-to-root), which delivers nowhere.
+- name: Route the default matcher to the SMTP endpoint
+  ansible.builtin.command:
+    argv: >-
+      {{ ['pvesh', 'set', '/cluster/notifications/matchers/default-matcher',
+          '--target', proxmox_notifications_endpoint, '--mode', 'all',
+          '--comment', 'Managed by Ansible: ' ~ proxmox_notifications_severities | join('/') ~ ' to '
+                       ~ proxmox_notifications_endpoint,
+          '--match-severity', proxmox_notifications_severities | join(',')]
+         + (['--delete', 'match-field'] if proxmox_notifications_current_matcher['match-field'] is defined else [])
+         + (['--delete', 'invert-match'] if proxmox_notifications_current_matcher['invert-match'] is defined else []) }}
+  changed_when: true
+  when: >-
+    (proxmox_notifications_current_matcher.target | default([])) != [proxmox_notifications_endpoint]
+    or (proxmox_notifications_current_matcher['match-severity'] | default([]) | join(',') | split(',') | sort)
+       != (proxmox_notifications_severities | sort)
+    or proxmox_notifications_current_matcher['match-field'] is defined
+    or proxmox_notifications_current_matcher['invert-match'] | default(false) | bool
+  vars:
+    proxmox_notifications_current_matcher: "{{ proxmox_notifications_matcher.stdout | from_json }}"

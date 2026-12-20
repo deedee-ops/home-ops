@@ -54,7 +54,9 @@
     owner: root
     group: root
     mode: "0755"
-  when: node_exporter_rpi_throttled | bool or node_exporter_nut_ups | length > 0 or node_exporter_pbs_status | bool
+  when: >-
+    node_exporter_rpi_throttled | bool or node_exporter_nut_ups | length > 0
+    or node_exporter_pbs_status | bool or node_exporter_pve_status | bool
 
 - name: Publish the Raspberry Pi throttling flags
   when: node_exporter_rpi_throttled | bool
@@ -158,5 +160,40 @@
     - name: Publish the PBS status now
       ansible.builtin.systemd_service:
         name: pbs-status.service
+        state: started
+      when: not ansible_check_mode
+
+- name: Publish the Proxmox VE status
+  when: node_exporter_pve_status | bool
+  block:
+    - name: Install the PVE status script
+      ansible.builtin.copy:
+        src: pve-status
+        dest: /usr/local/lib/node-exporter/pve-status
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the PVE status units
+      ansible.builtin.template:
+        src: "pve-status.{{ item }}.j2"
+        dest: "/etc/systemd/system/pve-status.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - service
+        - timer
+
+    - name: Enable and start the PVE status timer
+      ansible.builtin.systemd_service:
+        name: pve-status.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Publish the PVE status now
+      ansible.builtin.systemd_service:
+        name: pve-status.service
         state: started
       when: not ansible_check_mode

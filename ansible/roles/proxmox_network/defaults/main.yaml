@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Physical NICs, named by MAC (systemd .link files, as the PVE installer pins them), so the
+# names survive slot and driver changes. A rename takes effect on the next boot.
+# - name: nic0
+#   mac: "58:47:ca:76:66:35"
+proxmox_network_interfaces: []
+
+# One bridge per VLAN (vmbr<vlan>); VMs attach to the bridge, so a VLAN can move to another
+# NIC without touching them.
+# - vlan: 42
+#   interface: nic0           # a name from proxmox_network_interfaces
+#   untagged: true            # the port's native VLAN: the bridge takes the NIC itself
+#   address: 192.168.42.18/24 # optional host address on it
+#   gateway: 192.168.42.1     # optional, on one VLAN only
+#   comment: Kubernetes       # optional, shown in the PVE UI
+#   bridge: vmbr42            # optional, default vmbr<vlan>
+proxmox_network_vlans: []
+
+# Seconds the new config has to prove itself (ansible reconnects) before it is rolled back.
+proxmox_network_rollback_timeout: 120

@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+# proxmox_network owns this file: changes made in the PVE UI are reverted on the next run.
+# The extra stanzas in interfaces.d (lb_routes) are merged into these by ifupdown2.
+auto lo
+iface lo inet loopback
+
+{% for nic in proxmox_network_interfaces %}
+iface {{ nic.name }} inet manual
+{% endfor %}
+{% for vlan in proxmox_network_vlans | sort(attribute='vlan') %}
+{%   set port = vlan.interface if vlan.untagged | default(false) else vlan.interface ~ '.' ~ vlan.vlan %}
+{%   if not vlan.untagged | default(false) %}
+
+auto {{ port }}
+iface {{ port }} inet manual
+{%   endif %}
+
+auto {{ vlan.bridge | default('vmbr' ~ vlan.vlan) }}
+iface {{ vlan.bridge | default('vmbr' ~ vlan.vlan) }} inet {{ 'static' if vlan.address is defined else 'manual' }}
+{%   if vlan.address is defined %}
+	address {{ vlan.address }}
+{%   endif %}
+{%   if vlan.gateway is defined %}
+	gateway {{ vlan.gateway }}
+{%   endif %}
+	bridge-ports {{ port }}
+	bridge-stp off
+	bridge-fd 0
+#VLAN {{ vlan.vlan }}{{ ' ' ~ vlan.comment if vlan.comment is defined else '' }}{{ ' (untagged on ' ~ vlan.interface ~ ')' if vlan.untagged | default(false) else '' }}
+{% endfor %}
+
+source /etc/network/interfaces.d/*

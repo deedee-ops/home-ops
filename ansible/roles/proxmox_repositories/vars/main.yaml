@@ -10,3 +10,12 @@ proxmox_repositories_products:
       - name: proxmox
         uris: http://download.proxmox.com/debian/pbs
         components: pbs-no-subscription
+  # ceph.sources is the installer's enterprise Ceph repo; no Ceph here, so it is only disabled
+  pve:
+    enterprise:
+      - pve-enterprise.sources
+      - ceph.sources
+    no_subscription:
+      - name: proxmox
+        uris: http://download.proxmox.com/debian/pve
+        components: pve-no-subscription

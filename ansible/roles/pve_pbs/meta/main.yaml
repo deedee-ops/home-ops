@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: pve_pbs
+  author: ajgon
+  description: Proxmox VE backups to Proxmox Backup Server (token, encrypted storages, pools, jobs)
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - proxmox
+    - backup
+dependencies: []

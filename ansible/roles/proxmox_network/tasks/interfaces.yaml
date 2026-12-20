@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# The ifupdown2 syntax check exits non-zero for PVE's own bridge-fd 0 and misses unknown
+# keywords, so only its value errors count; the rollback below covers the rest.
+- name: Stage the network configuration
+  ansible.builtin.template:
+    src: interfaces.j2
+    dest: /etc/network/interfaces.ansible
+    owner: root
+    group: root
+    mode: "0644"
+    validate: >-
+      bash -c 'out=$(ifup -a --syntax-check -i %s 2>&1); echo "$out";
+      ! echo "$out" | grep -v "bridge-fd: value of out range" | grep -qiE "error|invalid"'
+
+- name: Compare with the live configuration
+  ansible.builtin.command:
+    argv:
+      - cmp
+      - --silent
+      - /etc/network/interfaces.ansible
+      - /etc/network/interfaces
+  changed_when: false
+  failed_when: proxmox_network_cmp.rc > 1
+  check_mode: false
+  register: proxmox_network_cmp
+
+- name: Apply the network configuration with rollback
+  ansible.builtin.include_tasks: apply.yaml
+  when:
+    - proxmox_network_cmp.rc == 1
+    - not ansible_check_mode

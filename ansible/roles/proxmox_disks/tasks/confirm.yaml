@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# pause runs once for the whole play, so it lists every host that would lose data.
+- name: Collect the hosts that would lose data
+  ansible.builtin.set_fact:
+    proxmox_disks_at_risk: >-
+      {{ dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'proxmox_disks_destroy')
+                                       | map('default', [])))
+         | dict2items | selectattr('value') | list }}
+  run_once: true
+
+- name: Ask to confirm
+  ansible.builtin.pause:
+    prompt: |-
+      This destroys data:
+      {% for host in proxmox_disks_at_risk %}
+      {{ host.key }}:
+      {%   for line in host.value %}
+        {{ line }}
+      {%   endfor %}
+      {% endfor %}
+      Type yes to continue
+  register: proxmox_disks_answer
+  when: proxmox_disks_at_risk | length > 0
+
+- name: Stop unless confirmed
+  ansible.builtin.assert:
+    that:
+      - proxmox_disks_answer.user_input | default('') == 'yes'
+    fail_msg: not confirmed, nothing was changed
+    quiet: true
+  when: proxmox_disks_destroy | length > 0

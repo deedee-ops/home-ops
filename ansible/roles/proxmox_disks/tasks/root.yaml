@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Remove the storages on the installer's thin pool
+  ansible.builtin.command:
+    argv:
+      - pvesm
+      - remove
+      - "{{ item }}"
+  changed_when: true
+  loop: "{{ proxmox_disks_state.root.storages }}"
+
+- name: Remove the installer's thin pool
+  ansible.builtin.command:
+    argv:
+      - lvremove
+      - --yes
+      - --force
+      - "{{ proxmox_disks_root_vg }}/{{ proxmox_disks_root_thinpool }}"
+  changed_when: true
+  when: proxmox_disks_state.root.thinpool_exists
+
+- name: Read the free space of the root VG
+  ansible.builtin.command:
+    argv:
+      - vgs
+      - --noheadings
+      - --units
+      - b
+      - --nosuffix
+      - -o
+      - vg_free_count
+      - "{{ proxmox_disks_root_vg }}"
+  changed_when: false
+  check_mode: false
+  register: proxmox_disks_root_free
+
+# -r grows the filesystem with it (online for ext4 and xfs).
+- name: Grow root into the free space
+  ansible.builtin.command:
+    argv:
+      - lvextend
+      - --resizefs
+      - --extents
+      - +100%FREE
+      - "{{ proxmox_disks_root_vg }}/{{ proxmox_disks_root_lv }}"
+  changed_when: true
+  when: proxmox_disks_root_free.stdout | trim | int > 0

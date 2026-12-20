@@ -2,3 +2,4 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
 proxmox_notifications_products:
   - pbs
+  - pve
