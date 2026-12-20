@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - ./cluster-reader-cilium-exec.yaml
   - ./cluster-reader.yaml
+  - ./oidc-admins.yaml

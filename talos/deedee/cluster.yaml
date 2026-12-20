@@ -7,6 +7,8 @@ nodeSubnet: 192.168.42.0/24
 logEndpoint: tcp://172.31.0.60:6050
 # self-hosted discovery service (docker/talos-discovery on the NAS, next to talos-factory), works without Internet
 discoveryEndpoint: https://talos.ajgon.casa/
+# kubectl login (Pocket ID client kubernetes); the CA comes from TrustedRootsConfig
+oidcIssuer: https://id.ajgon.casa
 registryMirrors:
   - {name: docker.io, url: "http://nas-k8s.internal:5010/v2/docker.io", overridePath: true}
   - {name: code.forgejo.org, url: "http://nas-k8s.internal:5010/v2/code.forgejo.org", overridePath: true}
