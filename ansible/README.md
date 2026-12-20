@@ -484,6 +484,34 @@ fingerprint to compare with `encryption-key` in `/etc/pve/storage.cfg`.
 | `pve_pbs_nobackup_pools` | `[]` | Pools created without a job, for throwaway guests |
 | `pve_pbs_job_defaults` | 21:00, snapshot, keep-all | `schedule`, `mode`, `prune_backups`, `notes_template` |
 
+### pve_vm
+
+VMs on PVE, declared per host in `pve_vm_list`. Runs after `pve_pbs`, whose pools it needs: a
+VM's `pool` is its backup class (`persistent`, `ephemeral`, `throwaway`).
+
+- **ISOs**: `pve_vm_isos` entries (`url`, `checksum`) are downloaded into the `local` ISO
+  directory and checked against the pinned checksum. Pin a release URL, never a `latest` one.
+- **New VM**: q35, OVMF without pre-enrolled Secure Boot keys, EFI vars and `scsi0`
+  (discard, iothread, ssd) on `pve_vm_storage`, VirtIO NICs with fixed MACs. Ballooning is
+  off unless `balloon` sets a minimum memory (MiB).
+  It boots from the disk and falls back to `ide2`, which holds `iso` while that's set and
+  stays an empty CD drive otherwise. It starts once after creation (`start`); later runs never
+  start or stop a VM.
+- **Existing VM**: name, cores, memory, balloon, CPU type, OS type, onboot, agent, description,
+  NICs and the CD are corrected in place. Changes that need a reboot stay pending in PVE until the
+  guest restarts. The disk only grows (a smaller `disk` fails), and the VM is moved to its
+  pool. A vmid that belongs to a guest with another name fails instead of rewriting it.
+
+Drop `iso` from a VM once it's installed: the next run empties its CD drive.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `pve_vm_isos` | `[]` | `{url, checksum}` of installer images |
+| `pve_vm_iso_storage` / `pve_vm_iso_dir` | `local` / `/var/lib/vz/template/iso` | Where ISOs go |
+| `pve_vm_storage` | `local-lvm` | Storage of VM disks |
+| `pve_vm_list` | `[]` | `{vmid, name, pool, disk (GiB), networks: [{bridge, mac}], iso, description}` plus overrides of `pve_vm_defaults` |
+| `pve_vm_defaults` | 2 cores, 2048 MiB, `host`, `l26`, onboot, agent, start | `cores`, `memory`, `balloon`, `cpu`, `ostype`, `onboot`, `agent`, `start` |
+
 ### pbs_s3
 
 PBS only (PVE backs up through PBS). Configures an S3 endpoint for S3-backed datastores:
