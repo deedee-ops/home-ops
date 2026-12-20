@@ -86,3 +86,22 @@ proxmox:
             - vlan: 3
               interface: nic0
               comment: IoT
+
+          pve_vm_isos:
+            # yamllint disable-line rule:line-length
+            - url: https://releases.nixos.org/nixos/26.11/nixos-26.11.3145.278fc0985ac9/nixos-minimal-26.11.3145.278fc0985ac9-x86_64-linux.iso
+              checksum: sha256:3d00283f656aa9617b4352c0d18f61ee23670832a3ef9c7a52534445517c47bb
+          pve_vm_list:
+            # the agent's box (nixlab host claude), 192.168.3.20 by UniFi DHCP reservation on the MAC
+            - vmid: 100
+              name: claude
+              pool: persistent
+              cores: 8
+              memory: 16384
+              balloon: 4096
+              disk: 250
+              # uncomment when provisioning VM from scratch
+              # iso: nixos-minimal-26.11.3145.278fc0985ac9-x86_64-linux.iso
+              networks:
+                - bridge: vmbr3
+                  mac: "02:00:c0:a8:03:14"

@@ -1,0 +1,155 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# A wrong vmid must not rewrite somebody else's VM: an existing guest has to carry the expected name.
+- name: Assert the vmid belongs to {{ pve_vm.name }}
+  ansible.builtin.assert:
+    that:
+      - pve_vm_found == {} or pve_vm_found.name | default('') == pve_vm.name
+      - pve_vm_found == {} or pve_vm_found.type == 'qemu'
+    fail_msg: >-
+      vmid {{ pve_vm.vmid }} is {{ pve_vm_found.type | default('') }} {{ pve_vm_found.name | default('') }},
+      not VM {{ pve_vm.name }}: fix the vmid, or rename the guest by hand
+    quiet: true
+
+- name: Assert the minimum memory fits for {{ pve_vm.name }}
+  ansible.builtin.assert:
+    that:
+      - pve_vm.balloon | int <= pve_vm.memory | int
+    fail_msg: "{{ pve_vm.name }}: balloon {{ pve_vm.balloon }} is more than memory {{ pve_vm.memory }}"
+    quiet: true
+
+- name: Settings of {{ pve_vm.name }}
+  ansible.builtin.set_fact:
+    pve_vm_wanted: >-
+      {%- set wanted = {
+            'name': pve_vm.name,
+            'cores': pve_vm.cores | string,
+            'memory': pve_vm.memory | string,
+            'balloon': pve_vm.balloon | string,
+            'cpu': pve_vm.cpu,
+            'ostype': pve_vm.ostype,
+            'onboot': pve_vm.onboot | ternary('1', '0'),
+            'agent': pve_vm.agent | ternary('1', '0'),
+            'ide2': (pve_vm_iso_storage ~ ':iso/' ~ pve_vm.iso) if pve_vm.iso is defined else 'none',
+          } -%}
+      {%- if pve_vm.description is defined -%}
+      {%-   set _ = wanted.update({'description': pve_vm.description | trim}) -%}
+      {%- endif -%}
+      {%- for net in pve_vm.networks -%}
+      {%-   set _ = wanted.update({'net' ~ loop.index0: 'virtio=' ~ net.mac | upper ~ ',bridge=' ~ net.bridge}) -%}
+      {%- endfor -%}
+      {{ wanted }}
+
+- name: Create {{ pve_vm.name }}
+  when: pve_vm_found == {}
+  block:
+    - name: Create the VM {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv: >-
+          {%- set args = ['pvesh', 'create', '/nodes/' ~ ansible_facts['hostname'] ~ '/qemu',
+                          '--vmid', pve_vm.vmid | string,
+                          '--pool', pve_vm.pool,
+                          '--machine', 'q35',
+                          '--bios', 'ovmf',
+                          '--efidisk0', pve_vm_storage ~ ':1,efitype=4m,pre-enrolled-keys=0',
+                          '--scsihw', 'virtio-scsi-single',
+                          '--scsi0', pve_vm_storage ~ ':' ~ pve_vm.disk ~ ',discard=on,iothread=1,ssd=1',
+                          '--boot', 'order=scsi0;ide2'] -%}
+          {%- for key, value in pve_vm_wanted.items() -%}
+          {%-   set _ = args.extend(['--' ~ key, value ~ (',media=cdrom' if key == 'ide2' else '')]) -%}
+          {%- endfor -%}
+          {{ args }}
+      changed_when: true
+
+    - name: Start the new VM {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - "{{ pve_vm_path }}/status/start"
+      changed_when: true
+      when:
+        - pve_vm.start
+        - not ansible_check_mode
+
+- name: Update {{ pve_vm.name }}
+  when: pve_vm_found != {}
+  block:
+    - name: Read the config of {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - get
+          - "{{ pve_vm_path }}/config"
+          - --output-format
+          - json
+      changed_when: false
+      check_mode: false
+      register: pve_vm_config
+
+    - name: Compare the config of {{ pve_vm.name }}
+      ansible.builtin.set_fact:
+        pve_vm_args: >-
+          {%- set args = [] -%}
+          {%- for key, value in pve_vm_wanted.items() -%}
+          {%-   set found = pve_vm_cfg[key] | default('0' if key in ['onboot', 'agent'] else '') | string | trim -%}
+          {%-   if key.startswith('net') or key == 'ide2' -%}
+          {#-     the found drive or NIC carries more options (firewall, media, size): only ours must match -#}
+          {%-     if value.lower().split(',') | difference(found.lower().split(',')) | length > 0 -%}
+          {%-       set _ = args.extend(['--' ~ key, value ~ (',media=cdrom' if key == 'ide2' else '')]) -%}
+          {%-     endif -%}
+          {%-   elif value != found -%}
+          {%-     set _ = args.extend(['--' ~ key, value]) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ args }}
+        pve_vm_disk_bytes: >-
+          {{ (pve_vm_size[0] | int * pve_vm_units[pve_vm_size[1]]) if pve_vm_size else 0 }}
+      vars:
+        pve_vm_cfg: "{{ pve_vm_config.stdout | from_json }}"
+        pve_vm_size: "{{ pve_vm_cfg.scsi0 | default('') | regex_search('size=([0-9]+)([KMGT])', '\\1', '\\2') }}"
+        pve_vm_units: {K: 1024, M: 1048576, G: 1073741824, T: 1099511627776}
+
+    - name: Assert the disk does not shrink for {{ pve_vm.name }}
+      ansible.builtin.assert:
+        that:
+          - pve_vm_disk_bytes | int > 0
+          - pve_vm_disk_bytes | int <= pve_vm.disk | int * 1024**3
+        fail_msg: >-
+          scsi0 of {{ pve_vm.name }} is {{ pve_vm_disk_bytes | int // 1024**3 }}G, more than disk {{ pve_vm.disk }}
+          (PVE cannot shrink disks) or unreadable
+        quiet: true
+
+    - name: Update the config of {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv: "{{ ['pvesh', 'set', pve_vm_path ~ '/config'] + pve_vm_args }}"
+      changed_when: true
+      when: pve_vm_args | length > 0
+
+    - name: Grow the disk of {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - set
+          - "{{ pve_vm_path }}/resize"
+          - --disk
+          - scsi0
+          - --size
+          - "{{ pve_vm.disk }}G"
+      changed_when: true
+      when: pve_vm_disk_bytes | int < pve_vm.disk | int * 1024**3
+
+    - name: Move to its pool {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - set
+          - /pools
+          - --poolid
+          - "{{ pve_vm.pool }}"
+          - --vms
+          - "{{ pve_vm.vmid }}"
+          - --allow-move
+          - "1"
+      changed_when: true
+      when: pve_vm_found.pool | default('') != pve_vm.pool

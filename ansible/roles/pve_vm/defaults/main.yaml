@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Installer images downloaded into the ISO storage: {url, checksum} (checksum as get_url takes it, sha256:<hex>)
+pve_vm_isos: []
+# Directory of the storage that holds ISOs (`local` keeps them in template/iso)
+pve_vm_iso_storage: local
+pve_vm_iso_dir: /var/lib/vz/template/iso
+# Storage of the VM disks (system disk and EFI vars)
+pve_vm_storage: local-lvm
+# One entry per VM: vmid, name, pool, disk (GiB), networks ({bridge, mac}), optional iso (file name of an entry
+# of pve_vm_isos) and description, plus any key of pve_vm_defaults to override it
+pve_vm_list: []
+pve_vm_defaults:
+  cores: 2
+  # MiB
+  memory: 2048
+  # MiB the host may shrink the guest to when it runs short of RAM, 0 = ballooning off
+  balloon: 0
+  cpu: host
+  ostype: l26
+  onboot: true
+  # the guest needs qemu-guest-agent (NixOS: services.qemuGuest.enable)
+  agent: true
+  # start once right after creation (boots the installer); later runs never start or stop a VM
+  start: true

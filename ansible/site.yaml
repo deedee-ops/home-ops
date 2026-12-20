@@ -201,4 +201,6 @@
     - role: proxmox_notifications
     # after ca_trust: the PBS certificate is verified against the system store
     - role: pve_pbs
+    # after pve_pbs: VMs go into its pools
+    - role: pve_vm
     - role: node_exporter
