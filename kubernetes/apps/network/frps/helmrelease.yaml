@@ -83,7 +83,7 @@ spec:
         annotations:
           gatus.home-operations.com/endpoint: |-
             conditions: ["[STATUS] == 404"]
-            url: "https://share.${ROOT_DOMAIN}/"
+            url: "https://share.${ROOT_DOMAIN}/0000000000000000000000/"
         hostnames:
           - "share.${ROOT_DOMAIN}"
         parentRefs:
@@ -95,8 +95,8 @@ spec:
           - matches:
               - method: GET
                 path:
-                  type: PathPrefix
-                  value: /
+                  type: RegularExpression
+                  value: "/[A-Za-z0-9_-]{22}(/.*)?"
             backendRefs:
               - identifier: app
                 port: 80
