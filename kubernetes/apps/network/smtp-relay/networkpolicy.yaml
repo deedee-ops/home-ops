@@ -14,6 +14,7 @@ specs:
         toPorts:
           - ports:
               - port: "587"
+              - port: "465"
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
 apiVersion: "cilium.io/v2"
