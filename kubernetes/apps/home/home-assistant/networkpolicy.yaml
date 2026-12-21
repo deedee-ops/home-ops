@@ -11,6 +11,8 @@ specs:
     egress:
       - toFQDNs:
           - matchName: api.github.com
+          - matchName: battery-notes-data.codechimp.org
+          - matchName: codeload.github.com
           - matchName: files.pythonhosted.org
           - matchName: github.com
           - matchName: pypi.org
@@ -27,6 +29,8 @@ specs:
         toPorts:
           - ports:
               - port: "443"
+      - toCIDR:
+          - 192.168.3.0/24
       - toEndpoints:
           - matchLabels:
               app.kubernetes.io/name: mosquitto
