@@ -19,7 +19,7 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T18 | MUST | git mirror on the NAS for Flux + Arcane (GitHub unreachable in A) | A | S5, S10 |
 | T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
 | T2 | MUST | NAS docker stacks pull straight from the internet, not through zot-cache | A | S5 |
-| T6 | MUST | PXE kernel + installer come from talos-factory (live builds need ghcr.io) | A | S7-S8 |
+| T6 | MUST | PXE from the pxe bucket (branch `claude/netboot-talos`, accept test open); installer OK via factory cache | A | S7-S8 |
 | T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
 | T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
 | T23 | MUST | garage from scratch: layout, buckets, keys + grants are not in git; mirrors need re-upload | B | B2 |
@@ -198,19 +198,25 @@ internet: section 5.
   host with talos-factory). Set per cluster by `discoveryEndpoint` in `talos/<c>/cluster.yaml`; the template default
   is `https://discovery.talos.dev/` (internet). Without it nodes still form etcd/k8s; KubePrism loses peer
   endpoints.
-- Talos boot: matchbox profile -> `docker/matchbox/config/assets/talos-nuc-12.ipxe` L39
-  `kernel https://talos.ajgon.casa/pxe/<schematic>/v1.14.8/metal-amd64-secureboot` (FACTORY DEPENDENCY).
+- Talos boot: matchbox profile -> `docker/matchbox/config/assets/talos-nuc-12.ipxe` `set talos_schematic` +
+  `set talos_version` (renovate) -> `https://pxe.ajgon.casa/talos/<schematic>/<ver>/boot.ipxe` (factory PXE script
+  with the UKI URL rewritten) + `metal-amd64-secureboot-uki.efi` (144 MB, cmdline baked in, factory-signed).
+  Mirrored by `scripts/netboot/talos.sh` in `.forgejo/workflows/netboot.yaml` (also on `renovate/**` pushes, so
+  a bump is mirrored before merge); keeps 3 versions per schematic. Alpine/NixOS: same bucket, no Secure Boot.
   installer: `talos/machineconfig.yaml.j2` `installer.image`
-  `talos.ajgon.casa/installer-secureboot/<schematic>:v1.14.8` (FACTORY DEPENDENCY).
-  schematic `3158c22eb3c614983204dc3033adff59b8e0de7cafc71c9d7aca10f69f84e43c`. alpine debug entry uses
-  dl-cdn.alpinelinux.org (ignore, debug only).
+  `talos.ajgon.casa/installer-secureboot/<schematic>:v1.14.8` (factory, but served offline from its zot cache).
+  schematic `3158c22eb3c614983204dc3033adff59b8e0de7cafc71c9d7aca10f69f84e43c`.
 - zot-registry already holds `talos/images/installer-secureboot/<schematic>:<ver>`, `talos/images/metal-installer/...`,
   `talos/cache`, `talos/schematic` (synced from old registry).
-- talos-factory (`ghcr.io/siderolabs/image-factory:v1.9.0`): discovers Talos versions by LISTING TAGS of
-  `siderolabs/imager` (`internal/artifacts/versions.go:35`, read in v1.7.2). Unknown: does it serve cached
-  PXE/installer offline when version listing fails? -> must test (task T6).
-- tuppr (`kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml`) sets only `spec.talos.version`
-  (renovate `custom.talos-factory`); the installer ref it upgrades to comes from the factory (check how, T6).
+- talos-factory (`ghcr.io/siderolabs/image-factory:v1.9.0`, source read 2026-12-21): the version list (tags of
+  `siderolabs/imager` on ghcr.io) expires every 15 min and a failed refresh fails the request.
+  - installer manifests: zot cache hit -> redirect to `registry.ajgon.casa` WITHOUT a version check, so they work
+    offline while the factory + zot run. zot holds installer-secureboot v1.13.0..v1.14.8.
+  - PXE script + UKI: always validate the version and fetch extension lists/images (memory + tmpfs) before the
+    `talos/cache` lookup -> NOT served offline. Hence the pxe bucket copy.
+- tuppr 0.5.16: target installer = the node's current `installer.image` with the tag swapped to
+  `spec.talos.version`, so the first pull of a new version goes through the factory (built + cached online).
+  Gap between merging a bump and tuppr pulling it accepted (user 2026-12-21): older cached installers remain.
 - NAS compose images (non-zot, non-garage): ghcr.io (arcane manager, borgmatic, ncps, openbao, image-factory,
   discovery-service, socket-proxy, traefik-to-unifi, tailscale, hf-mirror), docker.io implicit (alpine, docker,
   python, garage-ui), quay.io (matchbox, node-exporter, smartctl-exporter), public.ecr.aws (traefik),
@@ -411,6 +417,10 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - accept: cluster reconciles from OCI artifact with github.com unreachable.
 
 ### T6 Talos boot without talos-factory (MUST)
+
+- status 2026-12-21: PXE moved to the pxe bucket (branch `claude/netboot-talos`, QEMU-tested to maintenance mode);
+  installer stays on the factory URL (offline-safe, see 1.3). Left: accept test on a real node with
+  talos-factory stopped. The plan below is the original one.
 
 - what:
   - PXE: download current secure-boot PXE assets (UKI/kernel+initramfs for schematic `3158c22e...` v1.14.8) into
