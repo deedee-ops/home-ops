@@ -105,3 +105,8 @@ proxmox:
               networks:
                 - bridge: vmbr3
                   mac: "02:00:c0:a8:03:14"
+              usb:
+                # MT7922 Bluetooth (the Wi-Fi half is PCIe 5a:00.0, still on the host)
+                - host: "0e8d:c616"
+                # the agent's own USB port (USB 2 only: a USB 3 stick enumerates at 480M there)
+                - host: "3-9"
