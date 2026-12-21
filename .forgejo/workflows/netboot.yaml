@@ -93,6 +93,20 @@ jobs:
           RCLONE_CONFIG_PXE_ACCESS_KEY_ID: ${{ secrets.PXE_S3_ACCESS_KEY_ID }}
           RCLONE_CONFIG_PXE_SECRET_ACCESS_KEY: ${{ secrets.PXE_S3_SECRET_ACCESS_KEY }}
 
+      - name: Mirror Memtest86+
+        if: ${{ !cancelled() }}
+        run: PATH="${HOME}/.local/bin:${PATH}" scripts/netboot/memtest.sh
+        env:
+          NETBOOT_PRUNE: ${{ forgejo.ref_name == 'master' }}
+          RCLONE_CONFIG_PXE_TYPE: s3
+          RCLONE_CONFIG_PXE_PROVIDER: Other
+          RCLONE_CONFIG_PXE_ENDPOINT: https://s3.ajgon.casa
+          RCLONE_CONFIG_PXE_REGION: eu-central-1
+          RCLONE_CONFIG_PXE_FORCE_PATH_STYLE: "true"
+          RCLONE_CONFIG_PXE_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_PXE_ACCESS_KEY_ID: ${{ secrets.PXE_S3_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_PXE_SECRET_ACCESS_KEY: ${{ secrets.PXE_S3_SECRET_ACCESS_KEY }}
+
       - name: Mirror Alpine
         if: ${{ !cancelled() }}
         run: PATH="${HOME}/.local/bin:${PATH}" scripts/netboot/alpine.sh

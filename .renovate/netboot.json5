@@ -5,6 +5,10 @@
       defaultRegistryUrlTemplate: "https://download.proxmox.com/iso/",
       format: "html",
     },
+    memtest: {
+      defaultRegistryUrlTemplate: "https://www.memtest.org/",
+      format: "html",
+    },
     // one listing of every train: TrueNAS-SCALE-Goldeye/25.10.9/TrueNAS-SCALE-25.10.9.iso, ...
     "truenas-iso": {
       defaultRegistryUrlTemplate: "https://download.truenas.com/",
@@ -32,6 +36,12 @@
       description: "TrueNAS installer ISO (matchbox netboot): releases only, no BETA/RC/nightly",
       matchDatasources: ["custom.truenas-iso"],
       extractVersion: "^TrueNAS-[^/]+/(?<version>\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)/TrueNAS-[^/]+\\.iso$",
+      versioning: "loose",
+    },
+    {
+      description: "Memtest86+ (matchbox netboot): versions from the download links on memtest.org",
+      matchDatasources: ["custom.memtest"],
+      extractVersion: "^/download/v(?<version>\\d+\\.\\d+)/mt86plus_\\d+\\.\\d+\\.binaries\\.zip$",
       versioning: "loose",
     },
   ],

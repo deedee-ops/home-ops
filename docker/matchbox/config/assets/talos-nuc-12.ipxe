@@ -5,7 +5,7 @@ set menu-timeout 5000
 :start
 menu Boot Menu
 item talos    Talos Linux
-item alpine   Alpine Linux (for debugging)
+item alpine   Alpine Linux
 item
 item shell                Drop to iPXE shell
 item reboot               Reboot computer
