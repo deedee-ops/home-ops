@@ -20,6 +20,8 @@ entryPoints:
         entryPoint:
           to: https
           scheme: https
+          # explicit http routers (pxe-http) win over the redirect
+          priority: 10
   https:
     address: ":443"
     transport:
