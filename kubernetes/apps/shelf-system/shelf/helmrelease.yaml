@@ -21,7 +21,7 @@ spec:
           01-db-migrate:
             image: &shelfImg
               repository: ghcr.io/shelf-nu/shelf.nu
-              tag: latest@sha256:80c040104bfee6e7432fc68a056e52805a853a76e98d2ba11cc6c0b51a524f37
+              tag: latest@sha256:6740190f5b134ea9e65b55819bff4908bdce9dd299702b2d678ad4393e0c3f05
             command:
               - /bin/sh
               - -c
