@@ -208,7 +208,7 @@ spec:
           app:
             image:
               repository: ghcr.io/supabase/storage-api
-              tag: v1.109.2@sha256:6b5dd184567daaaf6ad9b3447be2ca22f200857e25b8ff02cf662ff487bea08d
+              tag: v1.112.20@sha256:9dedc3c21da94e91248b81c64cc141923dda6705b267a55902bed1e015105f4d
             command:
               - /bin/sh
               - -c
