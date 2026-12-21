@@ -202,7 +202,9 @@ internet: section 5.
   `set talos_version` (renovate) -> `https://pxe.ajgon.casa/talos/<schematic>/<ver>/boot.ipxe` (factory PXE script
   with the UKI URL rewritten) + `metal-amd64-secureboot-uki.efi` (144 MB, cmdline baked in, factory-signed).
   Mirrored by `scripts/netboot/talos.sh` in `.forgejo/workflows/netboot.yaml` (also on `renovate/**` pushes, so
-  a bump is mirrored before merge); keeps 3 versions per schematic. Alpine/NixOS: same bucket, no Secure Boot.
+  a bump is mirrored before merge); keeps 3 versions per schematic. Same bucket, no Secure Boot, `default.ipxe`:
+  Alpine (debug), NixOS installer (nixlab), Proxmox VE/PBS + TrueNAS installers (`scripts/netboot/{proxmox,truenas}.sh`,
+  signed ISOs, ~2x ISO size of RAM to boot: needed to reinstall proxmox.internal / pbs.internal / the NAS offline).
   installer: `talos/machineconfig.yaml.j2` `installer.image`
   `talos.ajgon.casa/installer-secureboot/<schematic>:v1.14.8` (factory, but served offline from its zot cache).
   schematic `3158c22eb3c614983204dc3033adff59b8e0de7cafc71c9d7aca10f69f84e43c`.
