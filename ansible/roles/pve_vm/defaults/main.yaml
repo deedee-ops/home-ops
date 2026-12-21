@@ -23,3 +23,6 @@ pve_vm_defaults:
   agent: true
   # start once right after creation (boots the installer); later runs never start or stop a VM
   start: true
+  # host USB devices passed through, hotplugged into a running VM: {host, usb3}; host = vendor:product ID (follows
+  # the device) or bus-port path from `lsusb -t` (follows the physical port); entries no longer listed are removed
+  usb: []

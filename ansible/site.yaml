@@ -203,4 +203,6 @@
     - role: pve_pbs
     # after pve_pbs: VMs go into its pools
     - role: pve_vm
+      tags:
+        - pve_vm
     - role: node_exporter
