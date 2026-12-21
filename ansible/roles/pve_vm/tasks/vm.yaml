@@ -38,6 +38,10 @@
       {%- for net in pve_vm.networks -%}
       {%-   set _ = wanted.update({'net' ~ loop.index0: 'virtio=' ~ net.mac | upper ~ ',bridge=' ~ net.bridge}) -%}
       {%- endfor -%}
+      {%- for dev in pve_vm.usb -%}
+      {%-   set opts = ['host=' ~ dev.host] + (['usb3=1'] if dev.usb3 | default(false) else []) -%}
+      {%-   set _ = wanted.update({'usb' ~ loop.index0: opts | join(',')}) -%}
+      {%- endfor -%}
       {{ wanted }}
 
 - name: Create {{ pve_vm.name }}
@@ -102,6 +106,11 @@
           {%-     set _ = args.extend(['--' ~ key, value]) -%}
           {%-   endif -%}
           {%- endfor -%}
+          {#- USB passthroughs belong to the inventory: drop the ones it no longer lists -#}
+          {%- set stale = pve_vm_cfg.keys() | select('match', '^usb[0-9]+$') | reject('in', pve_vm_wanted) | sort -%}
+          {%- if stale | length > 0 -%}
+          {%-   set _ = args.extend(['--delete', stale | join(',')]) -%}
+          {%- endif -%}
           {{ args }}
         pve_vm_disk_bytes: >-
           {{ (pve_vm_size[0] | int * pve_vm_units[pve_vm_size[1]]) if pve_vm_size else 0 }}

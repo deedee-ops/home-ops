@@ -9,13 +9,16 @@
       - item.disk is defined
       - item.networks | default([]) | length > 0
       - item.iso is not defined or item.iso in pve_vm_isos | map(attribute='url') | map('basename')
+      - item.usb | default([]) | rejectattr('host', 'match', pve_vm_usb_host_re) | list == []
     fail_msg: >-
       {{ item.name | default(item.vmid | default('?')) }}: vmid, name, pool, disk and networks are required,
-      iso must name a file of pve_vm_isos
+      iso must name a file of pve_vm_isos, usb hosts are vendor:product IDs or bus-port paths
     quiet: true
   loop: "{{ pve_vm_list }}"
   loop_control:
     label: "{{ item.name | default(item.vmid | default('?')) }}"
+  vars:
+    pve_vm_usb_host_re: '^([0-9a-f]{4}:[0-9a-f]{4}|[0-9]+-[0-9]+(\.[0-9]+)*)$'
 
 - name: Download the installer images
   ansible.builtin.get_url:
