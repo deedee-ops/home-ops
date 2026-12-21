@@ -6,6 +6,9 @@ set menu-timeout 5000
 menu Boot Menu
 item alpine   Alpine Linux (for debugging)
 item nixos    NixOS installer
+item pve      Proxmox VE installer
+item pbs      Proxmox Backup Server installer
+item truenas  TrueNAS installer
 item
 item shell                Drop to iPXE shell
 item reboot               Reboot computer
@@ -43,4 +46,22 @@ goto start
 :nixos
 # installer from nixlab (.forgejo/workflows/netboot.yaml), root password `nixos`
 chain https://pxe.ajgon.casa/nixos/netboot.ipxe || goto failed
+goto start
+
+:pve
+# renovate: datasource=custom.proxmox-iso depName=proxmox-ve
+set pve_version 9.3-1
+chain https://pxe.ajgon.casa/proxmox-ve/${pve_version}/boot.ipxe || goto failed
+goto start
+
+:pbs
+# renovate: datasource=custom.proxmox-iso depName=proxmox-backup-server
+set pbs_version 4.2-1
+chain https://pxe.ajgon.casa/proxmox-backup-server/${pbs_version}/boot.ipxe || goto failed
+goto start
+
+:truenas
+# renovate: datasource=custom.truenas-iso depName=truenas
+set truenas_version 25.10.9
+chain https://pxe.ajgon.casa/truenas/${truenas_version}/boot.ipxe || goto failed
 goto start
