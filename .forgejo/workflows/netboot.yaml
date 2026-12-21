@@ -11,6 +11,7 @@ name: Netboot assets
       - "renovate/**"
     paths:
       - .forgejo/workflows/netboot.yaml
+      - ansible/inventory/group_vars/all/main.yaml
       - docker/matchbox/config/assets/*.ipxe
       - scripts/netboot/**
 
@@ -22,6 +23,51 @@ permissions:
   contents: read
 
 jobs:
+  ipxe:
+    if: ${{ forgejo.ref_name == 'master' }}
+    runs-on: default
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        run: |
+          git init -b master
+          git remote add origin \
+          "http://x-access-token:${FORGEJO_TOKEN}@${FORGEJO_SERVER_URL#http*://}/${FORGEJO_REPOSITORY}.git"
+          git fetch --depth=1 origin master
+          git checkout -B master FETCH_HEAD
+
+      - name: Install build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            binutils gcc git liblzma-dev make openssl perl sbsigntool
+
+      - name: Build ipxe.efi
+        run: scripts/netboot/ipxe.sh
+        env:
+          SECUREBOOT_KEY: ${{ secrets.SECUREBOOT_KEY }}
+
+      - name: Commit
+        run: |
+          git add docker/tftpd/config/ipxe.efi docker/tftpd/config/ipxe.efi.inputs
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git config user.name "robodexo2000[bot]"
+          git config user.email "robodexo2000@ajgon.casa"
+          git commit -m "chore(tftpd): rebuild ipxe.efi" \
+            -m "$(sed -n '/^commit /,$p' docker/tftpd/config/ipxe.efi.inputs)"
+          for attempt in 1 2 3 4; do
+            git push origin master && exit 0
+            sleep $((attempt * 5))
+            git fetch --depth=50 origin master
+            git rebase FETCH_HEAD
+          done
+          exit 1
+
   assets:
     runs-on: default
     environment: production

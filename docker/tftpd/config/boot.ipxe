@@ -1,0 +1,3 @@
+#!ipxe
+
+chain --autofree https://matchbox.ajgon.casa/boot.ipxe

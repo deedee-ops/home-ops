@@ -198,6 +198,11 @@ internet: section 5.
   host with talos-factory). Set per cluster by `discoveryEndpoint` in `talos/<c>/cluster.yaml`; the template default
   is `https://discovery.talos.dev/` (internet). Without it nodes still form etcd/k8s; KubePrism loses peer
   endpoints.
+- iPXE: NAS `docker/tftpd` serves `config/ipxe.efi` + `config/boot.ipxe` (chains matchbox) from git. `ipxe.efi` is
+  built and signed (Secure Boot db key, Forgejo secret `SECUREBOOT_KEY`) by `scripts/netboot/ipxe.sh` in the netboot
+  workflow, master only, when the input hash in `config/ipxe.efi.inputs` changes; the bot commits the result. Pinned
+  upstream commit (bumped by hand), TRUST = homelab CA only, TLS >= 1.2, no native USB HCDs (NUC8 keyboard). Source
+  is fetched from GitHub at build time: offline, the committed binary keeps working, it just can't be rebuilt.
 - Talos boot: matchbox profile -> `docker/matchbox/config/assets/talos-nuc-12.ipxe` `set talos_schematic` +
   `set talos_version` (renovate) -> `https://pxe.ajgon.casa/talos/<schematic>/<ver>/boot.ipxe` (factory PXE script
   with the UKI URL rewritten) + `metal-amd64-secureboot-uki.efi` (144 MB, cmdline baked in, factory-signed).
