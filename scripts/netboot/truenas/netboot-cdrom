@@ -1,0 +1,10 @@
+#!/bin/sh
+# initramfs-tools init-bottom script, added to the TrueNAS installer initrd by iPXE (scripts/netboot/truenas.sh).
+# With `fetch=<iso>` live-boot loop-mounts the ISO as /run/live/medium, but the installer's mount-cd skips loop
+# devices and reads /cdrom/TrueNAS-SCALE.update: point /cdrom at the medium.
+case "$1" in
+  prereqs) exit 0 ;;
+esac
+if [ -f /run/live/medium/TrueNAS-SCALE.update ]; then
+  ln -sfn /run/live/medium "${rootmnt:?}/cdrom"
+fi
