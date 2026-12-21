@@ -50,8 +50,3 @@ specs:
         toPorts:
           - ports:
               - port: "993"
-      - toFQDNs:
-          - matchName: smtp.migadu.com
-        toPorts:
-          - ports:
-              - port: "465"
