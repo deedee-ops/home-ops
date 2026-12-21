@@ -5,7 +5,7 @@ set menu-timeout 5000
 :start
 menu Boot Menu
 item alpine   Alpine Linux (for debugging)
-item nixos    NixOS
+item nixos    NixOS installer
 item
 item shell                Drop to iPXE shell
 item reboot               Reboot computer
@@ -41,8 +41,6 @@ chain https://pxe.ajgon.casa/alpine/${alpine_version}/boot.ipxe || goto failed
 goto start
 
 :nixos
-set params init=/nix/store/lillmv6sbjxgyyyn1ilkica21q3hmpya-nixos-system-nixos-kexec-25.11beta-193477.gfedcba/init initrd=initrd-x86_64-linux nohibernate loglevel=4 lsm=landlock,yama,bpf ${cmdline}
-kernel https://matchbox.ajgon.casa/assets/nixos-kernel ${params}
-initrd https://matchbox.ajgon.casa/assets/nixos-initrd
-boot || goto failed
+# installer from nixlab (.forgejo/workflows/netboot.yaml), root password `nixos`
+chain https://pxe.ajgon.casa/nixos/netboot.ipxe || goto failed
 goto start
