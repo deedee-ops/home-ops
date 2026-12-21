@@ -4,17 +4,19 @@ set menu-timeout 5000
 
 :start
 menu Boot Menu
-item alpine   Alpine Linux (for debugging)
+item alpine   Alpine Linux
 item nixos    NixOS installer
 item pve      Proxmox VE installer
 item pbs      Proxmox Backup Server installer
 item truenas  TrueNAS installer
 item
+item memtest              Memtest86+
 item shell                Drop to iPXE shell
 item reboot               Reboot computer
+item poweroff             Shutdown computer
 item
 item --key x exit         Exit iPXE and continue BIOS boot
-choose --timeout ${menu-timeout} --default alpine selected || goto cancel
+choose --timeout ${menu-timeout} --default exit selected || goto cancel
 set menu-timeout 0
 goto ${selected}
 
@@ -33,6 +35,9 @@ goto shell
 
 :reboot
 reboot
+
+:poweroff
+poweroff
 
 :exit
 exit
@@ -64,4 +69,10 @@ goto start
 # renovate: datasource=custom.truenas-iso depName=truenas
 set truenas_version 25.10.9
 chain https://pxe.ajgon.casa/truenas/${truenas_version}/boot.ipxe || goto failed
+goto start
+
+:memtest
+# renovate: datasource=custom.memtest depName=memtest86plus
+set memtest_version 9.20
+chain https://pxe.ajgon.casa/memtest/${memtest_version}/boot.ipxe || goto failed
 goto start
