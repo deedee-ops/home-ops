@@ -45,8 +45,18 @@
     },
     {
       customType: "regex",
-      description: "Process ansible release attachments (version + sha256 of the asset)",
-      managerFilePatterns: ["/(^|/)ansible/.+\\.ya?ml$/"],
+      description: "Process iPXE variables",
+      managerFilePatterns: ["/(^|/).+\\.ipxe$/"],
+      matchStrings: [
+        // # renovate: datasource=docker depName=alpine
+        // set alpine_version 3.25.1
+        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nset \\S+ (?<currentValue>\\S+)\\n",
+      ],
+    },
+    {
+      customType: "regex",
+      description: "Process ansible and workflow release attachments (version + sha256 of the asset)",
+      managerFilePatterns: ["/(^|/)ansible/.+\\.ya?ml$/", "/(^|/)\\.forgejo/workflows/.+\\.ya?ml$/"],
       matchStrings: [
         // # renovate: datasource=github-release-attachments depName=Jamesits/pve-fake-subscription digest=sha256
         // proxmox_fake_subscription_version: v0.0.12
