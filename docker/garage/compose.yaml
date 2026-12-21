@@ -33,6 +33,18 @@ services:
       traefik.http.routers.s3.tls: true
       traefik.http.routers.s3.tls.certresolver: openbao-ecdsa
       traefik.http.routers.s3.tls.domains[0].main: 's3.${ROOT_DOMAIN}'
+      # Website (pxe bucket); plain http too, Alpine netboot does not trust the homelab CA
+      traefik.http.services.pxe.loadbalancer.server.port: "3902"
+      traefik.http.routers.pxe.entrypoints: https
+      traefik.http.routers.pxe.rule: Host(`pxe.${ROOT_DOMAIN}`)
+      traefik.http.routers.pxe.service: pxe
+      traefik.http.routers.pxe.tls: true
+      traefik.http.routers.pxe.tls.certresolver: openbao-ecdsa
+      traefik.http.routers.pxe.tls.domains[0].main: 'pxe.${ROOT_DOMAIN}'
+      traefik.http.routers.pxe-http.entrypoints: http
+      traefik.http.routers.pxe-http.rule: Host(`pxe.${ROOT_DOMAIN}`)
+      traefik.http.routers.pxe-http.priority: "100"
+      traefik.http.routers.pxe-http.service: pxe
       # Metrics
       traefik.http.services.garage-metrics.loadbalancer.server.port: "3903"
       traefik.http.routers.garage-metrics.entrypoints: https
