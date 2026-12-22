@@ -10,7 +10,7 @@ resources:
   - ../../../../apps/cert-manager/cert-manager/ks.yaml
   - ../../../../apps/cert-manager/trust-manager/ks.yaml
 patches:
-  - # no Let's Encrypt in leelee
+  - # no Let's Encrypt in leelee, so no Cloudflare token either
     patch: |-
       - op: add
         path: /spec/patches/-
@@ -24,6 +24,18 @@ patches:
           target:
             kind: ClusterIssuer
             name: letsencrypt-production
+      - op: add
+        path: /spec/patches/-
+        value:
+          patch: |-
+            $patch: delete
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+              name: _
+          target:
+            kind: ExternalSecret
+            name: openbao-token
     target:
       kind: Kustomization
       name: cert-manager

@@ -13,3 +13,8 @@ path "deedee/data/external/email" {
 path "deedee/data/external/unifi" {
   capabilities = ["read"]
 }
+
+# Cloudflare DNS token + ajgon.casa zone ID, read by cert-manager and external-dns-cloudflare.
+path "deedee/data/external/cloudflare" {
+  capabilities = ["read"]
+}
