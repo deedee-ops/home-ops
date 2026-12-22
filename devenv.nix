@@ -20,8 +20,8 @@ let
   talosctl =
     let
       # renovate: datasource=github-release-attachments depName=siderolabs/talos
-      version = "v1.14.8";
-      sha256 = "cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece";
+      version = "v1.14.9";
+      sha256 = "08a909d44f01b9e808734cef4d06c8968b98c4518af2a26f98bcbd21c7e112f8";
     in
     if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
       pkgs.runCommand "talosctl-${version}"
