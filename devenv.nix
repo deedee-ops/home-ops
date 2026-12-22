@@ -58,8 +58,6 @@ in
   };
 
   packages = lib.optionals isDevShell [
-    inputs.talos-pilot.packages."${pkgs.stdenv.system}".talos-pilot
-
     pkgs.fluxcd
     pkgs.helmfile
     pkgs.jq
