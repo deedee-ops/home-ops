@@ -67,7 +67,7 @@ goto start
 
 :truenas
 # renovate: datasource=custom.renovate-feeds depName=truenas
-set truenas_version 25.10.9
+set truenas_version 25.10.10
 chain https://pxe.ajgon.casa/truenas/${truenas_version}/boot.ipxe || goto failed
 goto start
 
