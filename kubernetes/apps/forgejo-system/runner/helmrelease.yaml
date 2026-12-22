@@ -53,6 +53,12 @@ spec:
                     value: /etc/ssl/certs/ca-certificates.crt
                   - name: SSL_CERT_FILE
                     value: /etc/ssl/certs/ca-certificates.crt
+                  - name: NIX_SSL_CERT_FILE
+                    value: /etc/ssl/certs/ca-certificates.crt
+                  - name: NIX_CONFIG
+                    value: |-
+                      extra-substituters = https://nix.ajgon.casa
+                      extra-trusted-public-keys = nix.ajgon.casa-1:qVYJDXgy/BlE5IDjHvjRKb4ArzZKMqP+hBL3UHAGbb4=
                 image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-24.04@sha256:8b7a25c7b3235c27e97df1cbb8411c1d12d2676e739265b5fbb66bb55f72dbf6
                 imagePullPolicy: IfNotPresent
                 name: main
