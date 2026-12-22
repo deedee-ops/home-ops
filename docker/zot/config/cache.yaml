@@ -104,6 +104,16 @@ extensions:
           - prefix: "**"
             destination: /quay.io
       - urls:
+          - https://registry.gitlab.com
+        onDemand: true
+        stream: true
+        # serve cached manifests locally, only re-check upstream after this long
+        manifestCheckInterval: 24h
+        tlsVerify: true
+        content:
+          - prefix: "**"
+            destination: /registry.gitlab.com
+      - urls:
           - https://registry.k8s.io
         onDemand: true
         stream: true
