@@ -44,6 +44,17 @@ let
       pkgs.talosctl;
 in
 {
+  outputs.validate-talos = pkgs.writeShellApplication {
+    name = "validate-talos";
+    runtimeInputs = [
+      pkgs.git
+      pkgs.minijinja
+      pkgs.yq-go
+      talosctl
+    ];
+    text = ''exec "$(git rev-parse --show-toplevel)/scripts/validate-talos.sh" "$@"'';
+  };
+
   profiles.deedee.module.env = {
     CLUSTER = "deedee";
   };
@@ -185,8 +196,10 @@ in
           "-q"
         ];
       };
+      # CI runs it in .forgejo/workflows/validate-talos.yaml (outputs.validate-talos), only on
+      # Talos changes, so the lint job never fetches talosctl
       validate-talos = {
-        enable = true;
+        enable = isDevShell;
         entry = "./scripts/validate-talos.sh";
         files = "^(talos/|devenv\\.nix$)";
         pass_filenames = false;
