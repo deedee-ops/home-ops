@@ -18,6 +18,9 @@ services:
     container_name: borgmatic
     cpu_shares: 128
     restart: always
+    labels:
+      # started by docker/mount-gate once tank is unlocked
+      mount-gate.datasets: tank/documents,tank/photos,tank/private
     configs:
       - source: homelab
         target: /etc/borgmatic.d/homelab.yaml
