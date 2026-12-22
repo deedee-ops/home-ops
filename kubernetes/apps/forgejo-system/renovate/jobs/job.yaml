@@ -16,6 +16,9 @@ spec:
       value: *certs
     - name: RENOVATE_DETECT_HOST_RULES_FROM_ENV
       value: "true"
+    # renovate-feeds is a cluster service: allowInternal keeps it working once internalHostAccess defaults to block
+    - name: RENOVATE_HOST_RULES
+      value: '[{"matchHost": "renovate-feeds.forgejo-system.svc.cluster.local", "allowInternal": true}]'
   extraVolumes:
     - name: homelab-root-ca
       configMap:

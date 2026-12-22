@@ -54,25 +54,25 @@ chain https://pxe.ajgon.casa/nixos/netboot.ipxe || goto failed
 goto start
 
 :pve
-# renovate: datasource=custom.proxmox-iso depName=proxmox-ve
+# renovate: datasource=custom.renovate-feeds depName=proxmox-ve
 set pve_version 9.3-1
 chain https://pxe.ajgon.casa/proxmox-ve/${pve_version}/boot.ipxe || goto failed
 goto start
 
 :pbs
-# renovate: datasource=custom.proxmox-iso depName=proxmox-backup-server
+# renovate: datasource=custom.renovate-feeds depName=proxmox-backup-server
 set pbs_version 4.2-1
 chain https://pxe.ajgon.casa/proxmox-backup-server/${pbs_version}/boot.ipxe || goto failed
 goto start
 
 :truenas
-# renovate: datasource=custom.truenas-iso depName=truenas
+# renovate: datasource=custom.renovate-feeds depName=truenas
 set truenas_version 25.10.9
 chain https://pxe.ajgon.casa/truenas/${truenas_version}/boot.ipxe || goto failed
 goto start
 
 :memtest
-# renovate: datasource=custom.memtest depName=memtest86plus
+# renovate: datasource=custom.renovate-feeds depName=memtest86plus
 set memtest_version 9.20
 chain https://pxe.ajgon.casa/memtest/${memtest_version}/boot.ipxe || goto failed
 goto start

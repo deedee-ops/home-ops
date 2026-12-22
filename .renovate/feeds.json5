@@ -1,0 +1,25 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // forgejo-system/renovate-feeds (deedee/scripts renovate/feeds): release lists for upstreams without a clean
+  // version API, filtered and checked there (signatures/checksums the netboot mirror needs, TrueNAS General
+  // profile, ...). Feeds: `--help` of the image, or GET /v1/.
+  customDatasources: {
+    "renovate-feeds": {
+      defaultRegistryUrlTemplate: "http://renovate-feeds.forgejo-system.svc.cluster.local:8080/v1/{{packageName}}.json",
+    },
+  },
+  packageRules: [
+    {
+      description: "Proxmox VE/PBS installer ISOs (matchbox netboot): <major>.<minor>-<ISO revision>",
+      matchDatasources: ["custom.renovate-feeds"],
+      matchPackageNames: ["proxmox-ve", "proxmox-backup-server"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<patch>\\d+)$",
+    },
+    {
+      description: "TrueNAS (General profile) and Memtest86+ (matchbox netboot)",
+      matchDatasources: ["custom.renovate-feeds"],
+      matchPackageNames: ["truenas", "memtest86plus"],
+      versioning: "loose",
+    },
+  ],
+}

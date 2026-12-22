@@ -1,0 +1,51 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: renovate-feeds-rules
+spec:
+  groups:
+    - name: renovate-feeds.rules
+      rules:
+        - alert: RenovateFeedFormatChanged
+          expr: |-
+            increase(renovate_feeds_refresh_failures_total{reason=~"parse|panic"}[2h]) > 0
+          for: 0m
+          annotations:
+            summary: >-
+              renovate-feeds {{ $labels.feed }}: upstream data no longer parses ({{ $labels.reason }}); the last
+              good list is still served, but the feed needs a fix in deedee/scripts renovate/feeds
+          labels:
+            severity: warning
+
+        - alert: RenovateFeedDown
+          expr: |-
+            renovate_feeds_up == 0
+          for: 6h
+          annotations:
+            summary: >-
+              renovate-feeds {{ $labels.feed }} has been failing for 6h; see /v1/ (lastError) or the pod logs
+          labels:
+            severity: warning
+
+        - alert: RenovateFeedStale
+          expr: |-
+            time() - renovate_feeds_last_success_timestamp_seconds > 26 * 3600
+          for: 15m
+          annotations:
+            summary: >-
+              renovate-feeds {{ $labels.feed }} has not refreshed for over a day; Renovate sees outdated versions
+              (or 503 if it never refreshed)
+          labels:
+            severity: warning
+
+        - alert: RenovateFeedsAbsent
+          expr: |-
+            absent(renovate_feeds_build_info)
+          for: 1h
+          annotations:
+            summary: >-
+              renovate-feeds is not reporting metrics; Renovate lookups of custom.renovate-feeds fail
+          labels:
+            severity: warning

@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: renovate-feeds-egress-external
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: renovate-feeds
+  egress:
+    - toFQDNs:
+        - matchName: api.github.com
+        - matchName: download.proxmox.com
+        - matchName: download.truenas.com
+        - matchName: raw.githubusercontent.com
+        - matchName: update.sys.truenas.net
+        - matchName: www.memtest.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

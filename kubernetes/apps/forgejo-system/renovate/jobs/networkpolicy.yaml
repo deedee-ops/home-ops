@@ -16,6 +16,13 @@ specs:
           - ports:
               - protocol: TCP
                 port: "3000"
+      - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/name: renovate-feeds
+        toPorts:
+          - ports:
+              - protocol: TCP
+                port: "8080"
       # via envoy, when pods use git.${ROOT_DOMAIN}
       - toEndpoints:
           - matchLabels:
