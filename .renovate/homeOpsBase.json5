@@ -4,7 +4,7 @@
     "Stock Renovate presets that form the base of this bundle. Listed alphabetically first so subsequent presets in this repo can override.",
     "Brand the Renovate dependency dashboard issue with a distinctive title so it's easy to spot among other issues.",
     "Extend the built-in flux and kubernetes managers to also scan Jinja-templated YAML (`.yaml.j2` / `.yml.j2`).",
-    "Resolve `mirror.gcr.io` references against Docker Hub so Renovate finds tags and digests via the upstream registry.",
+    "Resolve `mirror.gcr.io` references against Docker Hub, and NAS `localhost:5010/<host>/...` zot-cache references against their upstream registry, so Renovate finds tags and digests upstream.",
     "Extend every general-purpose preset in this repo. App-specific presets under apps/ are opt-in.",
   ],
   extends: [
@@ -32,6 +32,10 @@
     managerFilePatterns: ["/(^|/)kustomization\\.ya?ml(?:\\.j2)?$/"],
   },
   registryAliases: {
+    "localhost:5010/ghcr.io": "ghcr.io",
+    "localhost:5010/docker.io": "docker.io",
+    "localhost:5010/quay.io": "quay.io",
+    "localhost:5010/registry.gitlab.com": "registry.gitlab.com",
     "mirror.gcr.io": "docker.io",
   },
   customManagers: [

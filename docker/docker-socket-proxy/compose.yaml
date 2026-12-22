@@ -14,7 +14,7 @@ services:
       - "-watchdoginterval=3600"
       - "-stoponwatchdog"
       - "-shutdowngracetime=5"
-    image: ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
+    image: localhost:5010/ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
     container_name: docker-socket-proxy
     restart: unless-stopped
     user: 1000:1000

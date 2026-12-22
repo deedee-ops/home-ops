@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
 services:
   talos-factory-secrets:
-    image: public.ecr.aws/docker/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+    image: localhost:5010/docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     container_name: talos-factory-secrets
     user: 1000:1000
     restart: "no"
@@ -35,7 +35,7 @@ services:
       talos-factory-secrets:
         condition: service_completed_successfully
     # don't need sha, these tags are immutable by design
-    image: ghcr.io/siderolabs/image-factory:v1.9.0@sha256:763e3a73a1a700fc729238c7220c78d7d31143fce53800f7345211edf8cc89d7
+    image: localhost:5010/ghcr.io/siderolabs/image-factory:v1.9.0@sha256:763e3a73a1a700fc729238c7220c78d7d31143fce53800f7345211edf8cc89d7
     container_name: talos-factory
     restart: unless-stopped
     user: 1000:1000

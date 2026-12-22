@@ -4,7 +4,7 @@ services:
   mount-gate:
     depends_on:
       - mount-gate-socket-proxy
-    image: public.ecr.aws/docker/library/docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
+    image: localhost:5010/docker.io/library/docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
     container_name: mount-gate
     user: 65534:65534
     restart: unless-stopped
@@ -48,7 +48,7 @@ services:
       - "-allowHEAD=/_ping"
       - "-allowGET=(/v1\\.[0-9]+)?/(_ping|containers/json)"
       - "-allowPOST=/v1\\.[0-9]+/containers/[a-zA-Z0-9][a-zA-Z0-9_.-]*/start"
-    image: ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
+    image: localhost:5010/ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
     container_name: mount-gate-socket-proxy
     restart: unless-stopped
     user: 1000:1000
