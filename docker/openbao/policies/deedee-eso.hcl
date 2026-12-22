@@ -18,3 +18,8 @@ path "deedee/data/external/unifi" {
 path "deedee/data/external/cloudflare" {
   capabilities = ["read"]
 }
+
+# No-scope GitHub token for public API rate limits (renovate), shared.
+path "deedee/data/external/github" {
+  capabilities = ["read"]
+}
