@@ -1,0 +1,53 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+name: Validate Talos config
+'on':
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - "!renovate/*"
+    paths:
+      - .forgejo/workflows/validate-talos.yaml
+      - .minijinja.toml
+      - devenv.lock
+      - devenv.nix
+      - scripts/validate-talos.sh
+      - talos/**
+  push:
+    branches:
+      - "renovate/*"
+    paths:
+      - .forgejo/workflows/validate-talos.yaml
+      - .minijinja.toml
+      - devenv.lock
+      - devenv.nix
+      - scripts/validate-talos.sh
+      - talos/**
+
+concurrency:
+  group: ${{ forgejo.ref }}-${{ forgejo.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  main:
+    runs-on: default
+    environment: production
+    container: ghcr.io/cachix/devenv/devenv:v2.1.2@sha256:383651824e46d75910bd66167b65067056f5c0d381c40c9d926112fe1b963d6b
+    steps:
+      - name: Checkout
+        run: |
+          git init -b master
+          git remote add origin \
+          "http://x-access-token:${FORGEJO_TOKEN}@${FORGEJO_SERVER_URL#http*://}/${FORGEJO_REPOSITORY}.git"
+          git fetch --depth=1 origin "${FORGEJO_REF_NAME}"
+          git checkout FETCH_HEAD
+          sed -i'' 's@enable: true@enable: false@g' devenv.yaml
+
+      - name: Validate
+        run: |-
+          # devenv build prints {"outputs.validate-talos": "/nix/store/..."}; no jq in the image
+          out="$(devenv build outputs.validate-talos | sed -n 's@.*"\(/nix/store/[^"]*\)".*@\1@p')"
+          "${out}/bin/validate-talos"
