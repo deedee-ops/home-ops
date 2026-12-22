@@ -20,12 +20,11 @@ spec:
           app:
             image:
               repository: ghcr.io/kiwix/kiwix-serve
-              tag: 3.8.2@sha256:2ebf0615402bd6ad803ab39f738246cd10619b280d34621dea646112c53194bf
+              tag: 4.0.0@sha256:708903a6dd1e2ef7289e00d442efb2fbd6b84a5590b2c30dcb09652ca1529e21
             args:
               - -i
               - ipv4
-              - --library
-              - /data/library.xml
+              - /data
             env:
               TZ: Europe/Warsaw
             probes:
@@ -61,16 +60,6 @@ spec:
                 memory: "256Mi"
               limits:
                 memory: "4096Mi"
-        initContainers:
-          01-library:
-            image:
-              repository: ghcr.io/kiwix/kiwix-tools
-              tag: 3.8.2@sha256:ea5ea8ab09d0f288d0be0782fa987d7cb0c0b3006602642f4d7c35c4ac0145be
-            command:
-              - /bin/sh
-              - -c
-              - kiwix-manage /data/library.xml add /data/*.zim
-            securityContext: *sc
       cron:
         type: cronjob
         cronjob:
