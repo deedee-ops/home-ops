@@ -1,24 +1,5 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  customDatasources: {
-    // "| 1.30.x | Yes | 29 Jun 2026 | ~ Mar 2027 | <k8s> | <k8s> | 15 - 18 |" -> "18"
-    // previews and main are "No ...", so a major counts only once a released operator supports it
-    "cnpg-postgresql": {
-      defaultRegistryUrlTemplate: "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/main/docs/src/supported_releases.md",
-      format: "plain",
-      transformTemplates: [
-        '{"releases": [$distinct(releases.version[$contains($, /^\\|\\s*\\d+\\.\\d+\\.x\\s*\\|\\s*Yes\\s*\\|/)].$match(/-\\s*(\\d+)\\s*\\|\\s*$/).groups[0]).{"version": $}]}',
-      ],
-    },
-    // PostgreSQL majors shipped in the deployed vchord release, "postgresql-19-vchord_1.5.0_x86_64-linux-gnu.zip" -> "19"
-    "vchord-postgresql": {
-      defaultRegistryUrlTemplate: "https://api.github.com/repos/pgsty/vchord/releases/tags/{{packageName}}",
-      format: "json",
-      transformTemplates: [
-        '{"releases": [assets.name[$contains($, /^postgresql-\\d+-vchord_.*_x86_64-linux-gnu\\.zip$/)].$match(/^postgresql-(\\d+)-/).groups[0].{"version": $}]}',
-      ],
-    },
-  },
   customManagers: [
     {
       description: "PostgreSQL major in the paths of the vchord extension image in the image catalog",
@@ -30,7 +11,9 @@
         "/usr/lib/postgresql/(?<currentValue>\\d+)/lib\\s+extension_control_path:\\s+- /usr/share/postgresql/\\d+",
       ],
       depNameTemplate: "vchord-postgresql",
-      datasourceTemplate: "custom.vchord-postgresql",
+      // renovate-feeds: PostgreSQL majors with an x86_64 build in that vchord release
+      packageNameTemplate: "vchord-postgresql/{{{packageName}}}",
+      datasourceTemplate: "custom.renovate-feeds",
       versioningTemplate: "regex:^(?<major>\\d+)$",
     },
   ],
@@ -42,7 +25,9 @@
       versioning: "regex:^(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-(?<revision>\\d+)-(?<major>\\d+)-(?<compatibility>\\w+)$",
     },
     {
-      matchDatasources: ["custom.cnpg-postgresql"],
+      description: "renovate-feeds cnpg-postgresql: PostgreSQL majors a released, supported CNPG minor supports",
+      matchDatasources: ["custom.renovate-feeds"],
+      matchPackageNames: ["cnpg-postgresql"],
       versioning: "regex:^(?<major>\\d+)$",
     },
     {
