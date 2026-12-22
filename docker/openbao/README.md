@@ -111,10 +111,10 @@ bao write "auth/jwt-$cluster/role/cert-manager" role_type=jwt user_claim=sub bou
 ## Arcane pre-deploy hook
 
 NAS stacks get their env from `deedee/docker/global` + `deedee/docker/<stack>` through Arcane's pre-deploy hook. It logs
-in with the AppRole `nas-arcane`, policy `nas-arcane` (read-only on `deedee/docker/*`). Batch tokens, 5 minutes; the
-secret ID is only accepted from the docker network `internal` that the hook runs on (and the NAS itself, docker-proxy
-connects from the gateway). The credentials sit in `/mnt/fast/docker/arcane/secrets/bao-approle/` (in borg), owned by
-the hook's uid `100:1000`.
+in with the AppRole `nas-arcane`, policy `nas-arcane` (read-only on `deedee/docker/*` and the shared
+`deedee/external/unifi`). Batch tokens, 5 minutes; the secret ID is only accepted from the docker network `internal`
+that the hook runs on (and the NAS itself, docker-proxy connects from the gateway). The credentials sit in
+`/mnt/fast/docker/arcane/secrets/bao-approle/` (in borg), owned by the hook's uid `100:1000`.
 
 ```bash
 nas=ajgon@nas-k8s.internal

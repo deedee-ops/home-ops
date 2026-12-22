@@ -10,7 +10,7 @@ specs:
         app.kubernetes.io/instance: external-dns-unifi
     egress:
       - toFQDNs:
-          - matchName: unifi.internal
+          - matchName: unifi.${ROOT_DOMAIN}
         toPorts:
           - ports:
               - port: "443"

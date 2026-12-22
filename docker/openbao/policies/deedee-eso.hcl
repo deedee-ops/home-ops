@@ -8,3 +8,8 @@ path "deedee/data/kubernetes/*" {
 path "deedee/data/external/email" {
   capabilities = ["read"]
 }
+
+# UniFi gateway URL + RO/RW API keys, shared with the NAS (traefik-to-unifi).
+path "deedee/data/external/unifi" {
+  capabilities = ["read"]
+}
