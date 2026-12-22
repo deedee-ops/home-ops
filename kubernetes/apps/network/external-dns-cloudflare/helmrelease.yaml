@@ -26,18 +26,12 @@ spec:
           secretKeyRef:
             name: *secret
             key: *name
-      - name: &name CF_ROOT_ZONE_ID
-        valueFrom:
-          secretKeyRef:
-            name: *secret
-            key: *name
     extraArgs:
       - --cloudflare-dns-records-per-page=1000
       - --crd-source-apiversion=externaldns.k8s.io/v1alpha1
       - --crd-source-kind=DNSEndpoint
       - --gateway-name=envoy-external
       - --zone-id-filter=$(CF_ZONE_ID)
-      - --zone-id-filter=$(CF_ROOT_ZONE_ID)
     triggerLoopOnEvent: true
     policy: sync
     sources:
