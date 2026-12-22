@@ -19,7 +19,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/sigoden/dufs
-              tag: v0.47.0@sha256:e5152c04e41d5a9d785546278b632bf035c8a08c52d7e8d35f4b59681f5ff35a
+              tag: v0.48.0@sha256:edaa694b073a502b040d2c6cb5ba3aa2115c385ea42baf4f1a24c1c707ec082d
             env:
               TZ: Europe/Warsaw
               DUFS_CONFIG: /config/dufs.yaml
