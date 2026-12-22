@@ -17,6 +17,8 @@ spec:
           labels:
             egress.cilium.io/kube-apiserver: "true"
         container:
+          # keeps Envoy Gateway's default tag (follows the gateway version), drops its digest
+          imageRepository: mirror.gcr.io/envoyproxy/envoy
           resources:
             requests:
               cpu: 25m

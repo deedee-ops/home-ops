@@ -22,6 +22,7 @@ spec:
 
     loki:
       image:
+        registry: mirror.gcr.io
         repository: grafana/loki
         tag: 3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
       auth_enabled: false
@@ -88,6 +89,7 @@ spec:
       metrics:
         enabled: false
       image:
+        registry: mirror.gcr.io
         repository: nginx/nginx-unprivileged
         tag: 1.31-alpine@sha256:49e1d0154e09907c0042c8ac6c48b760c3f1a36d0859bbe29be7738134d794b8
       podDisruptionBudget:

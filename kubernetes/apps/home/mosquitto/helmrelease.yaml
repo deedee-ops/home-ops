@@ -18,7 +18,7 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/library/eclipse-mosquitto
+              repository: mirror.gcr.io/library/eclipse-mosquitto
               tag: 2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9
             env:
               TZ: Europe/Warsaw

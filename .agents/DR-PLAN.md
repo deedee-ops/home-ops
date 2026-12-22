@@ -355,15 +355,16 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 - NAS `image:` refs are `localhost:5010/<host>/<repo>:tag@sha256` (zot-cache on the host port; the daemon treats
   `127.0.0.0/8` as insecure, so http works with no daemon change). Hosts: ghcr.io, quay.io, registry.gitlab.com
-  (new zot upstream), docker.io.
+  (new zot upstream), mirror.gcr.io.
 - public.ecr.aws is NOT mirrored (user 2026-12-22: it was only a Docker Hub rate-limit dodge): its
-  `docker/library/*` images and the bare docker.io ones (garage, garage-ui) go through zot's docker.io upstream,
-  `localhost:5010/docker.io/` (same index digests as public.ecr.aws, checked).
+  `docker/library/*` images and the bare docker.io ones (garage, garage-ui) go through
+  `localhost:5010/mirror.gcr.io/` (same index digests, checked). Repo-wide (k8s, first tier, VPS too) every Docker
+  Hub ref is `mirror.gcr.io/...` since 2026-12-22 (no Hub rate limits; Talos + Spegel + zot mirror it).
 - excluded: first tier `zot`, `openbao`, `arcane` (incl. `ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE`, same ref as
   `docker/openbao`) -> T1; VPS `traefik-vps`, `rustdesk`; `cameras` (registry.ajgon.casa). garage is included:
   zot no longer stores on garage (local ZFS since 2026-12-12).
 - renovate: `registryAliases` `localhost:5010/<host>` -> upstream in `.renovate/homeOpsBase.json5`
-  (`localhost:5010/docker.io` -> docker.io). Verified with a local lookup: packageName resolves upstream,
+  (`localhost:5010/mirror.gcr.io` -> docker.io). Verified with a local lookup: packageName resolves upstream,
   `matchPackageNames` rules (ncps, hf-mirror) still match; branch names carry the `localhost-5010-` prefix.
 - risk (accepted): zot-cache down = NAS stack pulls fail; running containers and restarts are unaffected.
 

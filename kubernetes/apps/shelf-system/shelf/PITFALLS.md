@@ -347,7 +347,7 @@ So the login has to be a real GoTrue SAML login. Pocket-ID has no SAML IdP
 ### 5.2 SATOSA = SAML IdP frontend + OIDC RP backend
 
 [SATOSA](https://github.com/IdentityPython/SATOSA) (official
-`docker.io/library/satosa` image) is a stateless protocol proxy (state lives in an
+`mirror.gcr.io/library/satosa` image) is a stateless protocol proxy (state lives in an
 encrypted cookie). Config in `resources/sso/`:
 
 - `backend.yaml` — OIDC RP against `https://id.$ROOT_DOMAIN` (discovery at

@@ -33,7 +33,7 @@
   },
   registryAliases: {
     "localhost:5010/ghcr.io": "ghcr.io",
-    "localhost:5010/docker.io": "docker.io",
+    "localhost:5010/mirror.gcr.io": "docker.io",
     "localhost:5010/quay.io": "quay.io",
     "localhost:5010/registry.gitlab.com": "registry.gitlab.com",
     "mirror.gcr.io": "docker.io",

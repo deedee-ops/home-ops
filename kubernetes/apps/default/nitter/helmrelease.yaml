@@ -20,7 +20,7 @@ spec:
         containers:
           app:
             image:
-              repository: zedeus/nitter
+              repository: mirror.gcr.io/zedeus/nitter
               tag: latest@sha256:8ca440fa51d8ce4618d51a6341dabbce784407025e2531343c36e540e0e3c4ba
             env:
               TZ: Europe/Warsaw

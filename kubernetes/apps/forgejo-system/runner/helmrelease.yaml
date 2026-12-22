@@ -78,7 +78,7 @@ spec:
           podspec-dind.yaml: |-
             initContainers:
               - name: dind
-                image: docker.io/library/docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
+                image: mirror.gcr.io/library/docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
                 securityContext:
                   privileged: true
                 restartPolicy: Always
@@ -161,7 +161,7 @@ spec:
           podspec-nix.yaml: |-
             initContainers:
               - name: 01-nix-store
-                image: nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
+                image: mirror.gcr.io/nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
                 command:
                   - sh
                   - -c
@@ -182,7 +182,7 @@ spec:
                   - name: runner-nix-data
                     mountPath: /data
             containers:
-              - image: nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
+              - image: mirror.gcr.io/nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
                 imagePullPolicy: IfNotPresent
                 name: main
                 env:

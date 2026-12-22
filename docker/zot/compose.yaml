@@ -28,7 +28,7 @@ x-zot: &zot
 
 services:
   zot-secrets:
-    image: public.ecr.aws/docker/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+    image: mirror.gcr.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     container_name: zot-secrets
     user: 1000:1000
     restart: "no"
