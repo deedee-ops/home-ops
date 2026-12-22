@@ -69,9 +69,9 @@ services:
       IGNORE_SSL_WARNINGS: "true"
       TRAEFIK_API_URL: "http://traefik:8080/api/"
       TRAEFIK_IP: "${TRAEFIK_IP}"
-      UNIFI_API_KEY: "${UNIFI_API_KEY}"
-      UNIFI_URL: "${UNIFI_URL}"
-      UNIFI_USERNAME: "${UNIFI_USERNAME}"
+      UNIFI_API_KEY: "${UNIFI_API_KEY_RW}"
+      # the app appends api paths without a separator
+      UNIFI_URL: "${UNIFI_URL}/"
     image: localhost:5010/ghcr.io/thomaslomas/traefik-to-unifi:v1.3.0@sha256:0aeeeb8171da8268edec8d87d599f129aded778ba98eb5eac1eccc5f10bcbcec
     container_name: traefik-to-unifi
     restart: unless-stopped

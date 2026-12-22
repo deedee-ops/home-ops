@@ -22,7 +22,7 @@ spec:
             env:
               TZ: Europe/Warsaw
               UP_UNIFI_DEFAULT_ROLE: homelab
-              UP_UNIFI_DEFAULT_URL: https://unifi.internal
+              UP_UNIFI_DEFAULT_SKIP_INTEGRATION_0: hotspot_vouchers
               UP_PROMETHEUS_HTTP_LISTEN: 0.0.0.0:80
               UP_INFLUXDB_DISABLE: true
             envFrom:
