@@ -94,7 +94,7 @@ spec:
           chrome:
             image:
               repository: ghcr.io/karakeep-app/karakeep-chrome
-              tag: 158.0.8127.88-r2@sha256:c3c6c4c0ec25cc0a843bbf3bc92f51f6c4ba0bbf2bbcbef97854fc83cf88196d
+              tag: 159.0.8154.112-r1@sha256:262d67285177e3cb00dd3746a5eb863330847f4826fb1888624396eeea6a78fc
             args:
               - --disable-gpu
               - --disable-dev-shm-usage
