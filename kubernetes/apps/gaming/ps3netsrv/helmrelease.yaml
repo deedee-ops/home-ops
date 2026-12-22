@@ -43,7 +43,7 @@ spec:
           #       memory: 128Mi
           app:
             image:
-              repository: shawly/ps3netsrv
+              repository: mirror.gcr.io/shawly/ps3netsrv
               tag: v2.1.0@sha256:94625fbd1685fd0ca76434ae73261f3c2536e63dcde7ba2d45bfcaef32ebb6bc
             command:
               - /usr/bin/ps3netsrv-mbedtls

@@ -23,7 +23,7 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/roundcube/roundcubemail
+              repository: mirror.gcr.io/roundcube/roundcubemail
               tag: "1.7.7-apache-nonroot@sha256:08d62844402bcfe6f35346ce673e87d269302760d6a2c33cf16686f9e86b9bc6"
             env:
               ROUNDCUBEMAIL_DB_TYPE: "sqlite"
@@ -82,7 +82,7 @@ spec:
                 memory: 256Mi
           tika:
             image:
-              repository: docker.io/apache/tika
+              repository: mirror.gcr.io/apache/tika
               tag: 3.4.0.0@sha256:9f3e5bb9da4229a971a4839416b3204499f20668ee834fa741a6a7504bbea7bf
             securityContext: *sc
             resources:
@@ -111,7 +111,7 @@ spec:
         containers:
           sync:
             image:
-              repository: docker.io/gilleslamiral/imapsync
+              repository: mirror.gcr.io/gilleslamiral/imapsync
               tag: "2.326@sha256:ece980cb0fd2806369975d2989a3e8d9fbf28d632cdd45a05961a1e511612ed5"
               pullPolicy: IfNotPresent
             command:

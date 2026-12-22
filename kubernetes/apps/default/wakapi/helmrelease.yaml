@@ -80,7 +80,7 @@ spec:
                   - ALL
           metrics:
             image:
-              repository: docker.io/macropower/wakatime-exporter
+              repository: mirror.gcr.io/macropower/wakatime-exporter
               tag: 0.1.0@sha256:dbb05debb7854396c4db3da962f1c9acf3e117e755cc26808f6da518ee5ba7ee
             env:
               WAKA_COLLECTOR_GOAL: "false"

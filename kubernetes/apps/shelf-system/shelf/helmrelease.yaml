@@ -261,7 +261,7 @@ spec:
         initContainers:
           01-metadata:
             image: &satosaImg
-              repository: docker.io/library/satosa
+              repository: mirror.gcr.io/library/satosa
               tag: 8.6.0@sha256:55b09bf4c95e8bf4bd7355a6359d3a7a56b61db5dfceadbc40d71d6607e9402a
             command:
               - /bin/sh
@@ -335,7 +335,7 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/library/caddy
+              repository: mirror.gcr.io/library/caddy
               tag: 2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
             command:
               - caddy

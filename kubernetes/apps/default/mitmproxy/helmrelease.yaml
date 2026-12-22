@@ -17,7 +17,7 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/mitmproxy/mitmproxy
+              repository: mirror.gcr.io/mitmproxy/mitmproxy
               tag: 12.3.2@sha256:1287b9c8624fb66542863408db36775f990404ad3963df85557ad430057e7687
             command:
               - mitmweb

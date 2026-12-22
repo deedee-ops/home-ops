@@ -18,7 +18,7 @@ spec:
         containers:
           app:
             image:
-              repository: sigoden/dufs
+              repository: mirror.gcr.io/sigoden/dufs
               tag: v0.47.0@sha256:e5152c04e41d5a9d785546278b632bf035c8a08c52d7e8d35f4b59681f5ff35a
             env:
               TZ: Europe/Warsaw
