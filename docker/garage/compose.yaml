@@ -6,7 +6,7 @@ services:
       GARAGE_ADMIN_TOKEN: "${GARAGE_ADMIN_TOKEN}"
       GARAGE_METRICS_TOKEN: "${GARAGE_METRICS_TOKEN}"
       GARAGE_RPC_SECRET: "${GARAGE_RPC_SECRET}"
-    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    image: localhost:5010/docker.io/dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
     container_name: garage
     user: "1000:1000"
     restart: unless-stopped
@@ -54,7 +54,7 @@ services:
       traefik.http.routers.garage-metrics.tls.certresolver: openbao-ecdsa
       traefik.http.routers.garage-metrics.tls.domains[0].main: 'garage.${ROOT_DOMAIN}'
   garage-ui:
-    image: noooste/garage-ui:v0.15.0@sha256:da606f64b19dd298f89dc72b6e1018f82d7165f1744c86d9a5c75ba54c971634
+    image: localhost:5010/docker.io/noooste/garage-ui:v0.15.0@sha256:da606f64b19dd298f89dc72b6e1018f82d7165f1744c86d9a5c75ba54c971634
     container_name: garage-ui
     user: "1000:1000"
     restart: unless-stopped

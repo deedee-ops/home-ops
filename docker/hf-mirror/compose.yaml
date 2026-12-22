@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
 services:
   hf-mirror:
-    image: ghcr.io/blivioniag/hf-mirror:latest@sha256:9d7e4a9e3ceb5655bed97920cd2bb4c0fe4c822bd00ca5f84048adf46f658bf5
+    image: localhost:5010/ghcr.io/blivioniag/hf-mirror:latest@sha256:9d7e4a9e3ceb5655bed97920cd2bb4c0fe4c822bd00ca5f84048adf46f658bf5
     container_name: hf-mirror
     user: 1000:1000
     restart: unless-stopped

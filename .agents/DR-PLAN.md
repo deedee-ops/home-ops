@@ -18,7 +18,6 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T14 | MUST | bootstrap toolchain on liadtop: devenv offline (A), cache.nixos.org until ncps is back (B) | A+B | A0/B0 |
 | T18 | MUST | git mirror on the NAS for Flux + Arcane (GitHub unreachable in A) | A | S5, S10 |
 | T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
-| T2 | MUST | NAS docker stacks pull straight from the internet, not through zot-cache | A | S5 |
 | T6 | MUST | PXE from the pxe bucket (branch `claude/netboot-talos`, accept test open); installer OK via factory cache | A | S7-S8 |
 | T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
 | T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
@@ -32,7 +31,8 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T11 | MUST | human runbook, last | A+B | - |
 | T17 | COULD | running cluster (not DR): source-controller restart during an outage loses all artifacts | - | - |
 
-Open questions: none (Q7-Q10 answered 2026-12-15). Done: T3, T8 (2026-12-14), T12, T22 (2026-12-15). Unavoidable
+Open questions: none (Q7-Q10 answered 2026-12-15). Done: T3, T8 (2026-12-14), T12, T22 (2026-12-15), T2 (2026-12-22,
+branch `claude/nas-zot-cache`). Unavoidable
 internet: section 5.
 
 ## 0. Goal / scope
@@ -334,9 +334,11 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 ### T1 bootstrap image archives (MUST)
 
 - deps: none. Scenario A only (B pulls from the internet).
+- user 2026-12-22: probably not needed (A: the Docker store on `fast` survives; B: internet), kept as SHOULD
+  for now. Only matters if the Q8 store reuse fails in the drill.
 - what: offline copies of images that cannot come from zot-cache: zot, alpine (`*-secrets` inits), Arcane
-  (`ghcr.io/getarcaneapp/manager@sha256:b5cb7e14...`), openbao (stack, unsealer and hook runner). garage and the
-  rest only while T2 is not done (NAS pulls bypass zot-cache, so zot-cache holds none of them).
+  (`ghcr.io/getarcaneapp/manager@sha256:b5cb7e14...`), openbao (stack, unsealer and hook runner). Everything else
+  comes through zot-cache (T2).
 - Q8: the Docker store (TrueNAS data-root `/mnt/.ix-apps/docker`) is dataset `fast/ix-apps/docker`, so it
   survives in A. If the reinstalled TrueNAS reuses `fast/ix-apps` (Apps -> pool `fast`), every image is still
   local and T1 is only a fallback (prio lowered to SHOULD). VERIFY the reuse in the TrueNAS VM drill (T9). Not in
@@ -349,21 +351,21 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - accept: archives exist, refreshed after image bumps, restore tested with `docker load` on a clean host.
 - risks: docker socket access needed (socket-proxy is read-only for me; job must run on NAS with rw socket).
 
-### T2 NAS compose images through zot-cache (MUST)
+### T2 NAS compose images through zot-cache (DONE 2026-12-22, branch `claude/nas-zot-cache`)
 
-- deps: T1 (zot/garage excluded), add upstream `registry.gitlab.com` (+ `public.ecr.aws`, `codeberg.org` exists) to
-  `docker/zot/config/cache.yaml`.
-- what: rewrite `image:` in NAS stacks to `localhost:5010/<host>/<repo>...`; implicit docker.io ->
-  `localhost:5010/docker.io/library/<x>` or `.../docker.io/<ns>/<x>`.
-- exclude: `docker/zot`, `docker/garage`, VPS stacks (`traefik-vps`, `rustdesk`; mandark has no
-  zot), images from `registry.${ROOT_DOMAIN}` (local).
-- renovate: add `registryAliases` `"localhost:5010/ghcr.io": "ghcr.io"` etc. per host. VERIFY docker-compose manager
-  honours registryAliases with path prefix (renovate docs) before mass rewrite; test with `renovate --dry-run` or
-  local config validator if possible.
-- also: `ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE` in `docker/arcane/compose.yaml` must follow the openbao image
-  (same ref as `docker/openbao`). zot, openbao and arcane are first tier (1.5): keep them on direct refs + T1.
-- accept: `docker compose pull` on NAS hits zot-cache (zot-cache logs show sync), renovate still proposes updates.
-- risks: if zot-cache down, NAS stack updates fail (accepted). Arcane deploys from `projects/` (1.5).
+- NAS `image:` refs are `localhost:5010/<host>/<repo>:tag@sha256` (zot-cache on the host port; the daemon treats
+  `127.0.0.0/8` as insecure, so http works with no daemon change). Hosts: ghcr.io, quay.io, registry.gitlab.com
+  (new zot upstream), docker.io.
+- public.ecr.aws is NOT mirrored (user 2026-12-22: it was only a Docker Hub rate-limit dodge): its
+  `docker/library/*` images and the bare docker.io ones (garage, garage-ui) go through zot's docker.io upstream,
+  `localhost:5010/docker.io/` (same index digests as public.ecr.aws, checked).
+- excluded: first tier `zot`, `openbao`, `arcane` (incl. `ARCANE_LIFECYCLE_DEFAULT_RUNNER_IMAGE`, same ref as
+  `docker/openbao`) -> T1; VPS `traefik-vps`, `rustdesk`; `cameras` (registry.ajgon.casa). garage is included:
+  zot no longer stores on garage (local ZFS since 2026-12-12).
+- renovate: `registryAliases` `localhost:5010/<host>` -> upstream in `.renovate/homeOpsBase.json5`
+  (`localhost:5010/docker.io` -> docker.io). Verified with a local lookup: packageName resolves upstream,
+  `matchPackageNames` rules (ncps, hf-mirror) still match; branch names carry the `localhost-5010-` prefix.
+- risk (accepted): zot-cache down = NAS stack pulls fail; running containers and restarts are unaffected.
 
 ### T3 mirrors for unmirrored cluster registries (DONE 2026-12-14)
 

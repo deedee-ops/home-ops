@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
 services:
   ncps-secret:
-    image: public.ecr.aws/docker/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+    image: localhost:5010/docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     container_name: ncps-secret
     user: 1000:1000
     restart: "no"
@@ -27,7 +27,7 @@ services:
     read_only: true
 
   ncps-init:
-    image: ghcr.io/kalbasit/ncps:v0.10.1@sha256:75fe26ea14bc35d336eca877a2e94a768d30631f415198242bbf1e5203f26a47
+    image: localhost:5010/ghcr.io/kalbasit/ncps:v0.10.1@sha256:75fe26ea14bc35d336eca877a2e94a768d30631f415198242bbf1e5203f26a47
     container_name: ncps-init
     user: 1000:1000
     restart: "no"
@@ -69,7 +69,7 @@ services:
         condition: service_completed_successfully
       ncps-secret:
         condition: service_completed_successfully
-    image: ghcr.io/kalbasit/ncps:v0.10.1@sha256:75fe26ea14bc35d336eca877a2e94a768d30631f415198242bbf1e5203f26a47
+    image: localhost:5010/ghcr.io/kalbasit/ncps:v0.10.1@sha256:75fe26ea14bc35d336eca877a2e94a768d30631f415198242bbf1e5203f26a47
     container_name: ncps
     user: 1000:1000
     restart: unless-stopped
