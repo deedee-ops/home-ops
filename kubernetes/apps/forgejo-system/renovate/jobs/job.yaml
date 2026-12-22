@@ -9,6 +9,7 @@ spec:
     - deedee/claude
     - deedee/mark13
     - deedee/schemas
+    - deedee/scripts
   extraEnv:
     - name: GIT_SSL_CAINFO
       value: &certs /etc/ssl/certs/ca-certificates.crt
