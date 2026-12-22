@@ -20,10 +20,11 @@ services:
         target: /etc/mount-gate/mount-gate.sh
     volumes:
       # rslave: datasets unlocked after boot show up here (and unmounts
-      # propagate, so this never pins a dataset). Add a bind per pool to gate.
+      # propagate, so this never pins a dataset). Bind /mnt, not a pool: a
+      # locked pool has no mountpoint dir in a fresh boot environment.
       - type: bind
-        source: /mnt/tank
-        target: /mnt/tank
+        source: /mnt
+        target: /mnt
         read_only: true
         bind:
           propagation: rslave
