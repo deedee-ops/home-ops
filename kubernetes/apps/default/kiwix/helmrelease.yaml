@@ -69,7 +69,9 @@ spec:
           concurrencyPolicy: Forbid
           backoffLimit: 1
           ttlSecondsAfterFinished: 518400
-
+        pod:
+          labels:
+            egress.cilium.io/internet: "true"
         containers:
           sync:
             image:
