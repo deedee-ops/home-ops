@@ -122,7 +122,7 @@ spec:
             volumeAttributes:
               server: nas-k8s.internal
               share: "/mnt/tank/retro/romm/library/mappings"
-              mountOptions: "noac,nfsvers=4.1,nconnect=4,hard,noatime"
+              mountOptions: "nconnect=4,hard,noatime"
         advancedMounts:
           main:
             # ps3netsrv-go:
