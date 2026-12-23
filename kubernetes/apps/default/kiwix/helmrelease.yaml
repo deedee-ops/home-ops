@@ -76,11 +76,13 @@ spec:
           sync:
             image:
               repository: registry.ajgon.casa/tools/kiwix-zim-updater
-              tag: latest@sha256:369ec349bdccf4b80b95d33681d9a7a1b281c7064012b55032b0d250ee5355b5
+              tag: latest@sha256:f253e807ebb4bb5b6833bf5852ab50e3c9f692289a81889c22b5d9719ec686d2
               pullPolicy: IfNotPresent
             args:
               - -d
               - /data
+            env:
+              KNOWN_UNMATCHED: randomnerdtutorials wikihow_en_maxi
             securityContext: *sc
             resources:
               requests:
