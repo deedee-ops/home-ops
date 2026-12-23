@@ -19,8 +19,6 @@ spec:
         server: nas-k8s.internal
         share: "/mnt/fast/backups/kubernetes/${CLUSTER}"
       mountOptions:
-        - noac
-        - nfsvers=4.1
         - nconnect=4
         - hard
         - noatime

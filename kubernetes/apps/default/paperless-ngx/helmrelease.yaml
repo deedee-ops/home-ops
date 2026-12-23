@@ -319,7 +319,7 @@ spec:
             volumeAttributes:
               server: nas-k8s.internal
               share: "/mnt/fast/media"
-              mountOptions: "noac,nfsvers=4.1,nconnect=4,hard,noatime"
+              mountOptions: "nconnect=4,hard,noatime"
         advancedMounts:
           main:
             app:
