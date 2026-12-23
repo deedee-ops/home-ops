@@ -43,6 +43,7 @@ spec:
         - https://matchbox.${ROOT_DOMAIN}
         - https://nas.${ROOT_DOMAIN}
         - https://nix.${ROOT_DOMAIN}
+        - https://pxe.${ROOT_DOMAIN}/nixos/netboot.ipxe
         - https://registry.${ROOT_DOMAIN}
         - https://s3.${ROOT_DOMAIN}
         - https://talos.${ROOT_DOMAIN}
