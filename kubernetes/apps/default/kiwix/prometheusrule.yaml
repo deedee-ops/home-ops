@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kiwix-rules
+spec:
+  groups:
+    - name: kiwix.rules
+      rules:
+        - alert: KiwixZimUpdaterStale
+          expr: |-
+            time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{namespace="default", cronjob="kiwix-cron"}
+            ) > 8 * 86400
+            or
+            max by (namespace, cronjob) (kube_cronjob_info{namespace="default", cronjob="kiwix-cron"})
+              unless on (namespace, cronjob)
+            kube_cronjob_status_last_successful_time{namespace="default", cronjob="kiwix-cron"}
+          for: 1h
+          annotations:
+            summary: >-
+              Kiwix ZIM updater has not finished a successful run for over 8 days (weekly CronJob);
+              check the result= line in the kiwix-cron logs
+          labels:
+            severity: warning
