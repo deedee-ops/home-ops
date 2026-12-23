@@ -97,6 +97,7 @@ spec:
     kubeProxyReplacementHealthzBindAddr: 0.0.0.0:10256
     l2announcements:
       enabled: false
+    labels: '!job-name !batch\.kubernetes\.io/job-name'
     loadBalancer:
       algorithm: maglev
       mode: dsr
