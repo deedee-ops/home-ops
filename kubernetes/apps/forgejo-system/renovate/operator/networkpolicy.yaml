@@ -7,7 +7,7 @@ metadata:
 specs:
   - endpointSelector:
       matchLabels:
-        batch.kubernetes.io/job-name: renovate-operator-crd-install
+        io.cilium.k8s.policy.serviceaccount: renovate-operator-crd-hook
     egress:
       - toEntities:
           - kube-apiserver
