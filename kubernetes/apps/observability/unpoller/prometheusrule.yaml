@@ -60,6 +60,19 @@ spec:
           labels:
             severity: warning
 
+        - alert: UnifiPortReceiveErrorsLowRate
+          expr: |-
+            max by (name, port_num, port_name, site_name) (
+              increase(unpoller_device_port_receive_errors_total[1d])
+            ) > 50
+          for: 15m
+          annotations:
+            summary: >-
+              Port {{ $labels.port_num }} "{{ $labels.port_name }}" on {{ $labels.name }}
+              logged {{ $value | printf "%.0f" }} receive errors in the last 24h
+          labels:
+            severity: warning
+
         - alert: UnifiPortFlapping
           expr: |-
             changes(unifi:port_speed_bps[30m]) > 4
