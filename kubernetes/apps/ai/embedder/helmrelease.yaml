@@ -41,13 +41,9 @@ spec:
                   failureThreshold: 5
               readiness:
                 enabled: true
-                custom: true
                 spec:
-                  httpGet:
-                    path: /health
-                    port: 80
                   periodSeconds: 10
-                  timeoutSeconds: 15
+                  timeoutSeconds: 5
                   failureThreshold: 5
               startup:
                 enabled: true
