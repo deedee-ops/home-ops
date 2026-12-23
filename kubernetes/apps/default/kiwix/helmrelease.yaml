@@ -74,7 +74,7 @@ spec:
           sync:
             image:
               repository: registry.ajgon.casa/tools/kiwix-zim-updater
-              tag: latest@sha256:12bcff6173396b03e58eec8a32e8718ec48589897346e99927e69e8c9f5419cc
+              tag: latest@sha256:369ec349bdccf4b80b95d33681d9a7a1b281c7064012b55032b0d250ee5355b5
               pullPolicy: IfNotPresent
             args:
               - -d
