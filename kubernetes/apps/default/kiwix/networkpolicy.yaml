@@ -11,9 +11,16 @@ specs:
         app.kubernetes.io/name: kiwix
     egress:
       - toFQDNs:
+          - matchName: opds.library.kiwix.org
+          - matchName: lb.download.kiwix.org
           - matchName: download.kiwix.org
-          - matchName: library.kiwix.org
-          - matchName: raw.githubusercontent.com
+          - matchName: mirror.accum.se
+          - matchName: mirrors.dotsrc.org
+          - matchName: ftp.nluug.nl
+          - matchName: ftp.fau.de
+          - matchName: mirror-sites-fr.mblibrary.info
+          - matchName: wi.mirror.driftle.ss
+          - matchName: dumps.wikimedia.org
         toPorts:
           - ports:
               - port: "443"

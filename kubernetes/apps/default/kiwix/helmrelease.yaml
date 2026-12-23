@@ -67,13 +67,18 @@ spec:
           successfulJobsHistory: 0
           failedJobsHistory: 5
           concurrencyPolicy: Forbid
+          backoffLimit: 1
+          ttlSecondsAfterFinished: 518400
 
         containers:
           sync:
             image:
               repository: registry.ajgon.casa/tools/kiwix-zim-updater
-              tag: latest@sha256:cd87e0c47e7534c32f477221bc2521aba933417c7a3e3671a14756685fe915d4
+              tag: latest@sha256:12bcff6173396b03e58eec8a32e8718ec48589897346e99927e69e8c9f5419cc
               pullPolicy: IfNotPresent
+            args:
+              - -d
+              - /data
             securityContext: *sc
             resources:
               requests:
