@@ -78,16 +78,27 @@ spec:
               )
             )
 
-        # Waking hours, 10:00-22:59 Europe/Warsaw, from prom-timer.
-        # `bool` is deliberate: the bare `local_hour > 9` the ScaledObjects used
-        # returns the hour itself, not 1, which only ever worked because
-        # maxReplicaCount clamped the resulting nonsense.
-        # prom-timer down -> absent -> HPA no-op, not a shutdown.
+        # Hour in Europe/Warsaw: UTC+1, +2 between 01:00 UTC on the last
+        # Sunday of March and of October (EU rule; the last Sunday has passed
+        # when day_of_month - day_of_week >= 25).
+        - record: local_hour:europe_warsaw
+          expr: |-
+            hour(vector(time()) + 3600 * (1
+              + (month() > bool 3) * (month() < bool 10)
+              + (month() == bool 3) * clamp_max(
+                  (day_of_month() - day_of_week() >= bool 25)
+                    * ((day_of_week() > bool 0) + (hour() >= bool 1)), 1)
+              + (month() == bool 10) * (1 - clamp_max(
+                  (day_of_month() - day_of_week() >= bool 25)
+                    * ((day_of_week() > bool 0) + (hour() >= bool 1)), 1))
+            ))
+
+        # Waking hours, 10:00-22:59 Europe/Warsaw.
         - record: scale:gate
           labels:
             gate: daytime
           expr: |-
-            max((local_hour > bool 9) * (local_hour < bool 23))
+            max((local_hour:europe_warsaw > bool 9) * (local_hour:europe_warsaw < bool 23))
 
         # Zigbee coordinator reachable. Not NFS related, same contract.
         - record: scale:gate
