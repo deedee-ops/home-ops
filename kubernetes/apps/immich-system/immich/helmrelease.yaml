@@ -82,7 +82,7 @@ spec:
           exporter:
             image:
               repository: ghcr.io/moond4rk/immich-exporter
-              tag: 1.5.1@sha256:a959b68801562845e2f7698bbcde61c74f9dc0def6e0394dda18522490fd7acd
+              tag: 1.6.0@sha256:ba044d716b101958846a12452b5923430035af8172e8c5766c12500f9dbb7918
             env:
               COLLECT_PEOPLE: "true"
               IMMICH_HOST: "127.0.0.1"
