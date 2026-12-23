@@ -17,6 +17,15 @@
       ignoreTests: false,
     },
     {
+      description: "Auto-merge digests of own images (built by Forgejo CI, mostly `latest@sha256` pins)",
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["digest"],
+      matchPackageNames: ["/^registry\\.ajgon\\.casa\\//"],
+      automerge: true,
+      automergeType: "pr",
+      ignoreTests: false,
+    },
+    {
       description: "Auto-merge high-cadence OCI packages weekly",
       matchDatasources: ["docker"],
       matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
@@ -70,10 +79,9 @@
     // Exclusions
     {
       enabled: false,
-      description: "Disable private registry images",
+      description: "talos.ajgon.casa installers are tracked by the custom.talos-factory datasource, not docker",
       matchDatasources: ["docker"],
       matchPackageNames: [
-        "/registry\\.ajgon\\.casa/",
         // this would also surpress "Package lookup failures" for talos/*/machineconfig.yaml
         // when docker datasource interferes, instead of using "custom.talos-factory" datasource
         "/talos\\.ajgon\\.casa/",

@@ -31,3 +31,10 @@ specs:
         toPorts:
           - ports:
               - port: "10443"
+      # registry.${ROOT_DOMAIN} (zot on the NAS, traefik-nas): lookups of own images
+      - toCIDRSet:
+          - cidr: ${NAS_IP}/32
+        toPorts:
+          - ports:
+              - protocol: TCP
+                port: "443"

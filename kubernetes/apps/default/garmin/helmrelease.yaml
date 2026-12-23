@@ -15,7 +15,7 @@ spec:
         containers:
           app:
             image:
-              repository: registry.${ROOT_DOMAIN}/tools/garmin-importer
+              repository: registry.ajgon.casa/tools/garmin-importer
               tag: latest@sha256:982049fe4ddc41d56d6823122784885b30fb2f31027f2bd93a102c353134726b
               pullPolicy: IfNotPresent
             env:
