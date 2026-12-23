@@ -245,8 +245,6 @@ kind: KubeletConfig
 config:
   crashLoopBackOff:
     maxContainerRestartPeriod: 60s
-  featureGates:
-    UserNamespacesSupport: true
   imageGCHighThresholdPercent: 70
   imageGCLowThresholdPercent: 55
   imageMaximumGCAge: 72h
@@ -390,7 +388,6 @@ certExtraSANs:
   - '{{ name }}.internal'
 extraArgs:
   enable-aggregator-routing: "true" # mandatory without kube-proxy
-  feature-gates: HPAScaleToZero=true
 image: registry.k8s.io/kube-apiserver:v1.37.4
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
@@ -418,7 +415,6 @@ apiVersion: v1alpha1
 kind: KubeControllerManagerConfig
 extraArgs:
   bind-address: 0.0.0.0
-  feature-gates: HPAScaleToZero=true
 image: registry.k8s.io/kube-controller-manager:v1.37.4
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
