@@ -62,6 +62,8 @@ lpr:
   min_plate_length: 4
 
 go2rtc:
+  log:
+    level: fatal
   ffmpeg:
     rtsp/vaapi: >-
       -hwaccel vaapi -hwaccel_output_format vaapi -hwaccel_flags allow_profile_mismatch
