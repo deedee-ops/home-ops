@@ -17,7 +17,7 @@ spec:
           app:
             image:
               repository: registry.ajgon.casa/tools/ps5brew
-              tag: latest@sha256:6eb031355e2cb50da48b1dbcee30669d6ba7f05b9b421a0c23a21a2f25dbf32c
+              tag: latest@sha256:b05e03597296e8218aabd1a35b28fbe09a60d3ce91484216aaa562d54afc40e5
             args:
               - "--payloads.name=ps5brew.${ROOT_DOMAIN}"
             env:
