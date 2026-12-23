@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: garmin-rules
+spec:
+  groups:
+    - name: garmin.rules
+      rules:
+        - alert: GarminImportFailing
+          expr: max by (namespace) (garmin_importer_last_run_success{namespace="default"}) == 0
+          for: 15m
+          annotations:
+            summary: >-
+              Garmin importer passes keep failing (retried every 30s); see "Import failed" tracebacks in the
+              garmin app container logs
+          labels:
+            severity: warning
+        - alert: GarminImporterMetricsAbsent
+          expr: |-
+            absent(garmin_importer_up{namespace="default"})
+              and on ()
+            kube_deployment_spec_replicas{namespace="default", deployment="garmin"} > 0
+          for: 15m
+          annotations:
+            summary: >-
+              Garmin importer exposes no metrics while its Deployment wants a replica (pod down, crash loop
+              or scrape broken), so failed imports would go unnoticed
+          labels:
+            severity: warning

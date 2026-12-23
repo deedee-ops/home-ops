@@ -16,7 +16,7 @@ spec:
           app:
             image:
               repository: registry.${ROOT_DOMAIN}/tools/garmin-importer
-              tag: latest@sha256:e232bdf8c29e2c2f700600d0a4b96be37ce22cabb95bbd43b2bad6d2fb902e00
+              tag: latest@sha256:982049fe4ddc41d56d6823122784885b30fb2f31027f2bd93a102c353134726b
               pullPolicy: IfNotPresent
             env:
               IMPORT_MODE: watch
@@ -74,6 +74,14 @@ spec:
         ports:
           influxdb:
             port: 8086
+          metrics:
+            port: 9090
+    serviceMonitor:
+      app:
+        service:
+          identifier: influxdb
+        endpoints:
+          - port: metrics
     persistence:
       config:
         existingClaim: garmin
