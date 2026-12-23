@@ -81,7 +81,7 @@ spec:
           pricer:
             image:
               repository: registry.ajgon.casa/tools/wealthfolio-sidecar
-              tag: latest@sha256:523ccf577d7f5c811821c2d145696f77a806dfb7c5de40c5ac676bd6e78f057d
+              tag: latest@sha256:a188f487fc943800e3791b66e9fafbc23fad84f4c1d9f09f9098ee9cf1253743
             env:
               TZ: Europe/Warsaw
               WF_MCP_URL: http://127.0.0.1:8088/mcp
