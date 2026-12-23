@@ -102,9 +102,9 @@ spec:
                       value: >-
                         default-src 'self';
                         object-src 'none';
-                        script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com;
+                        script-src 'self' 'unsafe-inline';
                         style-src 'self' 'unsafe-inline';
-                        img-src 'self' data: https://www.google.com https://*.gstatic.com;
+                        img-src 'self' data:;
     persistence:
       data:
         existingClaim: subtrackr
