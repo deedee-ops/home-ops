@@ -134,7 +134,6 @@ spec:
           daemon:
             keyRotationPolicy: KeyGeneration
             keyGeneration: 2
-            keyType: aes256k
           csi:
             keyType: aes
           # No CephRBDMirror/CephFilesystemMirror exists, so there is no peer
