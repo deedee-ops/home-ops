@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: registry.ajgon.casa/tools/renovate-feeds
-              tag: latest@sha256:c64b1bd70fb771b4e7cb1d1be16da97061781594623aa97b9e713acf407a7f9b
+              tag: latest@sha256:ec108a4fc22393dcbb33292d1388d687fb0f25e9415571e7b0c1de7ef67b930e
             env:
               TZ: Europe/Warsaw
               LISTEN_ADDR: :8080
