@@ -29,6 +29,12 @@
       versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-r(?<revision>\\d+)$",
     },
     {
+      description: "pyload-ng (linuxserver): tags are `<0.5.0 beta>.dev<n>-ls<build>` (e.g. `0.5.0b3.dev102-ls269`); beta -> patch, dev -> build, ls -> revision. The first stable pyload tag won't match: update the pattern then",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/linuxserver/pyload-ng"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.0b(?<patch>\\d+)\\.dev(?<build>\\d+)-ls(?<revision>\\d+)$",
+    },
+    {
       description: "ncps: review migrations and the pin-closure bug before merging a minor/major bump",
       matchDatasources: ["docker"],
       matchPackageNames: ["/kalbasit\\/ncps/"],

@@ -19,9 +19,21 @@ spec:
         containers:
           app:
             image:
-              repository: registry.ajgon.casa/tools/pyload-ng
-              tag: latest@sha256:e0d6c5fb1282c4e44840f7278fd58af0fcbdd484c6294558b84b012fac854324
+              repository: ghcr.io/linuxserver/pyload-ng
+              tag: 0.5.0b3.dev102-ls269@sha256:a93162d1e940368e26cee820b56281dbf21fda1052c58932fdd155fc7cbe4cde
+            command:
+              - sh
+              - -c
+            args:
+              - >-
+                [ -f /config/settings/pyload.cfg ] || {
+                pyload --userdir /config --dry-run &&
+                sed -i -E "/^webui/,/^[a-z]/s/(ip host.*) = localhost/\1 = 0.0.0.0/" /config/settings/pyload.cfg;
+                };
+                exec pyload --userdir /config --storagedir /data
             env:
+              HOME: /config
+              LD_PRELOAD: /lib/libgcompat.so.0
               TZ: Europe/Warsaw
             probes:
               liveness: &probes
