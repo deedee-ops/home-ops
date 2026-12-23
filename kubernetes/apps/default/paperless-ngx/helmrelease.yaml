@@ -121,10 +121,20 @@ spec:
             probes:
               liveness: &tikaProbes
                 enabled: true
+                custom: true
                 spec:
                   tcpSocket:
                     port: 9998
               readiness: *tikaProbes
+              # slow first start (JVM / Chromium under a CPU limit); liveness takes over once it passes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 9998
+                  periodSeconds: 5
+                  failureThreshold: 60
           gotenberg:
             image:
               repository: "mirror.gcr.io/gotenberg/gotenberg"
@@ -144,10 +154,20 @@ spec:
             probes:
               liveness: &gotenProbes
                 enabled: true
+                custom: true
                 spec:
                   tcpSocket:
                     port: 3000
               readiness: *gotenProbes
+              # slow first start (JVM / Chromium under a CPU limit); liveness takes over once it passes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 3000
+                  periodSeconds: 5
+                  failureThreshold: 60
           gpt:
             image:
               repository: ghcr.io/icereed/paperless-gpt
@@ -184,7 +204,10 @@ spec:
             probes:
               liveness:
                 enabled: true
+                custom: true
                 spec:
+                  tcpSocket:
+                    port: &gptPort 8080
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 5
@@ -194,13 +217,16 @@ spec:
                 spec:
                   httpGet:
                     path: /api/version
-                    port: &gptPort 8080
+                    port: *gptPort
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 5
               startup:
                 enabled: true
+                custom: true
                 spec:
+                  tcpSocket:
+                    port: *gptPort
                   failureThreshold: 30
                   periodSeconds: 10
             securityContext: *sc
