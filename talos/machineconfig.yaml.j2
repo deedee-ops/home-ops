@@ -219,7 +219,7 @@ installer:
   image: talos.ajgon.casa/installer-secureboot/3158c22eb3c614983204dc3033adff59b8e0de7cafc71c9d7aca10f69f84e43c:v1.15.0
 provisioning:
   diskSelector:
-    match: disk.model == "WD Blue SN570 500GB"
+    match: {{ systemDisk }}
   wipe: true
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
