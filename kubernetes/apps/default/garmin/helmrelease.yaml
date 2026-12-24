@@ -16,7 +16,7 @@ spec:
           app:
             image:
               repository: registry.ajgon.casa/tools/garmin-importer
-              tag: latest@sha256:982049fe4ddc41d56d6823122784885b30fb2f31027f2bd93a102c353134726b
+              tag: latest@sha256:db417660568a0283227c6a0b39b3ea0f4d65e2aa20aacc7f9a74862b7162fcdf
               pullPolicy: IfNotPresent
             env:
               IMPORT_MODE: watch
