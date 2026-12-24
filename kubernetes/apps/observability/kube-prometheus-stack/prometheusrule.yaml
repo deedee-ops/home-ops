@@ -474,3 +474,51 @@ spec:
             severity: warning
           annotations:
             summary: The PVE status on proxmox has not been updated for 30 minutes.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: proxmox-upgrade-rules
+spec:
+  groups:
+    - name: proxmox-upgrade.rules
+      rules:
+        - alert: ProxmoxRebootRequired
+          expr: proxmox_upgrade_reboot_required == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.node }} needs a reboot into kernel {{ $labels.installed }}."
+            description: It still runs {{ $labels.running }}. Nothing reboots it automatically.
+        - alert: ProxmoxUpgradeFailed
+          expr: proxmox_upgrade_last_run_ok == 0
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: The last unattended upgrade on {{ $labels.node }} failed.
+            description: See journalctl -u proxmox-upgrade.service on {{ $labels.node }}.
+        - alert: ProxmoxUpgradeStale
+          expr: time() - proxmox_upgrade_last_success_timestamp_seconds > 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.node }} was last upgraded {{ $value | humanizeDuration }} ago."
+        - alert: ProxmoxUpgradeTimerDown
+          expr: >-
+            node_systemd_unit_state{state="active",name=~"proxmox-upgrade.timer|proxmox-upgrade-status.timer"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.name }} is not active on {{ $labels.node }}."
+        - alert: ProxmoxUpgradeStatusStale
+          expr: time() - proxmox_upgrade_status_timestamp_seconds > 1800
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The upgrade status on {{ $labels.node }} has not been updated for 30 minutes.

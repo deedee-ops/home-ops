@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the Proxmox upgrade status
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/proxmox-upgrade status
+Environment=TEXTFILE_DIR={{ proxmox_upgrade_textfile_directory }}
+StateDirectory=proxmox-upgrade
+LogLevelMax=notice
+SyslogLevel=warning

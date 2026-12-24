@@ -1,0 +1,123 @@
+#!/usr/bin/python3
+"""Unattended Proxmox package upgrades. Never reboots.
+
+proxmox-upgrade run <package>...  upgrade everything; fail if that would remove one of the packages
+proxmox-upgrade status            publish the last run and a pending reboot for the node exporter
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+STATE = "/var/lib/proxmox-upgrade/state.json"
+PIN = "/etc/kernel/proxmox-boot-pin"
+KERNEL_PACKAGE = re.compile(r"proxmox-kernel-(\d+\.\d+\.\d+-\d+-pve)(-signed)?")
+APT = [
+    "apt-get", "--yes",
+    "-o", "DPkg::Lock::Timeout=900",
+    "-o", "APT::Update::Error-Mode=any",  # an unreachable repository is an error, not a warning
+    "-o", "Dpkg::Options::=--force-confdef",
+    "-o", "Dpkg::Options::=--force-confold",
+]
+ENV = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "none", "LC_ALL": "C.UTF-8"}
+
+
+def apt(*args):
+    subprocess.run([*APT, *args], check=True, env=ENV, stdin=subprocess.DEVNULL)
+
+
+def removals(*args):
+    out = subprocess.run([*APT, "--simulate", *args], check=True, env=ENV, stdout=subprocess.PIPE, text=True).stdout
+    return [line.split()[1] for line in out.splitlines() if line.startswith("Remv ")]
+
+
+def write(path, text):
+    with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), prefix=".proxmox_upgrade.", delete=False) as tmp:
+        tmp.write(text)
+    os.chmod(tmp.name, 0o644)
+    os.replace(tmp.name, path)
+
+
+def load():
+    try:
+        with open(STATE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
+def upgrade(protected):
+    apt("update")
+    lost = sorted(set(removals("full-upgrade")) & set(protected))
+    if lost:
+        sys.exit(f"the upgrade would remove {', '.join(lost)}, not upgrading")
+    apt("full-upgrade")
+    # Old kernels would pile up; anything else apt calls unused is left for a human. The newest two stay,
+    # so there is always one to fall back to.
+    keep = {os.uname().release, boot_kernel(), *installed_kernels()[-2:]}
+    matches = [KERNEL_PACKAGE.fullmatch(package) for package in removals("autoremove")]
+    old = [match[0] for match in matches if match and match[1] not in keep]
+    if old:
+        apt("remove", *old)
+    apt("clean")
+
+
+def run(protected):
+    # Failed until proven otherwise, so a killed run is reported too.
+    state = {**load(), "ok": False}
+    write(STATE, json.dumps(state))
+    upgrade(protected)
+    write(STATE, json.dumps({"ok": True, "last_success": int(time.time())}))
+
+
+def version_key(release):
+    return [int(n) for n in re.findall(r"\d+", release)]
+
+
+def installed_kernels():
+    releases = [path.removeprefix("/boot/vmlinuz-") for path in glob.glob("/boot/vmlinuz-*-pve")]
+    return sorted(releases, key=version_key)
+
+
+def boot_kernel():
+    """The kernel the next boot picks: the pinned one, else the newest."""
+    try:
+        with open(PIN, encoding="utf-8") as fh:
+            pinned = fh.read().strip()
+        if pinned:
+            return pinned
+    except FileNotFoundError:
+        pass
+    return (installed_kernels() or [os.uname().release])[-1]
+
+
+def status():
+    state = load()
+    running, installed = os.uname().release, boot_kernel()
+    lines = []
+
+    def add(name, text, value, lbl=""):
+        lines.append(f"# HELP {name} {text}\n# TYPE {name} gauge\n{name}{lbl} {value}\n")
+
+    if "ok" in state:
+        add("proxmox_upgrade_last_run_ok", "1 if the last upgrade run ended OK (0 while running).", int(state["ok"]))
+    if "last_success" in state:
+        add("proxmox_upgrade_last_success_timestamp_seconds", "When the last successful upgrade run ended.",
+            state["last_success"])
+    add("proxmox_upgrade_reboot_required", "1 if the next boot starts another kernel than the running one.",
+        int(running != installed), f'{{running="{running}",installed="{installed}"}}')
+    add("proxmox_upgrade_status_timestamp_seconds", "When the upgrade status was last read.", int(time.time()))
+    write(os.path.join(os.environ["TEXTFILE_DIR"], "proxmox_upgrade.prom"), "".join(lines))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "run":
+        run(sys.argv[2:])
+    elif sys.argv[1:] == ["status"]:
+        status()
+    else:
+        sys.exit(__doc__)

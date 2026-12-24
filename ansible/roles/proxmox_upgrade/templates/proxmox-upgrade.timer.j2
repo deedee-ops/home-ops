@@ -1,0 +1,10 @@
+# Managed by Ansible.
+[Unit]
+Description=Upgrade the Proxmox packages weekly
+
+[Timer]
+OnCalendar={{ proxmox_upgrade_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -177,6 +177,8 @@
     - role: pbs_datastore
     - role: proxmox_notifications
     - role: node_exporter
+    # after node_exporter: publishes into its textfile directory
+    - role: proxmox_upgrade
 
 - name: Set up ssh access to Proxmox VE
   hosts: proxmox_ve
@@ -206,3 +208,5 @@
       tags:
         - pve_vm
     - role: node_exporter
+    # after node_exporter: publishes into its textfile directory
+    - role: proxmox_upgrade

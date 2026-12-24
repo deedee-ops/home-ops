@@ -444,6 +444,31 @@ with the server, sender, mode and recipients only and then updated with the rest
 | `proxmox_notifications_mailto` | `[]` | Recipients |
 | `proxmox_notifications_severities` | warning, error | Severities the default matcher sends |
 
+### proxmox_upgrade
+
+Upgrades the packages unattended once a week (`proxmox-upgrade.timer`): PBS on Tuesday, PVE
+on Thursday, so a bad update shows up on PBS first. It runs `apt-get update` and
+`full-upgrade`, keeps locally changed config files, and removes old kernels (the two newest,
+the running and the pinned one stay). The apt suites name the Debian release, so a major
+upgrade (PVE 10, PBS 5) never happens on its own. A run that would remove the product's own
+packages fails before it changes anything.
+
+**It never reboots.** When the next boot would start another kernel than the running one
+(newest installed, or the one pinned with `proxmox-boot-tool kernel pin`), Prometheus alerts
+and the reboot is done by hand. A second timer publishes this and the last run's result every
+5 minutes to the node exporter's textfile directory (`proxmox_upgrade_*`); the alerts are
+`proxmox-upgrade-rules` in kube-prometheus-stack.
+
+`systemctl start proxmox-upgrade.service` upgrades now, `journalctl -u proxmox-upgrade.service`
+shows what a run did, `systemctl disable --now proxmox-upgrade.timer` stops the upgrades until the
+next playbook run.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `proxmox_product` | — | Selects the packages that must stay, in `vars/main.yaml` |
+| `proxmox_upgrade_calendar` | `Tue 10:00 Europe/Warsaw` | `OnCalendar` of the upgrade; keep clear of the backup jobs |
+| `proxmox_upgrade_textfile_directory` | `/run/prometheus-node-exporter` | Same as `node_exporter_textfile_directory` |
+
 ### pve_pbs
 
 PVE backups to PBS. Runs in the PVE play and does the PBS half through `delegate_to:

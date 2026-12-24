@@ -1,0 +1,5 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# keep away from the backup (21:00) and PBS prune/GC/verify (00:00) windows
+proxmox_upgrade_calendar: "Tue 10:00 Europe/Warsaw"
+proxmox_upgrade_textfile_directory: /run/prometheus-node-exporter

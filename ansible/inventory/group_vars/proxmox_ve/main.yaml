@@ -26,5 +26,8 @@ pve_pbs_nobackup_pools:
   - throwaway
 
 node_exporter_systemd_unit_include: >-
-  (pve-cluster|pvedaemon|pveproxy|pvestatd|pvescheduler|qmeventd|pve-firewall|pve-guests|pve-daily-update|pve-status)[.](service|timer)
+  (pve-cluster|pvedaemon|pveproxy|pvestatd|pvescheduler|qmeventd|pve-firewall|pve-guests|pve-daily-update|pve-status|proxmox-upgrade.*)[.](service|timer)
 node_exporter_pve_status: true
+
+# two days after PBS (role default), so a bad update shows up there first
+proxmox_upgrade_calendar: "Thu 10:00 Europe/Warsaw"

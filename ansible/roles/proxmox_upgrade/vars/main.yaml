@@ -1,0 +1,9 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# Packages an upgrade must never remove: the run fails instead
+proxmox_upgrade_products:
+  pbs:
+    - proxmox-backup-server
+  pve:
+    - proxmox-ve
+    - pve-manager
