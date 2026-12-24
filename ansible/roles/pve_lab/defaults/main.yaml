@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# VLAN-aware bridge without a physical port: every VLAN tag on it is an isolated network of its own
+pve_lab_bridge: lab
+pve_lab_bridge_vids: 2-4094
+pve_lab_bridge_mtu: 9000
+# PVE user of the API token (no password); the token itself is made by hand, PVE shows its secret once
+pve_lab_user: agent@pve
+# Pool the user manages VMs in (pve_pbs creates it); guests outside it stay out of reach
+pve_lab_pool: throwaway
+# Storage of the lab VMs' disks
+pve_lab_storage: local-lvm
+# Directory storage for the lab's own ISOs and disk images, and the role that lets the user upload to it
+pve_lab_images_storage: lab-iso
+pve_lab_images_dir: /var/lib/lab-iso
+pve_lab_images_role: LabImages

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+# No physical port: lab VMs only reach each other and the router VM on this bridge.
+auto {{ pve_lab_bridge }}
+iface {{ pve_lab_bridge }} inet manual
+	bridge-ports none
+	bridge-stp off
+	bridge-fd 0
+	bridge-vlan-aware yes
+	bridge-vids {{ pve_lab_bridge_vids }}
+	mtu {{ pve_lab_bridge_mtu }}

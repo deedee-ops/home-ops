@@ -203,7 +203,11 @@
     - role: proxmox_notifications
     # after ca_trust: the PBS certificate is verified against the system store
     - role: pve_pbs
-    # after pve_pbs: VMs go into its pools
+    # after pve_pbs: the lab user gets one of its pools
+    - role: pve_lab
+      tags:
+        - pve_lab
+    # after pve_pbs and pve_lab: VMs go into their pools and onto their bridges
     - role: pve_vm
       tags:
         - pve_vm

@@ -7,8 +7,8 @@ pve_vm_iso_storage: local
 pve_vm_iso_dir: /var/lib/vz/template/iso
 # Storage of the VM disks (system disk and EFI vars)
 pve_vm_storage: local-lvm
-# One entry per VM: vmid, name, pool, disk (GiB), networks ({bridge, mac}), optional iso (file name of an entry
-# of pve_vm_isos) and description, plus any key of pve_vm_defaults to override it
+# One entry per VM: vmid, name, pool, disk (GiB), networks ({bridge, mac}, optional mtu, 1 = the bridge's), optional
+# iso (file name of an entry of pve_vm_isos) and description, plus any key of pve_vm_defaults to override it
 pve_vm_list: []
 pve_vm_defaults:
   cores: 2

@@ -1,0 +1,142 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Read the pools
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /pools
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_lab_pools
+
+- name: Assert the pool exists
+  ansible.builtin.assert:
+    that:
+      - pve_lab_pool in pve_lab_pools.stdout | from_json | map(attribute='poolid')
+    fail_msg: "Missing pool {{ pve_lab_pool }} (pve_pbs creates it)"
+    quiet: true
+
+- name: Read the roles
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/roles
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_lab_roles
+
+- name: Compare the role {{ pve_lab_images_role }}
+  ansible.builtin.set_fact:
+    pve_lab_role_found: >-
+      {{ pve_lab_roles.stdout | from_json | selectattr('roleid', 'eq', pve_lab_images_role) | first | default({}) }}
+    # Datastore.Allocate is for deleting images; changing the storage itself takes it on /storage, not granted
+    pve_lab_role_privs: Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit
+
+- name: Create the role {{ pve_lab_images_role }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /access/roles
+      - --roleid
+      - "{{ pve_lab_images_role }}"
+      - --privs
+      - "{{ pve_lab_role_privs }}"
+  changed_when: true
+  when: pve_lab_role_found == {}
+
+- name: Update the role {{ pve_lab_images_role }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/access/roles/{{ pve_lab_images_role }}"
+      - --privs
+      - "{{ pve_lab_role_privs }}"
+  changed_when: true
+  when:
+    - pve_lab_role_found != {}
+    - pve_lab_role_found.privs | default('') | split(',') | sort | join(',') != pve_lab_role_privs
+
+- name: Read the users
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/users
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_lab_users
+
+- name: Create the user {{ pve_lab_user }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /access/users
+      - --userid
+      - "{{ pve_lab_user }}"
+      - --comment
+      - Lab VMs (token only), managed by Ansible
+  changed_when: true
+  when: pve_lab_user not in pve_lab_users.stdout | from_json | map(attribute='userid')
+
+- name: Read the ACLs
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /access/acl
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_lab_acls
+
+# The user's whole access. Grants it has beyond these are not removed, but fail the run below.
+- name: Compare the ACLs of {{ pve_lab_user }}
+  ansible.builtin.set_fact:
+    pve_lab_acl_wanted:
+      - "/pool/{{ pve_lab_pool }} PVEPoolUser"
+      - "/pool/{{ pve_lab_pool }} PVEVMAdmin"
+      - "/sdn/zones/localnetwork/{{ pve_lab_bridge }} PVESDNUser"
+      - "/storage/{{ pve_lab_images_storage }} {{ pve_lab_images_role }}"
+      - "/storage/{{ pve_lab_storage }} PVEDatastoreUser"
+    pve_lab_acl_found: >-
+      {%- set found = [] -%}
+      {%- for acl in pve_lab_acls.stdout | from_json if acl.type == 'user' and acl.ugid == pve_lab_user -%}
+      {%-   set _ = found.append(acl.path ~ ' ' ~ acl.roleid) -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Assert the user has no other access
+  ansible.builtin.assert:
+    that:
+      - pve_lab_acl_found | difference(pve_lab_acl_wanted) == []
+    fail_msg: >-
+      {{ pve_lab_user }} has permissions this role does not grant, remove them by hand:
+      {{ pve_lab_acl_found | difference(pve_lab_acl_wanted) | join('; ') }}
+    quiet: true
+
+- name: Grant the permissions
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - /access/acl
+      - --path
+      - "{{ item | split(' ') | first }}"
+      - --roles
+      - "{{ item | split(' ') | last }}"
+      - --users
+      - "{{ pve_lab_user }}"
+  changed_when: true
+  loop: "{{ pve_lab_acl_wanted | difference(pve_lab_acl_found) }}"

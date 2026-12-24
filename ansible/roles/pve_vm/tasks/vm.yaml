@@ -36,7 +36,8 @@
       {%-   set _ = wanted.update({'description': pve_vm.description | trim}) -%}
       {%- endif -%}
       {%- for net in pve_vm.networks -%}
-      {%-   set _ = wanted.update({'net' ~ loop.index0: 'virtio=' ~ net.mac | upper ~ ',bridge=' ~ net.bridge}) -%}
+      {%-   set _ = wanted.update({'net' ~ loop.index0: 'virtio=' ~ net.mac | upper ~ ',bridge=' ~ net.bridge
+                                 ~ ((',mtu=' ~ net.mtu) if net.mtu is defined else '')}) -%}
       {%- endfor -%}
       {%- for dev in pve_vm.usb -%}
       {%-   set opts = ['host=' ~ dev.host] + (['usb3=1'] if dev.usb3 | default(false) else []) -%}

@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# A storage of its own, so the user can't replace the ISOs in `local`
+- name: Read the storages
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - get
+      - /storage
+      - --output-format
+      - json
+  changed_when: false
+  check_mode: false
+  register: pve_lab_storages
+
+- name: Compare the storage {{ pve_lab_images_storage }}
+  ansible.builtin.set_fact:
+    pve_lab_images_found: >-
+      {{ pve_lab_storages.stdout | from_json | selectattr('storage', 'eq', pve_lab_images_storage) | first
+         | default({}) }}
+    # import: disk images a VM disk can be created from
+    pve_lab_images_content: import,iso
+
+- name: Assert the path of the storage {{ pve_lab_images_storage }}
+  ansible.builtin.assert:
+    that:
+      - pve_lab_images_found == {} or pve_lab_images_found.path | default('') == pve_lab_images_dir
+    fail_msg: >-
+      Storage {{ pve_lab_images_storage }} exists with path {{ pve_lab_images_found.path | default('none') }}, not
+      {{ pve_lab_images_dir }} (PVE cannot change it)
+    quiet: true
+
+- name: Create the storage {{ pve_lab_images_storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /storage
+      - --storage
+      - "{{ pve_lab_images_storage }}"
+      - --type
+      - dir
+      - --path
+      - "{{ pve_lab_images_dir }}"
+      - --content
+      - "{{ pve_lab_images_content }}"
+  changed_when: true
+  when: pve_lab_images_found == {}
+
+- name: Update the storage {{ pve_lab_images_storage }}
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/storage/{{ pve_lab_images_storage }}"
+      - --content
+      - "{{ pve_lab_images_content }}"
+  changed_when: true
+  when:
+    - pve_lab_images_found != {}
+    - pve_lab_images_found.content | split(',') | sort | join(',') != pve_lab_images_content
