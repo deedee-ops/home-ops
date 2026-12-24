@@ -54,7 +54,7 @@ services:
       traefik.http.routers.garage-metrics.tls.certresolver: openbao-ecdsa
       traefik.http.routers.garage-metrics.tls.domains[0].main: 'garage.${ROOT_DOMAIN}'
   garage-ui:
-    image: localhost:5010/mirror.gcr.io/noooste/garage-ui:v0.15.0@sha256:da606f64b19dd298f89dc72b6e1018f82d7165f1744c86d9a5c75ba54c971634
+    image: localhost:5010/mirror.gcr.io/noooste/garage-ui:v0.15.1@sha256:83ad2c70ecd62a70e475496accce2899e2fd0dca6ab5ff9460024f64a1dcdabd
     container_name: garage-ui
     user: "1000:1000"
     restart: unless-stopped
