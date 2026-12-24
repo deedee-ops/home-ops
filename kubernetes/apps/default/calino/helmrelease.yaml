@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: ghcr.io/ivan-malinovski/calino
-              tag: 0.45.0@sha256:e27ccf233ded5ffe3bdb14945d99334612252f2014f686806aefde69ad86e27c
+              tag: 0.46.0@sha256:a14d1b64674e47a35271f361f980a4dc43f8a8dfae84ac691474e594f4acab3c
             env:
               VITE_SITE_URL: *url
               TZ: Europe/Warsaw
