@@ -254,7 +254,9 @@ internet: section 5.
   `tag:router`. State `/mnt/fast/docker/tailscale` IS in borg -> restored NAS keeps its identity, no new key needed.
 - NAS host routes: `ip route replace 192.168.42.{20,30,31,35,53,69}/32 via 192.168.2.1` (2026-12-13; `.36` frps
   and `.37` gaming left out on purpose). Since 2026-12-15 a Post Init script from Forgejo `deedee/scripts`
-  (`truenas/routes`, IPs in `ROUTE_IPS` of `/mnt/fast/backups/secrets/truenas-routes.env`); until the user
+  (`truenas/routes`, env `/mnt/fast/backups/secrets/truenas-routes.env`: LB IPs in `BGP_ROUTE_IPS`; PVE `.18` and
+  PBS `.19` in `DIRECT_ROUTE_IPS`, via the gateway only for tailnet traffic, never put them in the BGP list: PBS
+  loses its S3 datastore on the NAS, 2026-12-24); until the user
   switches the Post Init command, still the old one-liner in the TrueNAS config.
   Required, see gotcha in section 7. Without them the subnet router cannot reach any LB IP.
 - mandark (DO VPS, ansible `site.yaml`): tailscale role (`tag:edge`, accept-routes, no DNS, peer relay UDP 40000, ssh
@@ -718,7 +720,7 @@ T3, T8 done 2026-12-14, T12, T22 2026-12-15. Small, both-scenario items first; t
   Via the same-VLAN gateway hairpins and UniFi drops it. Static node next hops are safe for `Cluster` services
   (envoy-internal/external `.30`/`.31`, frps `.36`, gaming `.37`, mitmproxy `.69`) and kube-api `.20` (`Local`, but
   apiserver on every node); not for `Local` jellyfin `.35` and blocky `.53` (2026-12-13). The NAS boot routes
-  (1.4, `ROUTE_IPS`) cover the LB IPs the NAS must reach: add new ones there when needed.
+  (1.4, `BGP_ROUTE_IPS`) cover the LB IPs the NAS must reach: add new ones there when needed.
 
 ## 8. Decisions log
 
