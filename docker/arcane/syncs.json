@@ -1,5 +1,20 @@
 [
   {
+    "syncName": "alloy",
+    "gitRepo": "deedee-ops",
+    "branch": "master",
+    "dockerComposePath": "docker/alloy/compose.yaml",
+    "projectName": "alloy",
+    "autoSync": true,
+    "syncInterval": 5,
+    "syncDirectory": true,
+    "redeployPolicy": "running",
+    "preDeployScriptPath": "predeploy.sh",
+    "preDeployExtraMounts": "/mnt/fast/docker/arcane/secrets/bao-approle:/run/bao-approle:ro\n/mnt/fast/docker/arcane/projects/arcane/hooks:/hooks:ro",
+    "preDeployNetworkMode": "internal",
+    "preDeployTimeoutSec": 120
+  },
+  {
     "syncName": "arcane",
     "gitRepo": "deedee-ops",
     "branch": "master",

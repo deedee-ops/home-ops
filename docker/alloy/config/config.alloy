@@ -1,0 +1,66 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+discovery.docker "nas" {
+  host             = "tcp://alloy-socket-proxy:2375"
+  refresh_interval = "15s"
+}
+
+// applied by loki.source.docker, forwards nothing itself
+loki.relabel "nas" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "nas" {
+  host          = "tcp://alloy-socket-proxy:2375"
+  targets       = discovery.docker.nas.targets
+  labels        = { job = "docker", node = "nas" }
+  relabel_rules = loki.relabel.nas.rules
+  forward_to    = [loki.process.nas.receiver]
+}
+
+loki.process "nas" {
+  // Loki rejects samples older than 168h (reject_old_samples_max_age)
+  stage.drop {
+    older_than          = "167h"
+    drop_counter_reason = "too_old"
+  }
+
+  // garage logs every S3 request, traefik's access log has the ones proxied by it ("via") already;
+  // errors and direct requests stay
+  stage.match {
+    selector = "{container=\"garage\"}"
+
+    stage.drop {
+      expression          = "INFO.*garage_api_common::generic_server[^ ]* [^ ]+ \\(via [^)]*\\) "
+      drop_counter_reason = "garage_proxied_request"
+    }
+  }
+
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "https://loki-push." + sys.env("ROOT_DOMAIN") + "/loki/api/v1/push"
+
+    // retry forever: the cluster may be down for longer than the default 10 retries
+    max_backoff_retries = 0
+  }
+}
