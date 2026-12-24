@@ -63,7 +63,7 @@ spec:
           k8s-extension:
             image:
               repository: ghcr.io/lukasdietrich/glance-k8s/glance-k8s
-              tag: v0.6.0@sha256:43050e51866379a13bbce5586440295a09a6691aec7f0f934f7273c4ae3f61a1
+              tag: v0.7.0@sha256:7855b332fc18996b30c6aab9a9584a5b39538cad9ada5bccf6ef8c2cc628adbd
             env:
               TZ: Europe/Warsaw
             securityContext: *sc
