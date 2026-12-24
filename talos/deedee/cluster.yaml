@@ -3,6 +3,7 @@
 name: deedee
 etcdSubnet: 192.168.42.0/26
 nodeSubnet: 192.168.42.0/24
+systemDisk: disk.model == "WD Blue SN570 500GB"
 # Talos service + kernel logs: kube-system/alloy-talos fixed ClusterIP (Talos cannot resolve cluster DNS)
 logEndpoint: tcp://172.31.0.60:6050
 # self-hosted discovery service (docker/talos-discovery on the NAS, next to talos-factory), works without Internet

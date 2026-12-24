@@ -3,6 +3,8 @@
 name: leelee
 etcdSubnet: 10.69.42.0/26
 nodeSubnet: 10.69.42.0/24
+# Proxmox VE VMs: the system disk is the only virtio one
+systemDisk: disk.transport == "virtio"
 # no alloy on leelee: Talos logs stay on the nodes
 registryMirrors:
   # sim registry on the claude box, serves the Talos installer image only
