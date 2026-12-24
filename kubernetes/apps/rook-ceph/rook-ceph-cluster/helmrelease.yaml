@@ -73,17 +73,6 @@ spec:
         ssl: false
         prometheusEndpoint: http://prometheus-operated.observability.svc.cluster.local:9090
       dataDirHostPath: /var/mnt/rook-ceph
-      healthCheck:
-        # @todo: delete once HEALTH_OK with these unmuted
-        muteHealthWarning:
-          AUTH_INSECURE_CLIENT_KEY_TYPE:
-            policy: unmute
-          AUTH_INSECURE_KEYS_ALLOWED:
-            policy: unmute
-          AUTH_INSECURE_KEYS_CREATABLE:
-            policy: unmute
-          AUTH_EMERGENCY_CIPHERS_SET:
-            policy: unmute
       mgr:
         modules:
           - name: insights
