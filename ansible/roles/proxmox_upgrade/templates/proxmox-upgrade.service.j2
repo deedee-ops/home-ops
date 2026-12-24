@@ -1,0 +1,13 @@
+# Managed by Ansible.
+[Unit]
+Description=Upgrade the Proxmox packages (never reboots)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/proxmox-upgrade run {{ proxmox_upgrade_products[proxmox_product] | join(' ') }}
+ExecStopPost=-/usr/local/sbin/proxmox-upgrade status
+Environment=TEXTFILE_DIR={{ proxmox_upgrade_textfile_directory }}
+StateDirectory=proxmox-upgrade
+Nice=10

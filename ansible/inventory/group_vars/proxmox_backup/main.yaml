@@ -23,5 +23,5 @@ pbs_datastore_list:
   - name: persistent
   - name: ephemeral
 
-node_exporter_systemd_unit_include: "(proxmox-backup.*|pbs-status)[.](service|timer)"
+node_exporter_systemd_unit_include: "(proxmox-backup.*|pbs-status|proxmox-upgrade.*)[.](service|timer)"
 node_exporter_pbs_status: true

@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the product is known
+  ansible.builtin.assert:
+    that:
+      - proxmox_product is defined
+      - proxmox_product in proxmox_upgrade_products
+    fail_msg: "unknown proxmox_product {{ proxmox_product | default('(unset)') }}, see proxmox_upgrade_products"
+    quiet: true
+
+- name: Install the upgrade script
+  ansible.builtin.copy:
+    src: proxmox-upgrade
+    dest: /usr/local/sbin/proxmox-upgrade
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the upgrade units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - proxmox-upgrade.service
+    - proxmox-upgrade.timer
+    - proxmox-upgrade-status.service
+    - proxmox-upgrade-status.timer
+  register: proxmox_upgrade_units
+
+# a running timer keeps its old schedule until it is restarted
+- name: Enable and start the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: "{{ 'restarted' if proxmox_upgrade_units is changed else 'started' }}"
+    daemon_reload: true
+  loop:
+    - proxmox-upgrade.timer
+    - proxmox-upgrade-status.timer
+  when: not ansible_check_mode
+
+- name: Publish the upgrade status now
+  ansible.builtin.systemd_service:
+    name: proxmox-upgrade-status.service
+    state: started
+  when: not ansible_check_mode
