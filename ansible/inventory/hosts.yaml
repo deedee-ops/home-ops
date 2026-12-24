@@ -105,6 +105,10 @@ proxmox:
               networks:
                 - bridge: vmbr3
                   mac: "02:00:c0:a8:03:14"
+                # router of the lab networks (pve_lab), untagged = all VLANs
+                - bridge: lab
+                  mac: "02:00:0a:00:00:01"
+                  mtu: 1
               usb:
                 # MT7922 Bluetooth (the Wi-Fi half is PCIe 5a:00.0, still on the host)
                 - host: "0e8d:c616"

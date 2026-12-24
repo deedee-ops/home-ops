@@ -509,6 +509,39 @@ fingerprint to compare with `encryption-key` in `/etc/pve/storage.cfg`.
 | `pve_pbs_nobackup_pools` | `[]` | Pools created without a job, for throwaway guests |
 | `pve_pbs_job_defaults` | 21:00, snapshot, keep-all | `schedule`, `mode`, `prune_backups`, `notes_template` |
 
+### pve_lab
+
+Isolated networks and an API user for short-lived test VMs, so tests need neither root on PVE nor
+VLANs on the home network. Runs after `pve_pbs`, which creates the pool.
+
+- **Bridge** `lab`: VLAN-aware, without a physical port, in `/etc/network/interfaces.d/lab`
+  (`proxmox_network` owns the main file). Every VLAN tag on it is a separate network, so a test may even
+  reuse the addresses of the real ones. The only way out is a VM that has a second NIC elsewhere: the
+  `claude` VM is the lab's router (`pve_vm_list`, NIC without a tag = all VLANs).
+- **Storage** `lab-iso`: a directory for the lab's ISOs and disk images, apart from the ISOs in `local`.
+- **User** `agent@pve`, no password. It manages the VMs of the pool `throwaway`, and may use `local-lvm`,
+  `lab-iso` and the `lab` bridge, nothing else: other guests and the `vmbr*` bridges are out of reach.
+  A permission beyond these fails the run.
+
+The API token is made by hand, once. PVE shows the secret only then; hand it over as
+`agent@pve!lab=<secret>`:
+
+```sh
+pveum user token add agent@pve lab --privsep 0
+```
+
+`--privsep 0` gives the token the permissions of its user. Later runs leave the token alone. The user is
+shared by all agents: a token per agent can be revoked on its own, but each one manages every VM in the pool.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `pve_lab_bridge` / `_bridge_vids` / `_bridge_mtu` | `lab` / `2-4094` / `9000` | The bridge |
+| `pve_lab_user` | `agent@pve` | User of the API token |
+| `pve_lab_pool` | `throwaway` | Pool whose VMs it manages |
+| `pve_lab_storage` | `local-lvm` | Storage of the VM disks |
+| `pve_lab_images_storage` / `_images_dir` | `lab-iso` / `/var/lib/lab-iso` | Storage of ISOs and disk images |
+| `pve_lab_images_role` | `LabImages` | PVE role that allows uploads to it |
+
 ### pve_vm
 
 VMs on PVE, declared per host in `pve_vm_list`. Runs after `pve_pbs`, whose pools it needs: a
@@ -534,7 +567,7 @@ Drop `iso` from a VM once it's installed: the next run empties its CD drive.
 | `pve_vm_isos` | `[]` | `{url, checksum}` of installer images |
 | `pve_vm_iso_storage` / `pve_vm_iso_dir` | `local` / `/var/lib/vz/template/iso` | Where ISOs go |
 | `pve_vm_storage` | `local-lvm` | Storage of VM disks |
-| `pve_vm_list` | `[]` | `{vmid, name, pool, disk (GiB), networks: [{bridge, mac}], iso, description}` plus overrides of `pve_vm_defaults` |
+| `pve_vm_list` | `[]` | `{vmid, name, pool, disk (GiB), networks: [{bridge, mac, mtu}], iso, description}` plus overrides of `pve_vm_defaults` |
 | `pve_vm_defaults` | 2 cores, 2048 MiB, `host`, `l26`, onboot, agent, start | `cores`, `memory`, `balloon`, `cpu`, `ostype`, `onboot`, `agent`, `start` |
 
 ### pbs_s3

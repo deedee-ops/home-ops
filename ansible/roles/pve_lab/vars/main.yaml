@@ -1,0 +1,10 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+pve_lab_link_command:
+  - ip
+  - -details
+  - -json
+  - link
+  - show
+  - dev
+  - "{{ pve_lab_bridge }}"

@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the lab settings are valid
+  ansible.builtin.assert:
+    that:
+      - pve_lab_bridge is match('^(?!vmbr)[a-z][a-z0-9]{0,9}$')
+      - pve_lab_user is match('^[^@]+@pve$')
+      - pve_lab_pool | length > 0
+      - pve_lab_images_dir is match('^/.+')
+    fail_msg: >-
+      pve_lab_bridge is up to 10 characters and not vmbr* (those belong to proxmox_network), pve_lab_user is in
+      the pve realm, pve_lab_pool and an absolute pve_lab_images_dir are required
+    quiet: true
+
+- name: Create the lab bridge
+  ansible.builtin.import_tasks: network.yaml
+
+- name: Create the image storage
+  ansible.builtin.import_tasks: storage.yaml
+
+- name: Create the user and its permissions
+  ansible.builtin.import_tasks: access.yaml

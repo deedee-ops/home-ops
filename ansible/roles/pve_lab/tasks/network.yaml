@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+# interfaces.d is sourced by /etc/network/interfaces, which proxmox_network owns
+- name: Write the bridge configuration
+  ansible.builtin.template:
+    src: lab.j2
+    dest: /etc/network/interfaces.d/lab
+    owner: root
+    group: root
+    mode: "0644"
+  register: pve_lab_config
+
+- name: Read the lab bridge
+  ansible.builtin.command:
+    argv: "{{ pve_lab_link_command }}"
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: pve_lab_link_before
+
+# Not a handler: a reload that failed has to be retried on the next run, with the file unchanged.
+# ifreload only touches interfaces whose configuration changed.
+- name: Reload the network configuration
+  ansible.builtin.command: ifreload -a
+  changed_when: true
+  when: pve_lab_config is changed or pve_lab_link_before.rc != 0
+
+- name: Read the lab bridge after the reload
+  ansible.builtin.command:
+    argv: "{{ pve_lab_link_command }}"
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  register: pve_lab_link
+
+- name: Assert the lab bridge is up and VLAN-aware
+  ansible.builtin.assert:
+    that:
+      - pve_lab_link.rc == 0
+      - (pve_lab_link.stdout | from_json)[0].linkinfo.info_data.vlan_filtering == 1
+      - (pve_lab_link.stdout | from_json)[0].mtu == pve_lab_bridge_mtu | int
+      - "'UP' in (pve_lab_link.stdout | from_json)[0].flags"
+    fail_msg: >-
+      Bridge {{ pve_lab_bridge }} is missing or misconfigured:
+      {{ pve_lab_link.stdout or pve_lab_link.stderr }}
+    quiet: true
+  when: not ansible_check_mode
