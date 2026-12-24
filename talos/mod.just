@@ -34,8 +34,18 @@ reboot-node node:
         '.items[] | select(.metadata.name == $n or any(.status.addresses[]; .address == $n)) | .metadata.name')"
     boot="$(kubectl get node "$name" -o jsonpath='{.status.nodeInfo.bootID}')"
     if [[ "$(kubectl get node "$name" -o jsonpath='{.spec.unschedulable}')" != "true" ]]; then
+        # an API blip must not leave the node cordoned: retry until it works (Ctrl-C gives up)
+        uncordon() {
+            local rc=$?
+            trap - EXIT
+            until kubectl uncordon "$name"; do
+                just log warn "Uncordon failed, retrying" node "$name"
+                sleep 5
+            done
+            exit "$rc"
+        }
         kubectl cordon "$name"
-        trap 'kubectl uncordon "$name"' EXIT
+        trap uncordon EXIT
     fi
     talosctl -n "{{ node }}" reboot -m powercycle
     # Ready alone can still be the status from before the reboot
