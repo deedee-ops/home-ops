@@ -21,36 +21,27 @@ machine:
   token: '{{ ENV[".machine.token"] }}'
 
 cluster:
-  ca:
-    crt: '{{ ENV[".cluster.ca.crt"] }}'
-    # {% if ENV.IS_CONTROLPLANE %}
-    key: '{{ ENV[".cluster.ca.key"] }}'
-    # {% endif %}
-
-  clusterName: '{{ name }}'
-  controlPlane:
-    endpoint: 'https://{{ name }}.internal:6443'
   token: '{{ ENV[".cluster.token"] }}'
-
-  # {% if ENV.IS_CONTROLPLANE %}
-  aggregatorCA:
-    crt: '{{ ENV[".cluster.aggregatorCA.crt"] }}'
-    key: '{{ ENV[".cluster.aggregatorCA.key"] }}'
-  etcd:
-    advertisedSubnets:
-      - '{{ etcdSubnet }}'
-    ca:
-      crt: '{{ ENV[".cluster.etcd.ca.crt"] }}'
-      key: '{{ ENV[".cluster.etcd.ca.key"] }}'
-    extraArgs:
-      listen-metrics-urls: http://0.0.0.0:2381
-
-      # do not wake up CPU so often
-      heartbeat-interval: "500"
-      election-timeout: "5000"
-  serviceAccount:
-    key: '{{ ENV[".cluster.serviceAccount.key"] }}'
-    # {% endif %}
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+# OpenBao holds certificates and keys base64-encoded (the v1alpha1 format); !!binary decodes them to the PEM
+# the KubeAPIServerCA/KubeAggregatorCA/KubeServiceAccount/EtcdCA documents take
+apiVersion: v1alpha1
+kind: KubeClusterConfig
+clusterName: '{{ name }}'
+endpoint: 'https://{{ name }}.internal:6443'
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: KubeAPIServerCAConfig
+# {% if ENV.IS_CONTROLPLANE %}
+issuingCA:
+  cert: !!binary '{{ ENV[".cluster.ca.crt"] }}'
+  key: !!binary '{{ ENV[".cluster.ca.key"] }}'
+# {% else %}
+acceptedCAs:
+  - !!binary '{{ ENV[".cluster.ca.crt"] }}'
+# {% endif %}
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
@@ -364,6 +355,39 @@ device: /dev/watchdog0
 timeout: 5m
 
 # {% if ENV.IS_CONTROLPLANE %}
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: KubeAggregatorCAConfig
+issuingCA:
+  cert: !!binary '{{ ENV[".cluster.aggregatorCA.crt"] }}'
+  key: !!binary '{{ ENV[".cluster.aggregatorCA.key"] }}'
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: KubeServiceAccountConfig
+issuer:
+  privateKey: !!binary '{{ ENV[".cluster.serviceAccount.key"] }}'
+  issuerURL: 'https://{{ name }}.internal:6443'
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: EtcdCAConfig
+issuingCA:
+  cert: !!binary '{{ ENV[".cluster.etcd.ca.crt"] }}'
+  key: !!binary '{{ ENV[".cluster.etcd.ca.key"] }}'
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: EtcdMemberConfig
+advertisedSubnets:
+  - '{{ etcdSubnet }}'
+extraArgs:
+  listen-metrics-urls: http://0.0.0.0:2381
+
+  # do not wake up CPU so often
+  heartbeat-interval: "500"
+  election-timeout: "5000"
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
 apiVersion: v1alpha1
