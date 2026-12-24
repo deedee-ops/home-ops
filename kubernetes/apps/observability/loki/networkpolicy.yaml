@@ -24,6 +24,9 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: prometheus
             io.kubernetes.pod.namespace: observability
+        - matchLabels:
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+            io.kubernetes.pod.namespace: network
       toPorts:
         - ports:
             - port: "3100"

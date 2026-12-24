@@ -1,0 +1,77 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
+services:
+  # ships logs of all NAS containers to Loki in the cluster; nothing here depends on it
+  alloy:
+    depends_on:
+      - alloy-socket-proxy
+    image: localhost:5010/mirror.gcr.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    container_name: alloy
+    user: 473:473
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      ROOT_DOMAIN: "${ROOT_DOMAIN}"
+    command:
+      - run
+      - --disable-reporting
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      # read positions
+      - data:/var/lib/alloy/data
+    tmpfs:
+      - /tmp:mode=1777
+    networks:
+      - default
+      - socket
+    mem_limit: 512M
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+  alloy-socket-proxy:
+    # loki.source.docker needs container inspect (env vars included), so this proxy stays off
+    # docker-socket-proxy and on a network of its own
+    command:
+      - "-loglevel=info"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=alloy"
+      - "-allowHEAD=/_ping"
+      - "-allowGET=(/v1\\.[0-9]+)?/(_ping|containers/json|containers/[a-zA-Z0-9][a-zA-Z0-9_.-]*/(json|logs)|networks)"
+    image: localhost:5010/ghcr.io/wollomatic/socket-proxy:1.14.0@sha256:b9e5b7e320287ea329229c9cbe9c2f78492befe408c4510c6c76cd897696fa88
+    container_name: alloy-socket-proxy
+    restart: unless-stopped
+    user: 1000:1000
+    group_add:
+      - "999"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket
+    mem_limit: 64M
+    # security
+    cap_drop:
+      - all
+    security_opt:
+      - no-new-privileges
+    read_only: true
+
+configs:
+  alloy:
+    file: ./config/config.alloy
+
+networks:
+  socket:
+    internal: true
+
+volumes:
+  data:
