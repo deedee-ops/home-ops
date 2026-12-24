@@ -95,7 +95,7 @@ proxmox:
             # the agent's box (nixlab host claude), 192.168.3.20 by UniFi DHCP reservation on the MAC
             - vmid: 100
               name: claude
-              pool: persistent
+              pool: ephemeral
               cores: 8
               memory: 16384
               balloon: 4096
