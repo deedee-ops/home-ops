@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: ghcr.io/raylabshq/gitea-mirror
-              tag: v3.99.1@sha256:3cb461e7b4466f169bce3dcf66ee5a9ce286c67dd1b2a90c88382e8dcfe976db
+              tag: v3.99.2@sha256:cd388ac78529fc320137a003b3362796146fcb65d504f77edd7e9ea058ce003f
             env:
               AUTH_DEFAULT_METHOD: sso
               AUTO_MIRROR_REPOS: "true"
