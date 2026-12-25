@@ -54,6 +54,11 @@ spec:
                 login: true
                 passwordSecret:
                   name: geopulse-db-secret
+              - name: tududi
+                ensure: present
+                login: true
+                passwordSecret:
+                  name: tududi-db-secret
               - name: wikijs
                 ensure: present
                 login: true
