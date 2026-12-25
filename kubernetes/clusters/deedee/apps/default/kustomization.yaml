@@ -31,6 +31,7 @@ resources:
   - ../../../../apps/default/searxng/ks.yaml
   - ../../../../apps/default/subtrackr/ks.yaml
   - ../../../../apps/default/syncthing/ks.yaml
+  - ../../../../apps/default/tududi/ks.yaml
   - ../../../../apps/default/vaultwarden/ks.yaml
   - ../../../../apps/default/wakapi/ks.yaml
   - ../../../../apps/default/wealthfolio/ks.yaml
