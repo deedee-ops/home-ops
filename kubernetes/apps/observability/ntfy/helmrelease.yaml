@@ -1,0 +1,132 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/app-template-hr.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ntfy
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: ntfy
+  interval: 1h
+  values:
+    controllers:
+      main:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: mirror.gcr.io/binwiederhier/ntfy
+              tag: v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
+            args:
+              - serve
+            env:
+              NTFY_AUTH_ACCESS: "alertmanager:alerts:wo,liadtop:alerts:ro,phone:alerts:ro,phone:up*:ro,*:up*:wo"
+              NTFY_AUTH_DEFAULT_ACCESS: deny-all
+              NTFY_AUTH_FILE: /data/auth.db
+              NTFY_BASE_URL: "https://ntfy.${ROOT_DOMAIN}"
+              NTFY_BEHIND_PROXY: "true"
+              NTFY_CACHE_FILE: /data/cache.db
+              NTFY_LISTEN_HTTP: ":8080"
+              NTFY_WEB_ROOT: disable
+              TZ: Europe/Warsaw
+            envFrom:
+              - secretRef:
+                  name: ntfy-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /v1/health
+                    port: &port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        ports:
+          http:
+            port: 80
+            targetPort: *port
+    route:
+      app:
+        annotations:
+          # the inherited guard alerts on a public DNS record, which ntfy has on purpose
+          gatus.home-operations.com/enabled: "false"
+        hostnames:
+          - "ntfy.${ROOT_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - name: ntfy
+                port: 80
+      # Internet: push to and subscribe to the known topics, everything else is a 404 from Envoy.
+      external:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            conditions: ["[STATUS] == 404"]
+            path: /v1/health
+        hostnames:
+          - "ntfy.${ROOT_DOMAIN}"
+        parentRefs:
+          - name: envoy-external
+            namespace: network
+        rules:
+          - matches:
+              - method: POST
+                path:
+                  type: RegularExpression
+                  value: /up[A-Za-z0-9]{12}
+              - method: GET
+                path:
+                  type: RegularExpression
+                  value: /(alerts|up[A-Za-z0-9]{12})(,(alerts|up[A-Za-z0-9]{12}))*/(ws|json)
+            backendRefs:
+              - name: ntfy
+                port: 80
+    persistence:
+      # not on Ceph on purpose: alerts about Ceph must get out. Users and ACLs come from the env.
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /data
+      templates:
+        type: configMap
+        name: ntfy-templates
+        globalMounts:
+          - path: /etc/ntfy/templates
+            readOnly: true

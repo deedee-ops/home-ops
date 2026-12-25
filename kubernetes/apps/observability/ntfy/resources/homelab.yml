@@ -1,0 +1,16 @@
+---
+# Alertmanager webhook -> ntfy. ntfy rejects rendered messages over 4096 bytes and Alertmanager
+# does not retry a 4xx, so keep maxAlerts * trunc well below that.
+title: |
+  {{ if eq .status "resolved" }}✅{{ else }}🔥{{ end }} {{ .groupLabels.alertname }}
+priority: |
+  {{ if eq .status "resolved" }}2{{ else }}4{{ end }}
+message: |-
+  {{ range .alerts }}
+  {{- if eq .status "resolved" }}✅{{ else }}🔥{{ end }} [{{ .labels.severity }}]
+  {{- with .labels.namespace }} {{ . }}{{ end }}: {{ coalesce .annotations.summary .annotations.description
+  .annotations.message .labels.alertname | trunc 250 }}
+  {{ end }}
+  {{- if gt .truncatedAlerts 0.0 }}
+  ... and {{ .truncatedAlerts }} more
+  {{- end }}

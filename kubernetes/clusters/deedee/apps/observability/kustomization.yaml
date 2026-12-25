@@ -13,6 +13,7 @@ resources:
   - ../../../../apps/observability/kromgo/ks.yaml
   - ../../../../apps/observability/kube-prometheus-stack/ks.yaml
   - ../../../../apps/observability/loki/ks.yaml
+  - ../../../../apps/observability/ntfy/ks.yaml
   - ../../../../apps/observability/prometheus-adapter/ks.yaml
   - ../../../../apps/observability/silence-operator/ks.yaml
   - ../../../../apps/observability/unpoller/ks.yaml
