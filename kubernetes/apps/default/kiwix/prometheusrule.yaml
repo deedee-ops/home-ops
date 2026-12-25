@@ -24,3 +24,15 @@ spec:
               check the result= line in the kiwix-cron logs
           labels:
             severity: warning
+        - alert: KiwixRandomnerdtutorialsStale
+          expr: |-
+            time() - max by (namespace, cronjob) (
+              kube_cronjob_status_last_successful_time{namespace="default", cronjob="kiwix-randomnerdtutorials"}
+            ) > 100 * 86400
+          for: 1h
+          annotations:
+            summary: >-
+              No new randomnerdtutorials ZIM for over 100 days (quarterly CronJob);
+              check the result= line in the kiwix-randomnerdtutorials logs
+          labels:
+            severity: warning

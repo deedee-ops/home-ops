@@ -21,10 +21,27 @@ spec:
             image:
               repository: ghcr.io/kiwix/kiwix-serve
               tag: 4.0.0@sha256:708903a6dd1e2ef7289e00d442efb2fbd6b84a5590b2c30dcb09652ca1529e21
-            args:
-              - -i
-              - ipv4
-              - /data
+            # kiwix-serve never notices replaced ZIMs: restart it once the file list has settled
+            command:
+              - sh
+              - -c
+              - |
+                state() { ls -ln /data/*.zim; }
+                trap 'kill "$pid"; exit 0' TERM INT
+                while :; do
+                  served="$(state)" last="$served"
+                  kiwix-serve --port=8080 --skipInvalid -i ipv4 /data &
+                  pid=$!
+                  while :; do
+                    sleep 60 & wait $!
+                    kill -0 "$pid" 2>/dev/null || exit 1
+                    now="$(state)"
+                    [ "$now" != "$served" ] && [ "$now" = "$last" ] && break
+                    last="$now"
+                  done
+                  echo "ZIM files changed, restarting"
+                  kill "$pid"; wait "$pid"
+                done
             env:
               TZ: Europe/Warsaw
             probes:
@@ -90,6 +107,40 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 256Mi
+      randomnerdtutorials:
+        type: cronjob
+        cronjob:
+          schedule: "17 3 2 2,5,8,11 *" # quarterly
+          successfulJobsHistory: 1
+          failedJobsHistory: 3
+          concurrencyPolicy: Forbid
+          backoffLimit: 0 # a retry would crawl the whole site again
+        pod:
+          labels:
+            egress.cilium.io/internet: "true"
+        containers:
+          build:
+            image:
+              repository: registry.ajgon.casa/tools/kiwix-site-zim
+              tag: latest@sha256:09cc5550f98692164bd21c733382fcf4427a7ecbf0585665d8ce45e7f3f2d297
+              pullPolicy: IfNotPresent
+            args:
+              - /data
+            env:
+              HOME: /tmp
+              ALLOW_HOSTS: i0.wp.com i1.wp.com i2.wp.com cdnjs.cloudflare.com # images, code highlighting
+              MIN_PAGES: "500"
+              SITE_URL: https://randomnerdtutorials.com/
+              ZIM_DESCRIPTION: ESP32, ESP8266, Arduino and Raspberry Pi tutorials
+              ZIM_NAME: randomnerdtutorials
+              ZIM_TITLE: Random Nerd Tutorials
+            securityContext: *sc
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1536Mi
+              limits:
+                memory: 4096Mi
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -137,6 +188,20 @@ spec:
             sync:
               - subPath: tmp
                 path: /tmp
+          randomnerdtutorials:
+            build:
+              - subPath: tmp
+                path: /tmp
+              - subPath: work
+                path: /work
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        advancedMounts:
+          randomnerdtutorials:
+            build:
+              - path: /dev/shm
       zim:
         type: custom
         volumeSpec:
