@@ -114,3 +114,20 @@ proxmox:
                 - host: "0e8d:c616"
                 # the agent's own USB port (USB 2 only: a USB 3 stick enumerates at 480M there)
                 - host: "3-9"
+            # 192.168.3.21 by UniFi DHCP reservation on the MAC
+            - vmid: 101
+              name: hermes
+              pool: ephemeral
+              cores: 8
+              memory: 16384
+              balloon: 4096
+              disk: 250
+              # uncomment when provisioning VM from scratch
+              # iso: nixos-minimal-26.11.3145.278fc0985ac9-x86_64-linux.iso
+              networks:
+                - bridge: vmbr3
+                  mac: "02:00:c0:a8:03:15"
+                # lab networks (pve_lab), untagged = all VLANs
+                - bridge: lab
+                  mac: "02:00:0a:00:00:02"
+                  mtu: 1
