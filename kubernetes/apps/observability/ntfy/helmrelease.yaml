@@ -22,7 +22,13 @@ spec:
             args:
               - serve
             env:
-              NTFY_AUTH_ACCESS: "alertmanager:alerts:wo,liadtop:alerts:ro,phone:alerts:ro,phone:up*:ro,*:up*:wo"
+              NTFY_AUTH_ACCESS: >-
+                alertmanager:alerts:wo,
+                healthchecks:alerts:wo,
+                liadtop:alerts:ro,
+                phone:alerts:ro,
+                phone:up*:ro,
+                *:up*:wo
               NTFY_AUTH_DEFAULT_ACCESS: deny-all
               NTFY_AUTH_FILE: /data/auth.db
               NTFY_BASE_URL: "https://ntfy.${ROOT_DOMAIN}"
@@ -111,6 +117,10 @@ spec:
                 path:
                   type: RegularExpression
                   value: /up[A-Za-z0-9]{12}
+              - method: POST
+                path:
+                  type: Exact
+                  value: /alerts
               - method: GET
                 path:
                   type: RegularExpression
