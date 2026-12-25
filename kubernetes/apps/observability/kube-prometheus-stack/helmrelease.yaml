@@ -55,6 +55,7 @@ spec:
         podMetadata:
           labels:
             egress.cilium.io/auth: "true"
+            egress.cilium.io/ntfy: "true"
             egress.cilium.io/smtp-relay: "true"
     kubeApiServer:
       enabled: true

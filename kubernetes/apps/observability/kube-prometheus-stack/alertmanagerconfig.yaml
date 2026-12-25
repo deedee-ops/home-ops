@@ -27,6 +27,12 @@ spec:
           - name: alertname
             value: Watchdog
             matchType: =
+      - receiver: ntfy
+        continue: true
+        matchers:
+          - name: severity
+            value: critical
+            matchType: =
       - receiver: email
         matchers:
           - name: severity
@@ -99,6 +105,15 @@ spec:
             key: ALERTMANAGER_HEARTBEAT_URL
           httpConfig:
             followRedirects: true
+    - name: ntfy
+      webhookConfigs:
+        - url: "http://ntfy.observability.svc.cluster.local/alerts?template=homelab&click=https://alertmanager.${ROOT_DOMAIN}"
+          maxAlerts: 10
+          httpConfig:
+            authorization:
+              credentials:
+                name: alertmanager-secret
+                key: NTFY_ALERTMANAGER_TOKEN
     - name: email
       emailConfigs:
         - from: "DeeDee <deedee@${ROOT_DOMAIN}>"
