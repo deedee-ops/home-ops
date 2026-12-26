@@ -55,7 +55,7 @@ spec:
               LLM_API_KEY: dummy
               LLM_BASE_URL: http://bifrost.ai.svc.cluster.local/v1
               LLM_EXTRA_BODY: '{"reasoning_effort": "low"}'
-              LLM_MODEL: vllm/qwen4-35b-a3b-gsq-rco-iq3_xxs
+              LLM_MODEL: computress/qwen4-35b-a3b-q4_k_m
               NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
               NPM_CONFIG_UPDATE_NOTIFIER: false
               OIDC_ENABLED: true

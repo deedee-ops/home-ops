@@ -32,7 +32,7 @@ spec:
               PAPERLESS_AI_LLM_EMBEDDING_MODEL: vllm/mixedbread-ai/mxbai-embed-large-v1
               PAPERLESS_AI_LLM_ENDPOINT: &llm_endpoint http://bifrost.ai.svc.cluster.local/v1
               PAPERLESS_AI_LLM_EXTRA_PARAMS: '{"reasoning_effort": "low"}'
-              PAPERLESS_AI_LLM_MODEL: &llm_model vllm/qwen4-35b-a3b-gsq-rco-iq3_xxs
+              PAPERLESS_AI_LLM_MODEL: &llm_model computress/qwen4-35b-a3b-q4_k_m
               PAPERLESS_APPS: "allauth.socialaccount.providers.openid_connect"
               PAPERLESS_ARCHIVE_FILE_GENERATION: "auto"
               PAPERLESS_CONSUMER_POLLING: "60" # ionotify doesn't work over NFS
@@ -193,7 +193,7 @@ spec:
               PAPERLESS_PUBLIC_URL: "https://paperless.${ROOT_DOMAIN}"
               PUID: 1000
               PGID: 1000
-              VISION_LLM_MODEL: vllm/datalab-to/chandra-ocr-2
+              VISION_LLM_MODEL: computress/chandra-ocr-2
               VISION_LLM_PROVIDER: openai
               TZ: *tz
               PAPERLESS_API_TOKEN:
