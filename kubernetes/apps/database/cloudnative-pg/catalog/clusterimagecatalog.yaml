@@ -12,7 +12,7 @@ spec:
         - name: postgis
           image:
             # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
-            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612221513-19-bookworm@sha256:be80eea9beee6f0cfdb419fc415934b6b2a5b26eb16d4ccd5c181ba102e3492f
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612261140-19-bookworm@sha256:8f6582bac1a1ed8ff5d43896c9496cb5f096db2a7f7fd5253fefbc8e44823de6
           ld_library_path:
             - system
         - name: vchord
