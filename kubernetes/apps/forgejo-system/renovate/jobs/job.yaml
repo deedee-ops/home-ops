@@ -33,7 +33,7 @@ spec:
       name: homelab-root-ca
       subPath: ca.crt
       readOnly: true
-  image: ghcr.io/renovatebot/renovate:45.45.2@sha256:3daff37a86a67195061d33b473b0b7d5dadc654e8fd9dd4936b0e565bafc88d0
+  image: ghcr.io/renovatebot/renovate:45.56.1@sha256:d746cbacd087f1ddd764526b8d9d6959650abdf269f7b7f393ff3af9ab0f345b
   metadata:
     labels:
       app.kubernetes.io/name: renovate-job
