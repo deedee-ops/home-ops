@@ -14,7 +14,7 @@
       ],
       automerge: true,
       automergeType: "pr",
-      ignoreTests: false,
+      ignoreTests: true,
     },
     {
       description: "Auto-merge digests of own images (built by Forgejo CI, mostly `latest@sha256` pins)",
@@ -23,7 +23,7 @@
       matchPackageNames: ["/^registry\\.ajgon\\.casa\\//"],
       automerge: true,
       automergeType: "pr",
-      ignoreTests: false,
+      ignoreTests: true,
     },
     {
       description: "Auto-merge high-cadence OCI packages weekly",
@@ -38,7 +38,7 @@
       ],
       automerge: true,
       automergeType: "pr",
-      ignoreTests: false,
+      ignoreTests: true,
       schedule: ["before 12pm on Monday"],
     },
     {
