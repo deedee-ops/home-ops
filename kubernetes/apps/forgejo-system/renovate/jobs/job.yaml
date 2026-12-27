@@ -16,6 +16,8 @@ spec:
       value: *certs
     - name: RENOVATE_DETECT_HOST_RULES_FROM_ENV
       value: "true"
+    - name: RENOVATE_GIT_AUTHOR
+      value: "robodexo2000[bot] <robodexo2000@${ROOT_DOMAIN}>"
     # renovate-feeds is a cluster service: allowInternal keeps it working once internalHostAccess defaults to block
     - name: RENOVATE_HOST_RULES
       value: >-
