@@ -1,0 +1,76 @@
+#!/usr/bin/python3
+"""Unattended upgrades from Debian Security. Never reboots.
+
+security-upgrades run     apt-get update + unattended-upgrade
+security-upgrades status  publish the last run and a pending reboot for the node exporter
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+STATE = "/var/lib/security-upgrades/state.json"
+
+
+def write(path, text):
+    with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), prefix=".security_upgrades.", delete=False) as tmp:
+        tmp.write(text)
+    os.chmod(tmp.name, 0o644)
+    os.replace(tmp.name, path)
+
+
+def load():
+    try:
+        with open(STATE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
+def run():
+    # Failed until proven otherwise, so a killed run is reported too.
+    write(STATE, json.dumps({**load(), "ok": False}))
+    env = {**os.environ, "LC_ALL": "C.UTF-8"}
+    # an unreachable repository is an error, not a warning
+    subprocess.run(["apt-get", "-o", "DPkg::Lock::Timeout=900", "-o", "APT::Update::Error-Mode=any", "update"],
+                   check=True, env=env, stdin=subprocess.DEVNULL)
+    subprocess.run(["unattended-upgrade", "--verbose"], check=True, env=env, stdin=subprocess.DEVNULL)
+    write(STATE, json.dumps({"ok": True, "last_success": int(time.time())}))
+
+
+def newest_kernel():
+    releases = [path.removeprefix("/boot/vmlinuz-") for path in glob.glob("/boot/vmlinuz-*")]
+    return max(releases, key=lambda r: [int(n) for n in re.findall(r"\d+", r)], default=os.uname().release)
+
+
+def status():
+    state = load()
+    running, installed = os.uname().release, newest_kernel()
+    pending = running != installed or os.path.exists("/run/reboot-required")
+    lines = []
+
+    def add(name, text, value, lbl=""):
+        lines.append(f"# HELP {name} {text}\n# TYPE {name} gauge\n{name}{lbl} {value}\n")
+
+    if "ok" in state:
+        add("security_upgrades_last_run_ok", "1 if the last upgrade run ended OK (0 while running).", int(state["ok"]))
+    if "last_success" in state:
+        add("security_upgrades_last_success_timestamp_seconds", "When the last successful upgrade run ended.",
+            state["last_success"])
+    add("security_upgrades_reboot_required", "1 if an installed upgrade needs a reboot.",
+        int(pending), f'{{running="{running}",installed="{installed}"}}')
+    add("security_upgrades_status_timestamp_seconds", "When the upgrade status was last read.", int(time.time()))
+    write(os.path.join(os.environ["TEXTFILE_DIR"], "security_upgrades.prom"), "".join(lines))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["run"]:
+        run()
+    elif sys.argv[1:] == ["status"]:
+        status()
+    else:
+        sys.exit(__doc__)

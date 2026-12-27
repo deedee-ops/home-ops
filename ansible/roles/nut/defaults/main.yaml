@@ -7,3 +7,6 @@ nut_mode: standalone
 nut_poweroff_wait: 15m
 
 nut_battery_charge_low: 15
+
+# false: upsmon only halts this host, the UPS never cuts its output (a Pi under test)
+nut_powerdown: true

@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    install_recommends: false
+
+- name: Take upgrades from Debian Security only
+  ansible.builtin.copy:
+    src: 52home-ops-security
+    dest: /etc/apt/apt.conf.d/52home-ops-security
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the upgrade script
+  ansible.builtin.copy:
+    src: security-upgrades
+    dest: /usr/local/sbin/security-upgrades
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the upgrade units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - security-upgrades.service
+    - security-upgrades.timer
+    - security-upgrades-status.service
+    - security-upgrades-status.timer
+  register: security_upgrades_units
+
+# a running timer keeps its old schedule until it is restarted
+- name: Enable and start the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: "{{ 'restarted' if security_upgrades_units is changed else 'started' }}"
+    daemon_reload: true
+  loop:
+    - security-upgrades.timer
+    - security-upgrades-status.timer
+  when: not ansible_check_mode
+
+- name: Publish the upgrade status now
+  ansible.builtin.systemd_service:
+    name: security-upgrades-status.service
+    state: started
+  when: not ansible_check_mode

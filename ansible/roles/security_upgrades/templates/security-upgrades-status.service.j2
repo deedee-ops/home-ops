@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the security upgrades status
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/security-upgrades status
+Environment=TEXTFILE_DIR={{ security_upgrades_textfile_directory }}
+StateDirectory=security-upgrades
+LogLevelMax=notice
+SyslogLevel=warning

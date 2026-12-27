@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Install Debian security upgrades
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/security-upgrades run
+StateDirectory=security-upgrades
+TimeoutStartSec=2h

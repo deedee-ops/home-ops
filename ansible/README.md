@@ -47,7 +47,6 @@ missing, rather than silently provisioning something half-configured.
 | `vps_user` | `ajgon` | Unprivileged user to create and connect as |
 | `vps_root_user` | `root` | Bootstrap user, used only until `vps_user` exists |
 | `vps_port` | `22` | SSH port |
-| `nut_authorized_keys` | — | Authoritative content of the Pi user's `authorized_keys` |
 | `nut_user` | `ajgon` | Unprivileged user on the Pi, connected as and managed |
 | `pbs_authorized_keys` | — | Keys added to root's `authorized_keys` on the PBS host |
 | `pve_authorized_keys` | — | Keys added to root's `authorized_keys` on the PVE host |
@@ -152,6 +151,13 @@ VPS has.
 The user is deliberately **not** in the `docker` group: socket access to a root daemon is
 root, which would make the sudo password decorative. Use `sudo docker`, or set
 `docker_users` if you disagree.
+
+### security_upgrades
+
+Daily `unattended-upgrades` from Debian Security only (Debian's default also takes point
+releases), for hosts with `security_upgrades_enabled: true`. Raspbian has no security suite,
+so it is for plain Debian only. It never reboots: `security_upgrades_*` metrics report the
+last run and a pending reboot. A failed `apt-get update` counts as a failed run.
 
 ### proxmox_disks
 

@@ -23,13 +23,17 @@ nut:
   hosts:
     nutpi:
       ansible_host: nutpi.internal
+    # Debian replacement under test, always run with --limit nutpi-spare. It must never act on the homelab.
+    nutpi-spare:
+      ansible_host: 192.168.42.8
 
-      nut_authorized_keys:
-        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
-        # yamllint disable-line rule:line-length
-        - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
-        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
-        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALfk/1xIWu8FI9S9oZMGlhgNyvaVQJSTssxgKM5gKPN"
+      ups_cascade_dry_run: true
+      # a shared token would be replaced here and lock the live nutpi out of PVE
+      ups_cascade_pve_token: cascade-debian
+      nut_powerdown: false
+      # vcgencmd needs the Raspberry Pi kernel
+      node_exporter_rpi_throttled: false
+      security_upgrades_enabled: true
 
 proxmox:
   children:

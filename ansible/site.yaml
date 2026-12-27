@@ -153,6 +153,9 @@
     - role: user
     - role: nut
     - role: node_exporter
+    # after node_exporter: publishes into its textfile directory
+    - role: security_upgrades
+      when: security_upgrades_enabled | default(false)
     - role: ups_cascade
 
 # facts need the working connection ssh_access sets up, hence a play of its own

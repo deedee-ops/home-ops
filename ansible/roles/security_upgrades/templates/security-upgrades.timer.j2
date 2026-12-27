@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Install Debian security upgrades every day
+
+[Timer]
+OnCalendar={{ security_upgrades_calendar }}
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

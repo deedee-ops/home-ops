@@ -9,7 +9,12 @@ openbao_secrets_path: deedee/ansible/nut
 user_password: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') }}"
 ansible_become_password: "{{ user_password }}"
 
-user_authorized_keys: "{{ nut_authorized_keys }}"
+user_authorized_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+  # yamllint disable-line rule:line-length
+  - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALfk/1xIWu8FI9S9oZMGlhgNyvaVQJSTssxgKM5gKPN"
 user_extra_groups:
   - debug
 user_remove_packages:
