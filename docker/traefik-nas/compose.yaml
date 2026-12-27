@@ -75,6 +75,12 @@ services:
     image: localhost:5010/ghcr.io/thomaslomas/traefik-to-unifi:v1.3.0@sha256:0aeeeb8171da8268edec8d87d599f129aded778ba98eb5eac1eccc5f10bcbcec
     container_name: traefik-to-unifi
     restart: unless-stopped
+    entrypoint:
+      - "python"
+      - "/traefik-to-unifi.py"
+    configs:
+      - source: traefik-to-unifi
+        target: /traefik-to-unifi.py
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # security
@@ -93,6 +99,8 @@ configs:
     file: ./config/extra/tls.yaml
   extra-truenas:
     file: ./config/extra/truenas.yaml
+  traefik-to-unifi:
+    file: ./config/traefik-to-unifi.py
 
 networks:
   internal:
