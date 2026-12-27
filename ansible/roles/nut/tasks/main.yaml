@@ -9,6 +9,13 @@
       {{ openbao_secrets_path }}
     quiet: true
 
+# a fresh image has no package lists at all; no cache_valid_time, it trusts the age of the empty directory
+- name: Refresh apt cache
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
+  when: ansible_facts['pkg_mgr'] == 'apt'
+
 - name: Install NUT
   ansible.builtin.package:
     name:
