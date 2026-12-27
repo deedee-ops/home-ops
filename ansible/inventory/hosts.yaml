@@ -29,6 +29,7 @@ nut:
         # yamllint disable-line rule:line-length
         - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
         - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq"
+        - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIALfk/1xIWu8FI9S9oZMGlhgNyvaVQJSTssxgKM5gKPN"
 
 proxmox:
   children:
