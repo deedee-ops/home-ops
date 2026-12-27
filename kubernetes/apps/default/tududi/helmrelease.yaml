@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/chrisvel/tududi
-              tag: 2.1.8@sha256:d165e61db5b5cc6abf0e04954b8b71396fe2b49fd34caf03b9e0482dd3e17b57
+              tag: 2.1.10@sha256:557cbbe103fbf047cd8fa7df86aed96f53dfa2c5fa248dfc01c8d9346353e8c5
             command:
               - dumb-init
               - --
