@@ -135,8 +135,10 @@ in
       check-json.enable = true;
       commitizen = {
         enable = true;
-        package = pkgs.commitizen.overridePythonAttrs (_: {
+        package = pkgs.commitizen.overridePythonAttrs (old: {
           doCheck = false;
+          # nixpkgs has deprecated 3.x, commitizen still pins <2
+          pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "deprecated" ];
         });
       };
       markdownlint.enable = true;
