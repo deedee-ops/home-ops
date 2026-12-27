@@ -769,6 +769,10 @@ class Cascade:
 
         self.fsd_sent = True
         self.log.event("fsd_triggered", snap, phase=HANDOFF, floor=self.cfg.fsd_charge)
+        # FSD ends in killpower, which cuts the whole rack
+        if self.cfg.dry_run:
+            self.log.event("fsd_skipped", snap, phase=HANDOFF, reason="dry_run")
+            return
         rc, out = run(["upsmon", "-c", "fsd"], timeout=30)
         self.log.event("fsd_issued", snap, phase=HANDOFF, rc=rc, output=out[:200])
 

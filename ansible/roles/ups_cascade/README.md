@@ -485,11 +485,15 @@ Alerts live in `kubernetes/apps/observability/kube-prometheus-stack/prometheusru
 ## Dry run
 
 Set `ups_cascade_dry_run: true` (or `UPS_CASCADE_DRY_RUN=1`) and the full state
-machine, all timing and all logging run unchanged, while the three destructive
-steps are stubbed: `talos-shutdown.sh` is invoked with `--dry-run`, the NAS ssh is
-skipped, and the phases that wait for something to die advance immediately
+machine, all timing and all logging run unchanged, while the destructive
+steps are stubbed: `talos-shutdown.sh` is invoked with `--dry-run`, the PVE call, the
+NAS ssh and the final `upsmon -c fsd` are skipped, and the phases that wait for something to die advance immediately
 instead of burning their deadlines. Every skipped step is logged with
 `reason=dry_run`.
+
+Dry run covers the orchestrator only. `upsmon` still acts on its own when the UPS reports
+LB: it halts the Pi and, with `nut_powerdown: true`, has the UPS cut its output. A second
+Pi used for testing sets `nut_powerdown: false`.
 
 This is the only way to exercise the thing without pulling the mains, which
 matters for a path that runs at most a couple of times a year.
