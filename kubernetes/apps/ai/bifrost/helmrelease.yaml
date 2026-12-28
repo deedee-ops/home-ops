@@ -126,6 +126,13 @@ spec:
         globalMounts:
           - subPath: config.json
             path: /app/data/config.json
+      homelab-root-ca:
+        type: configMap
+        name: homelab-root-ca
+        globalMounts:
+          - path: /etc/ssl/certs/ca-certificates.crt
+            subPath: ca.crt
+            readOnly: true
       tmp:
         type: emptyDir
         globalMounts:

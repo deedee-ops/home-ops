@@ -11,12 +11,11 @@ spec:
   egress:
     - toEndpoints:
         - {}
-    - toCIDRSet:
-        - cidr: 192.168.2.0/24
-        - cidr: 192.168.42.0/24
+    - toFQDNs:
+        - matchName: ai.${ROOT_DOMAIN}
       toPorts:
         - ports:
-            - port: "8080"
+            - port: "443"
     - toFQDNs:
         - matchName: www.getbifrost.ai
         - matchName: getbifrost.ai
