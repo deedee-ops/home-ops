@@ -108,6 +108,16 @@ bao write "auth/jwt-$cluster/role/cert-manager" role_type=jwt user_claim=sub bou
   token_ttl=15m token_max_ttl=15m
 ```
 
+The CronJob `forgejo-system/forgejo-secrets-sync` copies Forgejo Actions secrets to `deedee/forgejo/<owner>[/<repo>]`.
+It logs in the same way with its own ServiceAccount; the policy can write there but not delete:
+
+```bash
+bao policy write "$cluster-forgejo-secrets-sync" "docker/openbao/policies/$cluster-forgejo-secrets-sync.hcl"
+bao write "auth/jwt-$cluster/role/forgejo-secrets-sync" role_type=jwt user_claim=sub bound_audiences=openbao \
+  bound_subject=system:serviceaccount:forgejo-system:forgejo-secrets-sync \
+  token_policies="$cluster-forgejo-secrets-sync" token_ttl=15m token_max_ttl=15m
+```
+
 ## Arcane pre-deploy hook
 
 NAS stacks get their env from `deedee/docker/global` + `deedee/docker/<stack>` through Arcane's pre-deploy hook. It logs
