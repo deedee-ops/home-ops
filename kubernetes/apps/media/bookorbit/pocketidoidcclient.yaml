@@ -9,3 +9,4 @@ spec:
   launchUrl: https://bookorbit.${ROOT_DOMAIN}
   callbackUrls:
     - "https://bookorbit.${ROOT_DOMAIN}/oauth2-callback"
+    - "bookorbit://oauth2-callback"
