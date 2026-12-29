@@ -14,3 +14,7 @@
     - nut-driver@server-room-rack
     - nut-server
     - nut-monitor
+
+- name: Reexec systemd
+  ansible.builtin.systemd_service:
+    daemon_reexec: true

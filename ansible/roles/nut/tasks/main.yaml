@@ -101,6 +101,28 @@
     - upsd.conf
     - upssched.conf
 
+- name: Create the systemd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Raspberry Pi OS sets the same values, Debian leaves the watchdog off
+- name: Reboot a hung host with the hardware watchdog
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Manager]
+      RuntimeWatchdogSec=1min
+      RebootWatchdogSec=2min
+    dest: /etc/systemd/system.conf.d/50-watchdog.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reexec systemd
+
 - name: Enable and start the NUT services
   ansible.builtin.systemd_service:
     name: "{{ item }}"
