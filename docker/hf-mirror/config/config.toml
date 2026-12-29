@@ -42,6 +42,13 @@ include = [
   "chandra-ocr-2.mmproj-bf16.gguf",
 ]
 
+[[projects.repos]]
+repo = "javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-abliterated-GGUF"
+revision = "fbc996281c0a52aa97324f6904eefc15e14827fb"
+include = [
+  "NVIDIA-Nemotron-Labs-Dory2.0-4B-abliterated-Q8_0.gguf",
+]
+
 [[projects]]
 name = "cluster"
 schedule = "01:00-06:00"
