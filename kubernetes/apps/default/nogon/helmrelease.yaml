@@ -15,7 +15,7 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
           glance/name: nogon
-          glance/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nogon.png
+          glance/icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/nogon.png
           glance/url: &url https://nogon.${ROOT_DOMAIN}
         containers:
           app:

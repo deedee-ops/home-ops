@@ -15,7 +15,7 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
           glance/name: Tududi
-          glance/icon: di:tududi
+          glance/icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/tududi-dark.png
           glance/url: https://tududi.${ROOT_DOMAIN}
         containers:
           app:
