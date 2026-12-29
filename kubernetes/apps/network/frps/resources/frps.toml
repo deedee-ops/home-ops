@@ -3,7 +3,7 @@ vhostHTTPPort = 8080
 
 auth.method = "oidc"
 auth.oidc.issuer = "https://id.${ROOT_DOMAIN}"
-auth.oidc.audience = "frp"
+auth.oidc.audience = "090e813c-91fb-41ee-97f4-e7331f6289f7"
 
 transport.tls.force = true
 transport.tls.certFile = "/tls/tls.crt"

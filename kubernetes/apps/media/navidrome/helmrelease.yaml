@@ -89,7 +89,7 @@ spec:
               <<: *env
               OIDC_CONFIG: >-
                 {"idps": [{"id": "pocket-id", "label": "Login with Pocket ID",
-                "issuer": "https://id.${ROOT_DOMAIN}", "clientId": "navidrome"}]}
+                "issuer": "https://id.${ROOT_DOMAIN}", "clientId": "6bfb6639-91e0-47ca-b350-e666023cedd0"}]}
             securityContext: *sc
             resources:
               requests:

@@ -146,7 +146,7 @@ kind: PocketIDOIDCClient
 metadata:
   name: kubernetes
 spec:
-  clientID: kubernetes
+  clientID: edd634bd-3a62-4498-8f21-3b1ead10299f
   isPublic: true
   pkceEnabled: true
   callbackUrls:
@@ -166,7 +166,7 @@ kind: PocketIDOIDCClient
 metadata:
   name: frp
 spec:
-  clientID: frp
+  clientID: 090e813c-91fb-41ee-97f4-e7331f6289f7
   isPublic: true
   pkceEnabled: true
   callbackUrls:

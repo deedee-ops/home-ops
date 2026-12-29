@@ -42,3 +42,11 @@ condition = "AND"
 paths = ['''(^|/)externalsecret\.yaml$''']
 regexTarget = "line"
 regexes = ['''^\s*key: [a-z0-9_.-]+(/[a-z0-9_.-]+)+$''']
+
+[[allowlists]]
+description = "The audience of frps is a public OIDC client ID"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)frps/resources/frps\.toml$''']
+regexTarget = "line"
+regexes = ['''^\s*auth\.oidc\.audience = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"$''']

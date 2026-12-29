@@ -5,7 +5,7 @@ kind: PocketIDOIDCClient
 metadata:
   name: navidrome
 spec:
-  clientID: navidrome
+  clientID: 6bfb6639-91e0-47ca-b350-e666023cedd0
   isPublic: true
   pkceEnabled: true
   launchUrl: https://navidrome.${ROOT_DOMAIN}
