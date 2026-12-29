@@ -23,16 +23,9 @@ nut:
   hosts:
     nutpi:
       ansible_host: nutpi.internal
-    # Debian replacement under test, always run with --limit nutpi-spare. It must never act on the homelab.
-    nutpi-spare:
-      ansible_host: 192.168.42.8
 
-      ups_cascade_dry_run: true
-      # a shared token would be replaced here and lock the live nutpi out of PVE
+      # created while this Pi was tested next to its predecessor, which still holds the `cascade` token
       ups_cascade_pve_token: cascade-debian
-      nut_powerdown: false
-      # vcgencmd needs the Raspberry Pi kernel
-      node_exporter_rpi_throttled: false
       security_upgrades_enabled: true
 
 proxmox:
