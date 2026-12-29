@@ -135,24 +135,6 @@ spec:
             severity: critical
           annotations:
             summary: "{{ $labels.file }} {{ $labels.cert }} cert on nutpi expires in {{ $value | humanizeDuration }}."
-        - alert: NutPiUnderVoltage
-          expr: rpi_throttled{node="nutpi",flag="under_voltage",when="since_boot"} == 1
-          labels:
-            severity: warning
-          annotations:
-            summary: nutpi has seen under-voltage since its last boot.
-            description: >-
-              The Pi firmware saw the supply drop below about 4.63 V. Check the power supply, its cable and
-              what draws from the USB ports. The flag stays set until the next reboot.
-        - alert: NutPiThrottleFlagsStale
-          expr: >-
-            (up{job="node-exporter",node="nutpi"} == 1)
-            unless on (node) (time() - rpi_throttled_timestamp_seconds{node="nutpi"} < 600)
-          for: 10m
-          labels:
-            severity: warning
-          annotations:
-            summary: The under-voltage flags on nutpi have not been read for 10 minutes.
         - alert: UpsOnBattery
           expr: nut_ups_status{node="nutpi",flag="OB"} == 1
           for: 1m
@@ -474,6 +456,48 @@ spec:
             severity: warning
           annotations:
             summary: The PVE status on proxmox has not been updated for 30 minutes.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: security-upgrades-rules
+spec:
+  groups:
+    - name: security-upgrades.rules
+      rules:
+        - alert: SecurityUpgradesRebootRequired
+          expr: security_upgrades_reboot_required == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.node }} needs a reboot to finish a security upgrade."
+            description: >-
+              Running kernel {{ $labels.running }}, newest installed {{ $labels.installed }}. Nothing reboots it
+              automatically.
+        - alert: SecurityUpgradesFailed
+          expr: security_upgrades_last_run_ok == 0
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: The last security upgrade run on {{ $labels.node }} failed.
+            description: See journalctl -u security-upgrades.service on {{ $labels.node }}.
+        - alert: SecurityUpgradesStale
+          expr: time() - security_upgrades_last_success_timestamp_seconds > 3 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "The last good security upgrade run on {{ $labels.node }} was {{ $value | humanizeDuration }} ago."
+        - alert: SecurityUpgradesStatusStale
+          expr: time() - security_upgrades_status_timestamp_seconds > 1800
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The security upgrade status on {{ $labels.node }} has not been updated for 30 minutes.
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
 apiVersion: monitoring.coreos.com/v1
