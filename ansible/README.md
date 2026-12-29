@@ -513,7 +513,7 @@ fingerprint to compare with `encryption-key` in `/etc/pve/storage.cfg`.
 | `pve_pbs_rotate_token` | `false` | Replace the token secret even when it works |
 | `pve_pbs_storages` | `[]` | `{storage, datastore, pool}` plus overrides of `pve_pbs_job_defaults` |
 | `pve_pbs_nobackup_pools` | `[]` | Pools created without a job, for throwaway guests |
-| `pve_pbs_job_defaults` | 21:00, snapshot, keep-all | `schedule`, `mode`, `prune_backups`, `notes_template` |
+| `pve_pbs_job_defaults` | 05:00, snapshot, keep-all | `schedule`, `mode`, `prune_backups`, `notes_template` |
 
 ### pve_lab
 

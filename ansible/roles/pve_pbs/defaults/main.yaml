@@ -16,7 +16,7 @@ pve_pbs_storages: []
 # Pools for guests that are never backed up on purpose (no job; the backup alerts skip them)
 pve_pbs_nobackup_pools: []
 pve_pbs_job_defaults:
-  schedule: "21:00"
+  schedule: "05:00"
   mode: snapshot
   # retention is the PBS prune job's; DatastoreBackup could not prune anyway
   prune_backups:
