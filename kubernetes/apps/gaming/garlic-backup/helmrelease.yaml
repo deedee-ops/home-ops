@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/fclairamb/ftpserver
-              tag: 0.16.10-alpine@sha256:cd3ef9e7b16c72e9836c513d991fba0406da821205431bbd71acdd0d4ddf62b2
+              tag: 0.17.0-alpine@sha256:53ceaf23b34483096012ad904d0d05451311c6dba905eaf1bfda6e761987ccd6
             args:
               - -conf
               - /config/ftpserver.json
