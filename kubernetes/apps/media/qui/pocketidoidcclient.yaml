@@ -9,6 +9,9 @@ spec:
   launchUrl: https://torrents.${ROOT_DOMAIN}
   callbackUrls:
     - "https://torrents.${ROOT_DOMAIN}/api/auth/oidc/callback"
+  allowedUserGroups:
+    - name: admins
+      namespace: security
   secret:
     keys:
       clientID: QUI__OIDC_CLIENT_ID

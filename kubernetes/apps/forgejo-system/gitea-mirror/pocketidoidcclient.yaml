@@ -9,9 +9,6 @@ spec:
   launchUrl: https://gitsync.${ROOT_DOMAIN}
   callbackUrls:
     - "https://gitsync.${ROOT_DOMAIN}/api/auth/sso/callback/pocket-id"
-  allowedUserGroups:
-    - name: admins
-      namespace: security
   secret:
     keys:
       clientID: client-id

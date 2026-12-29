@@ -9,6 +9,9 @@ spec:
   launchUrl: https://home.${ROOT_DOMAIN}
   callbackUrls:
     - "https://home.${ROOT_DOMAIN}/auth/oidc/callback"
+  allowedUserGroups:
+    - name: admins
+      namespace: security
   secret:
     keys:
       clientID: HASS_OIDC_CLIENT_ID

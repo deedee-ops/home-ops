@@ -9,6 +9,9 @@ spec:
   launchUrl: https://wealthfolio.${ROOT_DOMAIN}
   callbackUrls:
     - "https://wealthfolio.${ROOT_DOMAIN}/api/v1/auth/oidc/callback"
+  allowedUserGroups:
+    - name: admins
+      namespace: security
   secret:
     additionalLabels:
       reconcile.fluxcd.io/watch: Enabled

@@ -9,9 +9,6 @@ spec:
   launchUrl: https://tududi.${ROOT_DOMAIN}
   callbackUrls:
     - "https://tududi.${ROOT_DOMAIN}/api/oidc/callback/pocketid"
-  allowedUserGroups:
-    - name: admins
-      namespace: security
   secret:
     additionalLabels:
       reconcile.fluxcd.io/watch: Enabled
