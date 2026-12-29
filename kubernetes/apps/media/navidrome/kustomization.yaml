@@ -6,3 +6,12 @@ resources:
   - ./helmrelease.yaml
   - ./networkpolicy.yaml
   - ./ocirepository.yaml
+  - ./pocketidoidcclient.yaml
+configMapGenerator:
+  - name: navidrome-configmap
+    files:
+      - ./resources/oidc-login.ndp
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

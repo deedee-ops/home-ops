@@ -13,20 +13,22 @@ spec:
     controllers:
       main:
         annotations:
+          reloader.stakater.com/auto: "true"
           glance/name: Navidrome
           glance/icon: di:navidrome
           glance/url: https://navidrome.${ROOT_DOMAIN}
         containers:
           app:
-            image:
+            image: &image
               repository: ghcr.io/navidrome/navidrome
               tag: 0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
-            env:
+            env: &env
               ND_BASEURL: "/"
               ND_COVERARTPRIORITY: "folder.*, cover.*, front.*"
               ND_DATAFOLDER: "/config"
               ND_DEFAULTLANGUAGE: "en"
               ND_ENABLEINSIGHTSCOLLECTOR: "false"
+              ND_HIDEPASSWORDLOGIN: "true"
               ND_LOGLEVEL: "info"
               ND_MUSICFOLDER: "/data"
               ND_PID_ALBUM: "folder"
@@ -58,7 +60,7 @@ spec:
                 spec:
                   failureThreshold: 30
                   periodSeconds: 10
-            securityContext:
+            securityContext: &sc
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
@@ -70,9 +72,36 @@ spec:
                 memory: 256Mi
               limits:
                 memory: 1Gi
+        initContainers:
+          01-set-oidc:
+            image: *image
+            command:
+              - sh
+              - -c
+              - |
+                # never block the music when the plugin setup fails
+                navidrome plugin rescan &&
+                navidrome plugin edit oidc-login --config "$OIDC_CONFIG" \
+                  --all-users --create-users --link-by-username &&
+                navidrome plugin enable oidc-login ||
+                echo "OIDC plugin setup failed, starting without it"
+            env:
+              <<: *env
+              OIDC_CONFIG: >-
+                {"idps": [{"id": "pocket-id", "label": "Login with Pocket ID",
+                "issuer": "https://id.${ROOT_DOMAIN}", "clientId": "navidrome"}]}
+            securityContext: *sc
+            resources:
+              requests:
+                cpu: 5m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
     defaultPodOptions:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      labels:
+        egress.cilium.io/auth: "true"
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -110,6 +139,13 @@ spec:
     persistence:
       config:
         existingClaim: navidrome
+      homelab-root-ca:
+        type: configMap
+        name: homelab-root-ca
+        globalMounts:
+          - path: /etc/ssl/certs/ca-certificates.crt
+            subPath: ca.crt
+            readOnly: true
       media:
         type: custom
         volumeSpec:
@@ -122,6 +158,13 @@ spec:
         globalMounts:
           - path: /data
             subPath: media/music
+            readOnly: true
+      oidc-plugin:
+        type: configMap
+        name: navidrome-configmap
+        globalMounts:
+          - path: /config/plugins/oidc-login.ndp
+            subPath: oidc-login.ndp
             readOnly: true
       tmp:
         type: emptyDir

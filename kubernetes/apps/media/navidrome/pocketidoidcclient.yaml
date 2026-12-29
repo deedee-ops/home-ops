@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/pocketid.internal/pocketidoidcclient_v1alpha1.json
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: navidrome
+spec:
+  clientID: navidrome
+  isPublic: true
+  pkceEnabled: true
+  launchUrl: https://navidrome.${ROOT_DOMAIN}
+  callbackUrls:
+    - "https://navidrome.${ROOT_DOMAIN}/auth/plugin/oidc-login/pocket-id/callback"
+  secret:
+    enabled: false
