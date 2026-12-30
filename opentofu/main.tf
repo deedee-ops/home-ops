@@ -7,7 +7,7 @@ terraform {
 
     migadu = {
       source  = "metio/migadu"
-      version = "2026.12.22"
+      version = "2026.12.29"
     }
 
     tailscale = {
