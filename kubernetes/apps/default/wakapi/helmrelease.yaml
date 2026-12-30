@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: ghcr.io/muety/wakapi
-              tag: 2.20.0@sha256:aae8ad1fcc0c369ed38d3ba0bcac66169b02c6b0773712249a297b36b9729a9c
+              tag: 2.20.2@sha256:7da3fc20b49d87fb1c56e1f71651f3d5c735204e43585e69476ac01b08e72869
             env:
               ENVIRONMENT: "prod"
               WAKAPI_ALLOW_SIGNUP: "false"
