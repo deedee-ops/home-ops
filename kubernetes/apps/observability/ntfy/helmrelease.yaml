@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/binwiederhier/ntfy
-              tag: v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
+              tag: v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90
             args:
               - serve
             env:
