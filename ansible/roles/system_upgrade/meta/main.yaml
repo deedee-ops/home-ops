@@ -1,0 +1,18 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: system_upgrade
+  author: ajgon
+  description: Full upgrade of every package within the installed release
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - system
+dependencies: []

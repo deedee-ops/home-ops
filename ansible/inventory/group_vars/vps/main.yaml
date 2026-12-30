@@ -29,5 +29,8 @@ tailscale_relay_server_port: 40000
 # recovery console.
 tailscale_ssh_only: true
 
+# nothing scrapes mandark
+security_upgrades_metrics: false
+
 rustdesk_private_key: "{{ openbao_secrets.RUSTDESK_PRIVATE_KEY }}"
 rustdesk_public_key: "{{ openbao_secrets.RUSTDESK_PUBLIC_KEY }}"

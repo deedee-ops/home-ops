@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# ${distro_codename} is expanded by unattended-upgrades. `drop` clears the lists the package ships.
+security_upgrades_distributions:
+  Debian:
+    note: Debian's default also takes point releases.
+    drop:
+      - Unattended-Upgrade::Origins-Pattern
+    origin: origin=Debian,codename=${distro_codename}-security,label=Debian-Security
+  Ubuntu:
+    note: Ubuntu's default also takes the release pocket and ESM.
+    drop:
+      - Unattended-Upgrade::Allowed-Origins
+      - Unattended-Upgrade::Origins-Pattern
+    origin: origin=Ubuntu,archive=${distro_codename}-security,label=Ubuntu
+security_upgrades_distribution: "{{ security_upgrades_distributions[ansible_facts['distribution']] }}"
+
+security_upgrades_units:
+  - security-upgrades.service
+  - security-upgrades.timer
+security_upgrades_status_units:
+  - security-upgrades-status.service
+  - security-upgrades-status.timer

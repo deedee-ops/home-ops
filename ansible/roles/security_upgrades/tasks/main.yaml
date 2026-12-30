@@ -1,14 +1,21 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Assert the distribution is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in security_upgrades_distributions
+    fail_msg: "no security origin known for {{ ansible_facts['distribution'] }}, see security_upgrades_distributions"
+    quiet: true
+
 - name: Install unattended-upgrades
   ansible.builtin.apt:
     name: unattended-upgrades
     state: present
     install_recommends: false
 
-- name: Take upgrades from Debian Security only
-  ansible.builtin.copy:
-    src: 52home-ops-security
+- name: Take upgrades from the security suite only
+  ansible.builtin.template:
+    src: 52home-ops-security.j2
     dest: /etc/apt/apt.conf.d/52home-ops-security
     owner: root
     group: root
@@ -29,27 +36,23 @@
     owner: root
     group: root
     mode: "0644"
-  loop:
-    - security-upgrades.service
-    - security-upgrades.timer
-    - security-upgrades-status.service
-    - security-upgrades-status.timer
-  register: security_upgrades_units
+  loop: "{{ security_upgrades_units + (security_upgrades_status_units if security_upgrades_metrics else []) }}"
+  register: security_upgrades_installed_units
 
 # a running timer keeps its old schedule until it is restarted
 - name: Enable and start the timers
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: true
-    state: "{{ 'restarted' if security_upgrades_units is changed else 'started' }}"
+    state: "{{ 'restarted' if security_upgrades_installed_units is changed else 'started' }}"
     daemon_reload: true
-  loop:
-    - security-upgrades.timer
-    - security-upgrades-status.timer
+  loop: "{{ ['security-upgrades.timer'] + (['security-upgrades-status.timer'] if security_upgrades_metrics else []) }}"
   when: not ansible_check_mode
 
 - name: Publish the upgrade status now
   ansible.builtin.systemd_service:
     name: security-upgrades-status.service
     state: started
-  when: not ansible_check_mode
+  when:
+    - security_upgrades_metrics
+    - not ansible_check_mode

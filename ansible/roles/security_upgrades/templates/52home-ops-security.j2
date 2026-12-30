@@ -1,7 +1,9 @@
-// Managed by Ansible. Debian's default also takes point releases.
-#clear Unattended-Upgrade::Origins-Pattern;
+// Managed by Ansible. {{ security_upgrades_distribution.note }}
+{% for list in security_upgrades_distribution.drop %}
+#clear {{ list }};
+{% endfor %}
 Unattended-Upgrade::Origins-Pattern {
-        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+        "{{ security_upgrades_distribution.origin }}";
 };
 Unattended-Upgrade::Automatic-Reboot "false";
 // security-upgrades.timer runs it instead of apt-daily-upgrade.timer

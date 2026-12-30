@@ -1,8 +1,9 @@
 #!/usr/bin/python3
-"""Unattended upgrades from Debian Security. Never reboots.
+"""Unattended security upgrades. Never reboots.
 
-security-upgrades run     apt-get update + unattended-upgrade
-security-upgrades status  publish the last run and a pending reboot for the node exporter
+security-upgrades run              apt-get update + unattended-upgrade
+security-upgrades reboot-required  print why a reboot is needed, nothing when it is not
+security-upgrades status           publish the last run and a pending reboot for the node exporter
 """
 import glob
 import json
@@ -47,10 +48,22 @@ def newest_kernel():
     return max(releases, key=lambda r: [int(n) for n in re.findall(r"\d+", r)], default=os.uname().release)
 
 
+def reboot_reasons():
+    running, installed = os.uname().release, newest_kernel()
+    reasons = [f"running kernel {running}, newest installed {installed}"] if running != installed else []
+    if os.path.exists("/run/reboot-required"):
+        try:
+            with open("/run/reboot-required.pkgs", encoding="utf-8") as fh:
+                packages = sorted(set(fh.read().split()))
+        except FileNotFoundError:
+            packages = []
+        reasons.append("requested by " + (", ".join(packages) or "an installed package"))
+    return reasons
+
+
 def status():
     state = load()
     running, installed = os.uname().release, newest_kernel()
-    pending = running != installed or os.path.exists("/run/reboot-required")
     lines = []
 
     def add(name, text, value, lbl=""):
@@ -62,7 +75,7 @@ def status():
         add("security_upgrades_last_success_timestamp_seconds", "When the last successful upgrade run ended.",
             state["last_success"])
     add("security_upgrades_reboot_required", "1 if an installed upgrade needs a reboot.",
-        int(pending), f'{{running="{running}",installed="{installed}"}}')
+        int(bool(reboot_reasons())), f'{{running="{running}",installed="{installed}"}}')
     add("security_upgrades_status_timestamp_seconds", "When the upgrade status was last read.", int(time.time()))
     write(os.path.join(os.environ["TEXTFILE_DIR"], "security_upgrades.prom"), "".join(lines))
 
@@ -70,6 +83,8 @@ def status():
 if __name__ == "__main__":
     if sys.argv[1:] == ["run"]:
         run()
+    elif sys.argv[1:] == ["reboot-required"]:
+        print("\n".join(reboot_reasons()))
     elif sys.argv[1:] == ["status"]:
         status()
     else:

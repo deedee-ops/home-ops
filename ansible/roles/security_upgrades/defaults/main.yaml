@@ -1,4 +1,6 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
 security_upgrades_calendar: "*-*-* 10:00 Europe/Warsaw"
+# off: no status units, for hosts Prometheus does not scrape
+security_upgrades_metrics: true
 security_upgrades_textfile_directory: /run/prometheus-node-exporter

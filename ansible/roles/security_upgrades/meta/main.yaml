@@ -3,11 +3,14 @@
 galaxy_info:
   role_name: security_upgrades
   author: ajgon
-  description: Daily unattended upgrades from Debian Security only, without reboots
+  description: Daily unattended upgrades from the security suite only, without reboots
   license: MIT
   min_ansible_version: "2.15"
   platforms:
     - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
       versions:
         - all
   galaxy_tags:

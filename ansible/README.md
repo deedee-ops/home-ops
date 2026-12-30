@@ -15,8 +15,8 @@ cd ansible
 export ANSIBLE_USER_PASSWORD='...'    # login + sudo password for the unprivileged user
 export VAULT_TOKEN='...'              # OpenBao, see "Secrets"
 
-ansible-playbook site.yaml -e vps_host=mandark                  # vps group, from a tailnet device
-ansible-playbook site.yaml -e vps_host=mandark --check --diff   # dry run
+ansible-playbook site.yaml --limit vps -e vps_host=mandark                  # from a tailnet device
+ansible-playbook site.yaml --limit vps -e vps_host=mandark --check --diff   # dry run
 ansible-playbook site.yaml --limit nut
 ansible-playbook site.yaml --limit proxmox_backup
 ansible-playbook site.yaml --limit proxmox_ve
@@ -154,10 +154,23 @@ root, which would make the sudo password decorative. Use `sudo docker`, or set
 
 ### security_upgrades
 
-Daily `unattended-upgrades` from Debian Security only (Debian's default also takes point
-releases), for hosts with `security_upgrades_enabled: true`. Raspbian has no security suite,
-so it is for plain Debian only. It never reboots: `security_upgrades_*` metrics report the
-last run and a pending reboot. A failed `apt-get update` counts as a failed run.
+Daily `unattended-upgrades` from the security suite only (the defaults also take Debian's point
+releases, Ubuntu's release pocket and ESM), on the `vps` group and on `nut` hosts with
+`security_upgrades_enabled: true`. Debian and Ubuntu only: Raspbian has no security suite. It
+never reboots: `security_upgrades_*` metrics report the last run and a pending reboot, unless
+`security_upgrades_metrics` is `false` (`mandark`, which nothing scrapes). A failed
+`apt-get update` counts as a failed run.
+
+### system_upgrade
+
+`vps` only. `apt-get update` and a full-upgrade on every run: every package from every configured
+repository, Docker Engine included, within the installed release (a new Ubuntu release is never
+installed). Tailscale stays at its pin.
+
+So the monthly `ansible-playbook site.yaml --limit vps -e vps_host=mandark`, run on an up-to-date
+`master`, updates everything on `mandark`: the packages here, Tailscale and the compose stacks at
+the versions Renovate merged. When a reboot is pending, the last play says why and asks; anything
+but `y` leaves it for later.
 
 ### proxmox_disks
 
@@ -682,8 +695,8 @@ error rather than a clear one.
 
 Installs `tailscale` from its own apt repository, pinned to `tailscale_version`. Renovate
 tracks that version through the `ghcr.io/tailscale/tailscale` image, the same dependency
-as `docker/tailscale` on the NAS, so both move in one PR. A pinned version never moves on
-an apt upgrade.
+as `docker/tailscale` on the NAS, so both move in one PR. The pin is also written to
+`/etc/apt/preferences.d/tailscale`, so an apt upgrade never moves it.
 
 The first run logs in with `tailscale_auth_key` — a tagged, preauthorized, single-use key
 minted by opentofu, stored in OpenBao. Once logged in, the node identity lives in

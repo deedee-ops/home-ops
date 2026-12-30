@@ -144,6 +144,9 @@
     - role: tailscale
     # before docker: the keypair has to be in place when the docker role starts the stack
     - role: rustdesk
+    - role: security_upgrades
+    # after tailscale, which pins its package; before docker, whose stacks then start on the new engine
+    - role: system_upgrade
     - role: docker
 
 - name: Provision NUT server
@@ -217,3 +220,29 @@
     - role: node_exporter
     # after node_exporter: publishes into its textfile directory
     - role: proxmox_upgrade
+
+# Last on purpose: every other play is done when it asks.
+- name: Offer a reboot of the VPS
+  hosts: vps
+  gather_facts: false
+  tasks:
+    - name: Check whether a reboot is needed
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/security-upgrades
+          - reboot-required
+      register: vps_reboot_required
+      changed_when: false
+
+    - name: Ask for the reboot
+      ansible.builtin.pause:
+        prompt: |-
+          {{ inventory_hostname }} needs a reboot:
+          {{ vps_reboot_required.stdout }}
+          Reboot now? [y/N]
+      register: vps_reboot_answer
+      when: vps_reboot_required.stdout | default('') | length > 0
+
+    - name: Reboot
+      ansible.builtin.reboot:
+      when: vps_reboot_answer.user_input | default('') | trim | lower in ['y', 'yes']

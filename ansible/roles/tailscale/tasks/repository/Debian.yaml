@@ -28,6 +28,19 @@
     signed_by: /etc/apt/keyrings/tailscale.gpg
     state: present
 
+# the version in the install below holds only for that task, a full-upgrade would move past it
+- name: Pin Tailscale to its version
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      Package: tailscale
+      Pin: version {{ tailscale_version | regex_replace('^v', '') }}
+      Pin-Priority: 1001
+    dest: /etc/apt/preferences.d/tailscale
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Install Tailscale
   ansible.builtin.apt:
     name: "tailscale={{ tailscale_version | regex_replace('^v', '') }}"
