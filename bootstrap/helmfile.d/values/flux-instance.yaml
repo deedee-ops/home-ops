@@ -2,7 +2,7 @@
 # Bootstrap only: Flux replaces these with kubernetes/apps/flux-system/flux/instance/helmrelease.yaml.
 instance:
   distribution:
-    artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0
+    artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.66.0
     registry: ghcr.io/fluxcd
   cluster:
     networkPolicy: false
