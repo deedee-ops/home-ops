@@ -15,7 +15,7 @@ terraform {
       version = "0.30.0"
     }
   }
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.7.0"
 
   backend "s3" {
     bucket = "states"
@@ -28,6 +28,20 @@ terraform {
 
     endpoints = {
       s3 = "https://s3.ajgon.casa"
+    }
+  }
+
+  encryption {
+    key_provider "pbkdf2" "main" {
+      passphrase = var.tfvars_passphrase
+      iterations = 600000
+    }
+
+    method "aes_gcm" "main" { keys = key_provider.pbkdf2.main }
+
+    state {
+      enforced = true
+      method   = method.aes_gcm.main
     }
   }
 }

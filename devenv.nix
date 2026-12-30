@@ -64,6 +64,7 @@ in
     ARCANE_API_KEY = config.secretspec.secrets.ARCANE_API_KEY;
     AWS_ACCESS_KEY_ID = config.secretspec.secrets.AWS_ACCESS_KEY_ID;
     AWS_SECRET_ACCESS_KEY = config.secretspec.secrets.AWS_SECRET_ACCESS_KEY;
+    TF_VAR_tfvars_passphrase = config.secretspec.secrets.TOFU_STATE_PASSPHRASE;
     TOFU_TFVARS = config.secretspec.secrets.TOFU_TFVARS;
     VAULT_TOKEN = config.secretspec.secrets.VAULT_TOKEN;
   };

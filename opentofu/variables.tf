@@ -1,3 +1,8 @@
+variable "tfvars_passphrase" {
+  type      = string
+  sensitive = true
+}
+
 variable "cloudflare_account_id" {
   description = "Account ID for Cloudflare account"
   type        = string
