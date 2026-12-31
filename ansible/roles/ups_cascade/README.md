@@ -418,7 +418,10 @@ would bring it back. A dispatcher script at
 so hosts on dhcpcd or systemd-networkd get the unit and nothing else.
 
 Both `ups-cascade.service` and `ups-cascade-recover.service` declare `Wants=` and
-`After=` on the route unit, so neither can start against an unreachable API.
+`After=` on the route unit, so they start after its first attempt. They don't wait for
+it to succeed: after a power cut the switch comes up later than the Pi, and without a
+link the kernel refuses the route (`Nexthop has invalid gateway`). The unit then retries
+every 10 s until the link is up. The recovery polls the API anyway.
 
 Note this affects the VIP only. The node addresses `192.168.42.21-23` that
 `talosctl` uses are ordinary L2 hosts and must not be routed.

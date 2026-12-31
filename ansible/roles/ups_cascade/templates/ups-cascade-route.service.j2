@@ -8,6 +8,9 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# The switch can come up after the Pi; without a link the route is refused.
+Restart=on-failure
+RestartSec=10
 ExecStart=/usr/sbin/ip route replace {{ ups_cascade_api_vip }}/32{% for node in ups_cascade_nodes %} nexthop via {{ node.addr }}{% endfor %}
 
 ExecStop=-/usr/sbin/ip route del {{ ups_cascade_api_vip }}/32
