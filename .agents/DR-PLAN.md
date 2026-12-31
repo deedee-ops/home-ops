@@ -247,7 +247,7 @@ internet: section 5.
 - Tailscale SaaS, managed in `opentofu/tailscale.tf` (policy, DNS, settings, node keys). OAuth client tag
   `tag:provisioner` owns `tag:router` + `tag:edge` (client can mint keys only for its exact tag set or owned tags).
 - Login: Pocket-ID OIDC (`id.${ROOT_DOMAIN}`, public backend-only route) + break-glass passkey.
-- Tailnet Lock ON, signing nodes liadtop + work, NOT manageable by tofu/API. New nodes need a key pre-signed on a
+- Tailnet Lock ON, signing nodes liadtop + nas, NOT manageable by tofu/API. New nodes need a key pre-signed on a
   signing node: `tofu output -raw tailscale_<node>_auth_key | xargs tailscale lock sign`. Disablement secrets
   offline (KeePassXC + offline copy).
 - NAS: `docker/tailscale` (host network) = subnet router `192.168.42.0/24`, `192.168.2.0/24` + exit node,

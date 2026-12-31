@@ -141,7 +141,7 @@ resource "tailscale_dns_configuration" "dns" {
 
 # Node bootstrap keys - one per tagged node, tagged, preauthorized, single-use.
 #
-# Tailnet Lock is on (signing nodes: liadtop, work). It is deliberately out of
+# Tailnet Lock is on (signing nodes: liadtop, nas). It is deliberately out of
 # reach of the API, so it is not managed here: it was enabled once with
 # `tailscale lock init` on a signing node. A node joining with an unsigned key
 # stays locked out until signed, so every key below is signed *before* use, on

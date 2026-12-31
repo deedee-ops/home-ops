@@ -8,15 +8,6 @@ spec:
   groups:
     - name: nas.rules
       rules:
-        - alert: NASVMsUnmounted
-          expr: >-
-            up{node="nas",job="node-exporter"} == 1
-            AND on (node) absent(node_filesystem_mount_info{mountpoint="/mnt/fast/vms", node="nas"})
-          for: 5m
-          labels:
-            severity: warning
-          annotations:
-            summary: NAS /mnt/fast/vms is not mounted.
         - alert: NASTankUnmounted
           expr: >-
             up{node="nas",job="node-exporter"} == 1
