@@ -274,7 +274,7 @@
     - ups-cascade-check.timer
   notify: Restart ups-cascade
 
-# NetworkManager owns the link on Raspberry Pi OS and drops routes it does not
+# NetworkManager owns the link on the Pi and drops routes it does not
 # manage whenever it reactivates a connection, so the boot-time unit alone would
 # not survive a switch reboot or a cable flap.
 - name: Check for the NetworkManager dispatcher

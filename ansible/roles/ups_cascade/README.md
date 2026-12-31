@@ -33,26 +33,53 @@ Ordering is forced by two dependencies:
 
 ## Budget
 
-`battery.runtime` reads 840s at 42% of 450W — roughly **189W draw, 44Wh usable**.
-Worst case, every phase pinned to its deadline:
+Load is ~55% of 450W with everything up, and the battery then loses **~9.6%/min**
+(measured 2026-12-31, below). What each case leaves:
 
-| Phase | Duration | Load | Cumulative |
+| Case | Point of no return | Nodes down | Handoff |
 | --- | --- | --- | --- |
-| ride-through | 60s | 189W | 7% |
-| Talos cascade | 420s | 189W | 57% |
-| nodes powering off | 120s | 189W | 71% |
-| NAS shutdown | 300s | ~100W | 90% |
-| Pi + killpower | ~60s | ~55W | 92% |
+| Measured, drain 44s | 2:18, 78% | 4:15, 64% | 4:32, 63% |
+| Estimate, drain hits its 180s cap | 4:34, ~56% | 6:31, ~42% | 6:48, ~41% |
+| Estimate, every phase at its deadline | 8:00, ~23% | 10:00, ~6% | does not fit |
 
-It fits because the expensive phase is also the first one; everything after runs
-on roughly half the load.
+**The deadlines no longer fit all together.** They did at the August load (42%,
+6.3%/min). Now `upsmon` would see LB at 15% (`nut_battery_charge_low`) about 9 minutes
+in, and shut down with the nodes still powering off. That takes several phases going
+wrong in one run; a slow drain alone still leaves ~40% at handoff. More load or an
+older battery eats into that, so re-measure when either changes.
+
+### Measured, 2026-12-31
+
+First full run with PVE and with the Pi on Debian, load 56% at the start. Nothing hit a
+deadline.
+
+| Event | Since `mains_lost` | Charge |
+| --- | --- | --- |
+| `talos_begin` | 1:02 | 91% |
+| `talos_cordoned` | 1:29 | 86% |
+| `talos_drained` (44s) | 2:13 | 79% |
+| `talos_point_of_no_return`, `pve_begin` | 2:18 | 78% |
+| `pve_down` (13s) | 2:31 | 76% |
+| `talos_nodes_down` | 4:15 | 64% |
+| `nas_down` | 4:27 | 63% |
+| `handoff` | 4:32 | 63% |
+| FSD at 20% | 21:09 | 20% |
+| `pi_shutdown`, then the bank is cut | 21:16 | 19% |
+
+- Discharge: ~9.6%/min up to the point of no return (46-60% load), ~8.5%/min averaged
+  up to `talos_nodes_down`, ~2%/min after handoff (15-17% load).
+- **The end is a cliff**: 28% to 20% in the last minute, at unchanged load. Don't lower
+  `ups_cascade_fsd_charge`.
+- `nas_down` means port 22 closed, not powered off: the load dropped only 25s later and
+  settled after ~2 min. Harmless, handoff leaves far more time than that.
+- Recovery: Pi booted 19:47:40, nodes `Ready` 19:52:33, uncordoned by 19:52:41. The NAS
+  stayed off, see item 4 of "Verify after first apply".
 
 ### Measured, 2026-08-09
 
-Three real discharges agree: **~6.3%/min at full load**, so ~16 minutes total —
-slightly better than the estimate above. Load reads 40–42% with everything up and
-drops to 27–28% once the NAS is down, i.e. the NAS alone is ~67W. Phase timings
-from the first full run:
+Three real discharges agree: **~6.3%/min at full load**, so ~16 minutes total. Load
+read 40–42% with everything up and dropped to 27–28% once the NAS was down, i.e. the
+NAS alone is ~67W. Phase timings from the first full run:
 
 | Phase | Elapsed | Charge spent |
 | --- | --- | --- |
@@ -69,10 +96,10 @@ three never do (`flux-system/helm-controller`, `system-upgrade/tuppr` ×2), so t
 timeout is only ever spent waiting for pods that were never going to finish.
 Lowering it further is tempting but not yet justified — the bulk phase took ~50s
 in one run and closer to ~170s in another, and the cause of that spread is
-unknown. See `PROMPT.md`.
+unknown.
 
 Triggering on time-on-battery rather than a charge threshold is deliberate. A
-14-minute UPS is not a ride-through device. Waiting for, say, 50% charge would
+10-minute UPS is not a ride-through device. Waiting for, say, 50% charge would
 consume half the runway before the cascade even starts, and the cascade needs
 most of it.
 
@@ -202,8 +229,8 @@ return; past it the NAS goes anyway (`pve_timeout`). The NAS deadline starts onl
 after that wait. Events: `pve_begin`, `pve_shutdown_issued` |
 `pve_shutdown_failed` | `pve_unreachable`, then `pve_down` | `pve_timeout`.
 
-The PVE host replaced the old claude NUC on the same outlet with a similar
-mini-PC draw, so the budget above is unchanged. In the worst case the wait adds up
+On 2026-12-31 PVE was down 13 s after the call, long before the nodes, so it cost no
+extra time. In the worst case the wait adds up
 to `ups_cascade_pve_deadline` minus the nodes' power-off time before the NAS
 phase, at the lower post-Talos load.
 
@@ -231,7 +258,7 @@ on every write and mirrored to the journal. Two record types:
 ```
 
 `sample` records are emitted every `poll_interval` whenever the phase is not
-`IDLE`, so a full 14-minute discharge is about 170 lines. That is deliberate:
+`IDLE`, so a full 20-minute discharge is about 250 lines. That is deliberate:
 **the log doubles as the calibration dataset**, and after the first real outage
 the discharge curve is available without staging a test.
 
@@ -245,8 +272,8 @@ keeping for years, at a few KB per event.
 
 ### The journal is kept across reboots
 
-Raspberry Pi OS ships `Storage=volatile`, which loses the journal on every reboot,
-including the Pi's own shutdown at the end of a cascade. The role overrides it with
+The Pi used to run Raspberry Pi OS, which ships `Storage=volatile` and loses the
+journal on every reboot, including the Pi's own shutdown at the end of a cascade. The role overrides it with
 `/etc/systemd/journald.conf.d/50-ups-cascade.conf` (`Storage=persistent`, capped at
 `ups_cascade_journal_max_use`). SD card wear is negligible: an idle Pi writes a few
 entries an hour, and journald's sync interval would not batch them anyway, because the
@@ -382,7 +409,7 @@ which waits for all three `Ready` before doing anything. A failure degrades into
 `force_shutdown_all`, which is safe. Do not "improve" this by pointing it at a
 single node — that trades a third of the flows for all of them.
 
-The unit alone is not sufficient. NetworkManager owns the link on Raspberry Pi OS
+The unit alone is not sufficient. NetworkManager owns the link on the Pi
 and flushes routes it does not manage whenever it reactivates a connection, so a
 switch reboot or a cable flap would silently drop the route and only a reboot
 would bring it back. A dispatcher script at
@@ -500,9 +527,9 @@ matters for a path that runs at most a couple of times a year.
 
 ## What this role does not own
 
-- **NUT server config** — `nut` role. Two settings there exist for this one:
-  `allow_killpower = 1` (without it the Pi never cuts the bank and the UPS just
-  runs flat) and `SHUTDOWNCMD` pointing at this role's wrapper.
+- **NUT server config** — `nut` role. Three settings there exist for this one:
+  `POWEROFF_WAIT` and `ignorelb` (both under "Verify after first apply"), and
+  `SHUTDOWNCMD` pointing at this role's wrapper.
 - **TrueNAS** — configured by hand. Its native UPS service should be a NUT
   secondary against `nutpi` set to shut down **on low battery**, as a dead-man
   backstop for the case where the Pi itself is dead. It must not be set to
@@ -535,7 +562,8 @@ None of these can be checked from the repo, and each fails silently:
 
    **Verified on hardware 2026-08-09**: unplugged, `upsmon -c fsd`, `ups.status`
    showed `FSD`, the Pi halted within seconds, the UPS cut the bank a few seconds
-   later, and everything powered back on when mains was restored. Note this only
+   later, and everything powered back on when mains was restored. Verified again on
+   Debian 2026-12-31, at the end of a full cascade. Note this only
    works **on battery** — with mains present `shutdown.return` re-energises
    immediately, so testing it on line power proves nothing.
 3. `ups.conf` has `ignorelb`, `override.battery.charge.low` and
@@ -562,10 +590,10 @@ None of these can be checked from the repo, and each fails silently:
    correct and expected.
 4. **BIOS "power on after AC loss"** on all three Talos nodes *and* the NAS. A
    flawless shutdown that needs four power buttons pressed is a poor outcome.
-   Confirmed working 2026-08-09: all four booted unattended after the bank was
-   re-energised.
+   Confirmed 2026-08-09 on all four. **Check it again after every BIOS reset or CPU
+   swap**: on 2026-12-31 the NAS stayed off because a CPU swap had reset it.
 5. **BIOS "power on after AC loss" on the PVE host** (MS-01) too, or its guests,
-   this box's agent among them, stay off after an outage.
+   the claude VM among them, stay off after an outage. Confirmed 2026-12-31.
 6. The NAS accepts the provisioned key and the sudo rule. Note `system.shutdown`
    takes a **mandatory reason** since TrueNAS 25.04, and plain `midclt call`
    returns a job id and exits 0 even when the job then fails validation — hence
