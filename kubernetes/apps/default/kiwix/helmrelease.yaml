@@ -97,6 +97,8 @@ spec:
               pullPolicy: IfNotPresent
             args:
               - -d
+              - -l
+              - DK
               - /data
             env:
               KNOWN_UNMATCHED: randomnerdtutorials wikihow_en_maxi
