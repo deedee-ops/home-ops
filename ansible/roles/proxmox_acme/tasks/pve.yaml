@@ -144,7 +144,7 @@
     - proxmox_acme_domains | length > 0
     - proxmox_acme_cert.rc != 0 or proxmox_acme_node_update is changed
 
-# pve-daily-update renews ACME certificates within 30 days of expiry
+# pve-daily-update renews in the last third of the certificate's lifetime
 - name: Enable the daily renewal
   ansible.builtin.systemd_service:
     name: pve-daily-update.timer

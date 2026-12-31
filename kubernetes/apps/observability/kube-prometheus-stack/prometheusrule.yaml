@@ -254,17 +254,17 @@ spec:
             summary: "PBS {{ $labels.kind }} job {{ $labels.id }} is {{ $value | humanizeDuration }} past its schedule."
             description: The job did not start; check proxmox-backup-proxy on pbs.
         - alert: PBSCertificateExpiringSoon
-          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 21 * 86400
+          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 7 * 86400
           for: 1h
           labels:
             severity: warning
           annotations:
             summary: "The PBS certificate expires in {{ $value | humanizeDuration }}."
             description: >-
-              ACME renewal from OpenBao starts 30 days before expiry, so it has been failing for days. Check
+              ACME renewal from OpenBao starts about 10 days before expiry, so it has been failing for days. Check
               proxmox-backup-daily-update.service on pbs.
         - alert: PBSCertificateExpiring
-          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 7 * 86400
+          expr: pbs_certificate_expiry_timestamp_seconds{node="pbs"} - time() < 3 * 86400
           for: 1h
           labels:
             severity: critical
@@ -414,17 +414,17 @@ spec:
           annotations:
             summary: "{{ $labels.chip }} {{ $labels.sensor }} on proxmox is within 5°C of its critical temperature."
         - alert: PVECertificateExpiringSoon
-          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 21 * 86400
+          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 7 * 86400
           for: 1h
           labels:
             severity: warning
           annotations:
             summary: "The PVE certificate expires in {{ $value | humanizeDuration }}."
             description: >-
-              ACME renewal from OpenBao starts 30 days before expiry, so it has been failing for days. Check
+              ACME renewal from OpenBao starts about 10 days before expiry, so it has been failing for days. Check
               pve-daily-update.service on proxmox.
         - alert: PVECertificateExpiring
-          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 7 * 86400
+          expr: pve_certificate_expiry_timestamp_seconds{node="proxmox"} - time() < 3 * 86400
           for: 1h
           labels:
             severity: critical

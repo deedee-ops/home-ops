@@ -133,7 +133,7 @@
   register: proxmox_acme_cert
   when: proxmox_acme_domains | length > 0
 
-# --force: PBS only orders when the current certificate expires within 30 days
+# --force: PBS only orders in the last third of the current certificate's lifetime
 - name: Order the certificate
   ansible.builtin.command:
     argv:
@@ -148,7 +148,7 @@
     - proxmox_acme_domains | length > 0
     - proxmox_acme_cert.rc != 0 or proxmox_acme_node_update is changed
 
-# proxmox-backup-daily-update renews ACME certificates within 30 days of expiry
+# proxmox-backup-daily-update renews in the last third of the certificate's lifetime
 - name: Enable the daily renewal
   ansible.builtin.systemd_service:
     name: proxmox-backup-daily-update.timer

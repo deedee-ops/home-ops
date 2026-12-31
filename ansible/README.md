@@ -108,7 +108,7 @@ Creates the user, sets its password from `$ANSIBLE_USER_PASSWORD` (hashed on the
 node with a salt derived from the user name, so re-runs are idempotent), grants sudo that
 **requires that password** via `/etc/sudoers.d/<name>`, and writes `authorized_keys`.
 The same file sets `timestamp_timeout=0`, so the password is asked on every `sudo`, not
-cached: Raspberry Pi OS ships `timestamp_type=global` (`010_global-tty`), which would
+cached: a `timestamp_type=global` drop-in, as Raspberry Pi OS ships (`010_global-tty`), would
 otherwise let every session of the user, including non-interactive ssh, reuse one
 password entry for 15 minutes. Ansible is unaffected, it passes the password on each
 `become`.
@@ -419,11 +419,13 @@ deactivate the account; the contact is updated in place.
 With `proxmox_acme_domains` (per host in `hosts.yaml`) the node gets those domains with the
 built-in `standalone` plugin: HTTP-01, PBS listens on `:80` only while an order runs, so
 the name has to resolve to the host from OpenBao (the NAS). The role orders a certificate
-(`acme cert order --force`; without it PBS only orders within 30 days of expiry) when the
+(`acme cert order --force`; without it PBS only orders when renewal is due) when the
 one served does not chain to the system store, has expired or misses a domain, or when the
 domains changed, then checks `:8007` serves a certificate that verifies for the first
-domain. Renewal is PBS' own: `proxmox-backup-daily-update.timer` renews ACME certificates
-within 30 days of expiry. OpenBao issues ~32-day certificates, so that is every few days.
+domain. Renewal is PBS' own: `proxmox-backup-daily-update.timer` renews once two
+thirds of the lifetime have passed (half for certificates under 10 days). OpenBao issues
+~32-day certificates, so that is every ~3 weeks, ~10 days before expiry. The alerts warn at
+7 days and turn critical at 3.
 
 PVE works the same through `pvesh`: the account is cluster wide (`/cluster/acme/account`),
 the domains are node config (`acme`, `acmedomain0..4`, written to the node's real name, as
