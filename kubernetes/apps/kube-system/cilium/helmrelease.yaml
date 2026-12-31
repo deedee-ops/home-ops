@@ -71,6 +71,9 @@ spec:
         prometheus:
           serviceMonitor:
             enabled: true
+      tls:
+        auto:
+          method: cronJob
       ui:
         enabled: true
         rollOutPods: true
