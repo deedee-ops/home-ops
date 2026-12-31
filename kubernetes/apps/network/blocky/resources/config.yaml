@@ -92,8 +92,9 @@ blocking:
     refreshPeriod: 4h
     downloads:
       timeout: 60s
-      attempts: 5
+      attempts: 60
       cooldown: 10s
+      cachePath: /app/cache
 
 caching:
   prefetching: true

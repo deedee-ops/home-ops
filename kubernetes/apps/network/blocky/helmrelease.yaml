@@ -104,6 +104,10 @@ spec:
           - port: http
             path: /metrics
     persistence:
+      cache:
+        type: emptyDir
+        globalMounts:
+          - path: /app/cache
       config:
         type: configMap
         name: blocky-configmap
