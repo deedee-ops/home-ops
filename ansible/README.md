@@ -163,14 +163,19 @@ never reboots: `security_upgrades_*` metrics report the last run and a pending r
 
 ### system_upgrade
 
-`vps` only. `apt-get update` and a full-upgrade on every run: every package from every configured
-repository, Docker Engine included, within the installed release (a new Ubuntu release is never
-installed). Tailscale stays at its pin.
+`vps` and `nut`. `apt-get update` and a full-upgrade on every run: every package from every configured
+repository, Docker Engine included, within the installed release (a new Ubuntu or Debian release
+is never installed). Tailscale stays at its pin.
 
-So the monthly `ansible-playbook site.yaml --limit vps -e vps_host=mandark`, run on an up-to-date
-`master`, updates everything on `mandark`: the packages here, Tailscale and the compose stacks at
-the versions Renovate merged. When a reboot is pending, the last play says why and asks; anything
-but `y` leaves it for later.
+So a run on an up-to-date `master` updates everything on the host, the versions Renovate merged
+included. When a reboot is pending, the last play says why and asks; anything but `y` leaves it for
+later.
+
+- `ansible-playbook site.yaml --limit vps -e vps_host=mandark`: also Tailscale and the compose
+  stacks. Monthly, as nothing reports that `mandark` is behind.
+- `ansible-playbook site.yaml --limit nut`: also `talosctl` and `kubectl`. When an alert or the audit
+  asks for it, never during a power cut: the UPS is not watched while NUT upgrades or the Pi reboots.
+  After the reboot the play runs the UPS cascade check and fails if any part of it does.
 
 ### proxmox_disks
 
