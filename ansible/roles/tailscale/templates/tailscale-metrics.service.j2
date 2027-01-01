@@ -1,0 +1,12 @@
+# Managed by Ansible.
+[Unit]
+Description=Publish the tailscaled metrics
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tailscale metrics write {{ tailscale_metrics_textfile_directory }}/tailscaled.prom
+# no file rather than an old one when tailscaled is down: the alerts then see the router as gone
+ExecStopPost=/bin/sh -c '[ "$$SERVICE_RESULT" = success ] || rm -f {{ tailscale_metrics_textfile_directory }}/tailscaled.prom'
+LogLevelMax=notice
+SyslogLevel=warning

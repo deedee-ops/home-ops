@@ -3,6 +3,25 @@
 - name: Install Tailscale from its package repository
   ansible.builtin.include_tasks: "repository/{{ ansible_facts['os_family'] }}.yaml"
 
+- name: Set the tailscaled log upload
+  ansible.builtin.lineinfile:
+    path: /etc/default/tailscaled
+    regexp: ^TS_NO_LOGS_NO_SUPPORT=
+    line: TS_NO_LOGS_NO_SUPPORT=true
+    state: "{{ 'present' if tailscale_no_logs else 'absent' }}"
+  notify: Restart tailscaled
+
+- name: Forward packets
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-tailscale.conf
+    state: present
+  loop:
+    - net.ipv4.ip_forward
+    - net.ipv6.conf.all.forwarding
+  when: tailscale_advertise_routes | length > 0 or tailscale_advertise_exit_node
+
 - name: Enable tailscaled
   ansible.builtin.systemd_service:
     name: tailscaled
@@ -53,10 +72,16 @@
       - set
       - "--hostname={{ tailscale_hostname }}"
       - "--accept-routes={{ tailscale_accept_routes | bool | lower }}"
+      - "--advertise-routes={{ tailscale_advertise_routes | join(',') }}"
+      - "--advertise-exit-node={{ tailscale_advertise_exit_node | bool | lower }}"
       - "--accept-dns={{ tailscale_accept_dns | bool | lower }}"
       - "--auto-update={{ tailscale_auto_update | bool | lower }}"
       - "--relay-server-port={{ tailscale_relay_server_port }}"
   changed_when: false
+
+- name: Publish the metrics
+  ansible.builtin.include_tasks: metrics.yaml
+  when: tailscale_metrics
 
 - name: Restrict ssh to the tailnet
   ansible.builtin.include_tasks: ssh-only.yaml

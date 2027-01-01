@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Install the metrics units
+  ansible.builtin.template:
+    src: "tailscale-metrics.{{ item }}.j2"
+    dest: "/etc/systemd/system/tailscale-metrics.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+
+- name: Enable and start the metrics timer
+  ansible.builtin.systemd_service:
+    name: tailscale-metrics.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Publish the metrics now
+  ansible.builtin.systemd_service:
+    name: tailscale-metrics.service
+    state: started
+  when: not ansible_check_mode

@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: cloud_guest
+  author: ajgon
+  description: Finish a VM created from a cloud image (guest agent, no passwordless sudo)
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - cloud
+dependencies: []

@@ -19,12 +19,25 @@ tailscale_advertise_tags: []
 # Install routes advertised by subnet routers. Linux defaults to off.
 tailscale_accept_routes: false
 
+# Subnets to route for the tailnet. With these or the exit node, IP forwarding is switched on.
+tailscale_advertise_routes: []
+
+# Offer this node as an exit node; a device uses it only when told to.
+tailscale_advertise_exit_node: false
+
 # Use the tailnet DNS settings (MagicDNS + global nameserver).
 tailscale_accept_dns: true
 
 # Let tailscaled update itself. Off: the tailnet-wide default (auto-updates on) would
 # otherwise switch it on for apt installs and move the node past tailscale_version.
 tailscale_auto_update: false
+
+# Upload no logs to Tailscale (their support cannot help then).
+tailscale_no_logs: false
+
+# Publish tailscaled's metrics through the node exporter's textfile directory.
+tailscale_metrics: false
+tailscale_metrics_textfile_directory: /run/prometheus-node-exporter
 
 # UDP port to serve as a peer relay on; empty disables the relay.
 tailscale_relay_server_port: ""
