@@ -65,7 +65,7 @@ spec:
             - name: cache
               storageClass: ceph-block
               accessMode: ReadWriteOnce
-              size: 10Gi
+              size: 20Gi
               advancedMounts:
                 app:
                   - path: /.cache
