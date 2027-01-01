@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/johly/airtrail
-              tag: v3.16.0@sha256:f864f8e7d47e2697675cf08196d8792a6a3fdc10a8e2a48fe9d20918766be167
+              tag: v3.17.0@sha256:e5deba71c1f4b8cda859fd9d79ad129908d213b54ed8bc49f30b8d020dacd7d9
             command:
               - /bin/sh
               - -c
