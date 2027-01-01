@@ -16,7 +16,6 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T20 | MUST | off-site kit (ISOs, config backups, bundles, seeds): list in `DR-OFFSITE.md`, nothing prepared | A+B | A0/B0 |
 | T18 | MUST | git mirror on the NAS for Flux + Arcane (GitHub unreachable in A) | A | S5, S10 |
 | T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
-| T6 | MUST | PXE from the pxe bucket (branch `claude/netboot-talos`, accept test open); installer OK via factory cache | A | S7-S8 |
 | T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
 | T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
 | T23 | MUST | garage from scratch: layout, buckets, keys + grants are not in git; mirrors need re-upload | B | B2 |
@@ -430,11 +429,15 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   mechanical rewrite. VERIFY first.
 - accept: cluster reconciles from OCI artifact with github.com unreachable.
 
-### T6 Talos boot without talos-factory (MUST)
+### T6 Talos boot without talos-factory (MUST; DONE 2027-01-01)
 
-- status 2026-12-21: PXE moved to the pxe bucket (branch `claude/netboot-talos`, QEMU-tested to maintenance mode);
-  installer stays on the factory URL (offline-safe, see 1.3). Left: accept test on a real node with
-  talos-factory stopped. The plan below is the original one.
+- DONE: blossom booted Talos from the pxe bucket with talos-factory stopped (Secure Boot on, TPM unlocked the disk, no
+  reinstall). Boot only, by the user's choice: an install without the factory was not tried on a real node.
+- The first try failed: only the onboard port (I225-V) can PXE boot, and it sat on the Ceph network (VLAN 41: no DHCP
+  boot options, no route to the NAS). Since 2027-01-01 the onboard port is the node network (VLAN 42) on all three nodes
+  and the second port (I226-V) is Ceph. Keep it that way on new hardware: the PXE port goes to the k8s switch.
+- A node with Talos on its disk boots as itself over PXE, it does not enter maintenance mode.
+- The plan below is the original one.
 
 - what:
   - PXE: download current secure-boot PXE assets (UKI/kernel+initramfs for schematic `3158c22e...` v1.14.8) into
@@ -679,9 +682,9 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ## 4. Priority order
 
-T13 -> T23 -> T20 -> T18 -> T2 -> T1 -> T6 -> T4 -> T5 -> T16 -> T21 -> T15 -> T9 -> T10 -> T11;
+T13 -> T23 -> T20 -> T18 -> T2 -> T1 -> T4 -> T5 -> T16 -> T21 -> T15 -> T9 -> T10 -> T11;
 T7 (one-off warm) right before the DR/rehearsal; T17 only if running-cluster outages matter.
-T3, T8 done 2026-12-14, T12, T22 2026-12-15, T14 2027-01-01; T19 dropped.
+T3, T8 done 2026-12-14, T12, T22 2026-12-15, T6, T14 2027-01-01; T19 dropped.
 Small, both-scenario items first; the A-only cache work after.
 
 ## 5. Unavoidable internet (document, do not solve unless asked)
