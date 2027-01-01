@@ -6,7 +6,8 @@ ups_cascade_cluster: deedee
 ups_cascade_poll_interval: 5
 ups_cascade_ride_through: 60
 ups_cascade_ol_stable: 30
-ups_cascade_talos_deadline: 420
+# has to cover preflight and cordon (~35 s) plus both timeouts of the script below
+ups_cascade_talos_deadline: 300
 ups_cascade_nodes_down_deadline: 120
 ups_cascade_nas_deadline: 300
 ups_cascade_abort_cooldown: 900
@@ -18,7 +19,7 @@ ups_cascade_recover_deadline: 1200
 ups_cascade_fsd_charge: 20
 
 ups_cascade_ups_drain_timeout: 180
-ups_cascade_ups_mount_timeout: 120
+ups_cascade_ups_mount_timeout: 60
 
 ups_cascade_dry_run: false
 

@@ -114,7 +114,7 @@ class Config:
         self.poll_interval = env_int("UPS_CASCADE_POLL_INTERVAL", 5)
         self.ride_through = env_int("UPS_CASCADE_RIDE_THROUGH", 60)
         self.ol_stable = env_int("UPS_CASCADE_OL_STABLE", 30)
-        self.talos_deadline = env_int("UPS_CASCADE_TALOS_DEADLINE", 420)
+        self.talos_deadline = env_int("UPS_CASCADE_TALOS_DEADLINE", 300)
         self.nodes_down_deadline = env_int("UPS_CASCADE_NODES_DOWN_DEADLINE", 120)
         self.nas_deadline = env_int("UPS_CASCADE_NAS_DEADLINE", 300)
         self.abort_cooldown = env_int("UPS_CASCADE_ABORT_COOLDOWN", 900)

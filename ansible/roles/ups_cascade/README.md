@@ -40,13 +40,17 @@ Load is ~55% of 450W with everything up, and the battery then loses **~9.6%/min*
 | --- | --- | --- | --- |
 | Measured, drain 44s | 2:18, 78% | 4:15, 64% | 4:32, 63% |
 | Estimate, drain hits its 180s cap | 4:34, ~56% | 6:31, ~42% | 6:48, ~41% |
-| Estimate, every phase at its deadline | 8:00, ~23% | 10:00, ~6% | does not fit |
+| Estimate, Talos and nodes-down at their deadlines | 6:00, ~42% | 8:00, ~25% | 8:15, ~24% |
 
-**The deadlines no longer fit all together.** They did at the August load (42%,
-6.3%/min). Now `upsmon` would see LB at 15% (`nut_battery_charge_low`) about 9 minutes
-in, and shut down with the nodes still powering off. That takes several phases going
-wrong in one run; a slow drain alone still leaves ~40% at handoff. More load or an
-older battery eats into that, so re-measure when either changes.
+The Talos deadline went from 420s to 300s on 2027-01-01, and the mount timeout from 120s to
+60s: at this load the old ones left ~6% once the nodes were off, below LB at 15%
+(`nut_battery_charge_low`), where `upsmon` shuts down on its own. 300s covers preflight and
+cordon (19s + 8s measured, cordon 15s in August), the drain cap (180s) and the mount timeout
+(60s, measured 5s).
+
+**What still does not fit**: a second nodes-down window (the retry, +120s), or PVE or the NAS
+running into their own 300s deadlines as well. More load or an older battery eats into the
+rest, so re-measure when either changes.
 
 ### Measured, 2026-12-31
 
@@ -115,7 +119,7 @@ RIDE_THROUGH ──────────── mains_lost
   │                          abort disabled for this run
   └─ 60s elapsed ──────── ride_through_expired
        ▼
-TALOS   talos-shutdown.sh --ups   (UPS_DEADLINE 420s, daemon backstop +60s)
+TALOS   talos-shutdown.sh --ups   (UPS_DEADLINE 300s, daemon backstop +60s)
   │       talos_begin → talos_preflight_ok → talos_cordoned → talos_drained
   │                   → talos_mounts_clear
   ├─ OL stable 30s, BEFORE point of no return

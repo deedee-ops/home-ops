@@ -1011,7 +1011,7 @@ also deploys `scripts/talos-shutdown.sh`, which it invokes with `--ups`.
 | --- | --- | --- |
 | `ups_cascade_ride_through` | `60` | Seconds on battery before the cascade starts |
 | `ups_cascade_ol_stable` | `30` | Seconds of restored mains required to abort |
-| `ups_cascade_talos_deadline` | `420` | Hard cap on the Talos phase |
+| `ups_cascade_talos_deadline` | `300` | Hard cap on the Talos phase |
 | `ups_cascade_nodes_down_deadline` | `120` | Wait for nodes to stop answering on `:50000` |
 | `ups_cascade_nas_deadline` | `300` | Wait for the NAS to stop answering on `:22` |
 | `ups_cascade_abort_cooldown` | `900` | After an abort, re-triggers run straight through |
