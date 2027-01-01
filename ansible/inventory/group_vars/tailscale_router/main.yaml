@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+user_name: ajgon
+ansible_user: "{{ user_name }}"
+ansible_python_interpreter: /usr/bin/python3
+
+openbao_secrets_path: deedee/ansible/tailgate
+
+user_password: "{{ lookup('env', 'ANSIBLE_USER_PASSWORD') }}"
+ansible_become_password: "{{ user_password }}"
+
+user_authorized_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+  # yamllint disable-line rule:line-length
+  - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
+
+node_exporter_systemd_unit_include: "(tailscaled|tailscale-metrics)[.](service|timer)"
+
+# Second subnet router + exit node next to the NAS (docker/tailscale), the tailnet fails over between them.
+tailscale_auth_key: "{{ openbao_secrets.TAILSCALE_AUTH_KEY }}"
+tailscale_advertise_tags:
+  - tag:router
+# Keep in sync with local.tailscale_router_routes in opentofu/tailscale.tf.
+tailscale_advertise_routes:
+  - 192.168.42.0/24
+  - 192.168.2.0/24
+tailscale_advertise_exit_node: true
+# The tailnet DNS server is blocky, reached through this very router.
+tailscale_accept_dns: false
+tailscale_no_logs: true
+tailscale_metrics: true

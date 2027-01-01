@@ -1,6 +1,7 @@
 locals {
-  # Subnets advertised by the NAS (tag:router). Keep in sync with TS_ROUTES in
-  # docker/tailscale/compose.yaml.
+  # Subnets advertised by both routers (tag:router). Keep in sync with TS_ROUTES in
+  # docker/tailscale/compose.yaml and tailscale_advertise_routes in
+  # ansible/inventory/group_vars/tailscale_router/main.yaml.
   tailscale_router_routes = ["192.168.42.0/24", "192.168.2.0/24"]
 
   # envoy-external LoadBalancer IP. Keep in sync with LB_EXTERNAL_IP in
@@ -11,7 +12,7 @@ locals {
 }
 
 # Members (me) get everything. Tagged devices get only what they need:
-# - tag:router (NAS) - subnet router + exit node; initiates nothing but the emergency
+# - tag:router (NAS, tailgate) - subnet router + exit node; initiates nothing but the emergency
 #   ssh jump to mandark (ProxyJump from LAN hosts that aren't on the tailnet).
 # - tag:edge (mandark) - internet facing, so treat as hostile: it can reach
 #   envoy-external:443 and nothing else on the LAN or the tailnet.
@@ -86,6 +87,7 @@ resource "tailscale_acl" "policy" {
           "192.168.42.10:2049",  # NAS NFS
           "192.168.42.10:2375",  # NAS docker socket-proxy
           "192.168.2.10:443",    # NAS (Home VLAN)
+          "192.168.2.20:22",     # tailgate
           "192.168.42.36:7000",  # frps control
         ]
       },
@@ -123,13 +125,14 @@ resource "tailscale_tailnet_settings" "settings" {
   # need the extra networking_settings / logs:network OAuth scopes. Keep HTTPS
   # off anyway - `tailscale serve` certs would publish machine names in CT logs.
   posture_identity_collection_on = false
-  # Classic failover between subnet routers, not regional routing (the old
-  # regional_routing_on = false). One router (the NAS) today, so it changes nothing.
+  # Classic failover between the subnet routers (NAS, tailgate), not regional routing (the
+  # old regional_routing_on = false).
   route_selection = "active-passive-failover"
 }
 
 # All tailnet DNS goes to blocky (it forwards local zones to UniFi itself), reached through
-# the NAS subnet router - the NAS needs a /32 route for it like the other LB IPs.
+# a subnet router - the NAS needs a /32 route for it like the other LB IPs, tailgate goes
+# through the gateway anyway.
 resource "tailscale_dns_configuration" "dns" {
   magic_dns          = true
   override_local_dns = true
@@ -170,6 +173,25 @@ resource "tailscale_tailnet_key" "nas" {
 
 output "tailscale_nas_auth_key" {
   value     = tailscale_tailnet_key.nas.key
+  sensitive = true
+}
+
+# tailgate subnet router / exit node (VM on PVE): the signed key is TAILSCALE_AUTH_KEY in
+# OpenBao deedee/ansible/tailgate.
+resource "tailscale_tailnet_key" "tailgate" {
+  description         = "tailgate subnet router"
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:router"]
+  expiry              = 7 * 24 * 3600
+  recreate_if_invalid = "never"
+
+  depends_on = [tailscale_acl.policy]
+}
+
+output "tailscale_tailgate_auth_key" {
+  value     = tailscale_tailnet_key.tailgate.key
   sensitive = true
 }
 

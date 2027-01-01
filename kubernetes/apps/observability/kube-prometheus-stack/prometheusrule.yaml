@@ -537,3 +537,33 @@ spec:
             severity: warning
           annotations:
             summary: The upgrade status on {{ $labels.node }} has not been updated for 30 minutes.
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tailscale-rules
+spec:
+  groups:
+    - name: tailscale.rules
+      rules:
+        - alert: TailscaleRouterDown
+          expr: >-
+            (up{job="tailscale",node="nas"} or up{job="node-exporter",node="tailgate"})
+            unless on (node) (tailscaled_advertised_routes > 0)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Tailscale subnet router on {{ $labels.node }} is not routing."
+            description: >-
+              tailscaled is down or advertises no routes. While the other router works the tailnet uses that one, but
+              there is no spare left.
+        # only the active router is sure to report approved routes, a standby may show 0
+        - alert: TailscaleRoutersAllDown
+          expr: absent(tailscaled_approved_routes{node=~"nas|tailgate"} > 0)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: No Tailscale subnet router works, remote access and the public apps are down.

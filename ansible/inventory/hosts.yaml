@@ -28,6 +28,11 @@ nut:
       ups_cascade_pve_token: cascade-debian
       security_upgrades_enabled: true
 
+tailscale_router:
+  hosts:
+    tailgate:
+      ansible_host: tailgate.internal
+
 proxmox:
   children:
     proxmox_backup:
@@ -89,6 +94,11 @@ proxmox:
             # yamllint disable-line rule:line-length
             - url: https://releases.nixos.org/nixos/26.11/nixos-26.11.3145.278fc0985ac9/nixos-minimal-26.11.3145.278fc0985ac9-x86_64-linux.iso
               checksum: sha256:3d00283f656aa9617b4352c0d18f61ee23670832a3ef9c7a52534445517c47bb
+          pve_vm_images:
+            # yamllint disable-line rule:line-length
+            - url: https://cloud.debian.org/images/cloud/trixie/20261231-2709/debian-13-genericcloud-amd64-20261231-2709.qcow2
+              # yamllint disable-line rule:line-length
+              checksum: sha512:4ed4ca0324d7467c10414767eb175df9f72e8e848c3d5fcc708de1809980fadbda640d108b25124ec2b575391229f24392d95e6ee3c7f4039f7c42dbf70ab4cd
           pve_vm_list:
             # the agent's box (nixlab host claude), 192.168.3.20 by UniFi DHCP reservation on the MAC
             - vmid: 100
@@ -129,3 +139,26 @@ proxmox:
                 - bridge: lab
                   mac: "02:00:0a:00:00:02"
                   mtu: 1
+            # second Tailscale subnet router next to the NAS (group tailscale_router). Only VLAN 2: from inside
+            # VLAN 42 the BGP LoadBalancer IPs look on-link and don't answer
+            - vmid: 200
+              name: tailgate
+              pool: ephemeral
+              cores: 1
+              memory: 1024
+              disk: 8
+              image: debian-13-genericcloud-amd64-20261231-2709.qcow2
+              cloud_init:
+                user: ajgon
+                ssh_keys:
+                  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn"
+                  # yamllint disable-line rule:line-length
+                  - "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo="
+                ip: 192.168.2.20/24
+                gateway: 192.168.2.1
+                # the gateway, not blocky: the router has to work while the cluster is down
+                nameserver: 192.168.2.1
+                searchdomain: internal
+              networks:
+                - bridge: vmbr2
+                  mac: "02:00:c0:a8:02:14"

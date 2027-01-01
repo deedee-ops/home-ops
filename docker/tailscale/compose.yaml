@@ -1,6 +1,7 @@
 ---
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
-# Subnet router + on-demand exit node for the tailnet.
+# Subnet router + on-demand exit node for the tailnet, one of two: the other is the
+# tailgate VM (ansible group tailscale_router).
 # TS_AUTHKEY is the nas key from opentofu, pre-signed for Tailnet Lock on a
 # signing node (`tofu output -raw tailscale_nas_auth_key | xargs tailscale lock
 # sign`), see opentofu/tailscale.tf. Only used for the first login
@@ -18,6 +19,7 @@ services:
       TS_ROUTES: 192.168.42.0/24,192.168.2.0/24
       TS_EXTRA_ARGS: --advertise-tags=tag:router --advertise-exit-node
       TS_NO_LOGS_NO_SUPPORT: "true"
+      TS_ENABLE_METRICS: "true"
     image: localhost:5010/ghcr.io/tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     container_name: tailscale
     restart: unless-stopped

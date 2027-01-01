@@ -252,6 +252,9 @@ internet: section 5.
   offline (KeePassXC + offline copy).
 - NAS: `docker/tailscale` (host network) = subnet router `192.168.42.0/24`, `192.168.2.0/24` + exit node,
   `tag:router`. State `/mnt/fast/docker/tailscale` IS in borg -> restored NAS keeps its identity, no new key needed.
+- Second router: `tailgate` (PVE VM 200, 192.168.2.20, ansible group `tailscale_router`), same routes
+  and exit node, failover by Tailscale. Only VLAN 2, so it needs none of the host routes below. Rebuild: ansible
+  README, `tailscale`. Not needed for the bootstrap.
 - NAS host routes: `ip route replace 192.168.42.{20,30,31,35,53,69}/32 via 192.168.2.1` (2026-12-13; `.36` frps
   and `.37` gaming left out on purpose). Since 2026-12-15 a Post Init script from Forgejo `deedee/scripts`
   (`truenas/routes`, env `/mnt/fast/backups/secrets/truenas-routes.env`: LB IPs in `BGP_ROUTE_IPS`; PVE `.18` and

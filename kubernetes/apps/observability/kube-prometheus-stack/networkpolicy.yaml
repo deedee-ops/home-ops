@@ -47,6 +47,7 @@ specs:
           - matchName: nas-k8s.internal
         toPorts:
           - ports:
+              - port: "9002"
               - port: "9100"
               - port: "9101"
               - port: "9633"
@@ -54,6 +55,7 @@ specs:
           - matchName: nutpi.internal
           - matchName: pbs.internal
           - matchName: proxmox.internal
+          - matchName: tailgate.internal
         toPorts:
           - ports:
               - port: "9100"

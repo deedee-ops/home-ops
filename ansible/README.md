@@ -2,7 +2,8 @@
 
 Provisioning for plain (non-Talos) machines: the `vps` group (`mandark`), the `nut`
 group (`nutpi`), the `proxmox_backup` group (`pbs`, Proxmox Backup Server) and the `proxmox_ve`
-group (`proxmox`, Proxmox VE). The VPS gets the
+group (`proxmox`, Proxmox VE), and the `tailscale_router` group (`tailgate`, a VM on it: the
+second Tailscale subnet router next to the NAS). The VPS gets the
 unprivileged user, a swapfile, Tailscale, Docker and its compose stacks, and the
 RustDesk server keypair. The Pi owns the UPS over USB and orchestrates the ordered
 shutdown of the rest of the homelab; it gets the same unprivileged user and sshd
@@ -20,6 +21,7 @@ ansible-playbook site.yaml --limit vps -e vps_host=mandark --check --diff   # dr
 ansible-playbook site.yaml --limit nut
 ansible-playbook site.yaml --limit proxmox_backup
 ansible-playbook site.yaml --limit proxmox_ve
+ansible-playbook site.yaml --limit tailscale_router
 ```
 
 `vps_host` has no default and must be passed for the `vps` plays; `--limit nut`
@@ -89,6 +91,7 @@ host, port and TLS mode change in one place.
 | `deedee/ansible/nut` | `NUT_ADMIN_PASSWORD`, `NUT_PRIMARY_PASSWORD`, `NUT_SECONDARY_PASSWORD`, `UPS_CASCADE_NAS_PRIVATE_KEY` |
 | `deedee/ansible/pbs` | `PBS_OIDC_CLIENT_ID`, `PBS_OIDC_CLIENT_SECRET`, `PBS_S3_ACCESS_KEY`, `PBS_S3_SECRET_KEY`, `PBS_S3_BUCKET` |
 | `deedee/ansible/pve` | `PVE_OIDC_CLIENT_ID`, `PVE_OIDC_CLIENT_SECRET`, `PVE_PBS_ENCRYPTION_KEY` (key file JSON) |
+| `deedee/ansible/tailgate` | `TAILSCALE_AUTH_KEY` |
 | `deedee/external/email` (shared, `proxmox`) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`/`tls`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` |
 
 ```sh
@@ -155,7 +158,7 @@ root, which would make the sudo password decorative. Use `sudo docker`, or set
 ### security_upgrades
 
 Daily `unattended-upgrades` from the security suite only (the defaults also take Debian's point
-releases, Ubuntu's release pocket and ESM), on the `vps` group and on `nut` hosts with
+releases, Ubuntu's release pocket and ESM), on the `vps` and `tailscale_router` groups and on `nut` hosts with
 `security_upgrades_enabled: true`. Debian and Ubuntu only: Raspbian has no security suite. It
 never reboots: `security_upgrades_*` metrics report the last run and a pending reboot, unless
 `security_upgrades_metrics` is `false` (`mandark`, which nothing scrapes). A failed
@@ -163,7 +166,7 @@ never reboots: `security_upgrades_*` metrics report the last run and a pending r
 
 ### system_upgrade
 
-`vps` and `nut`. `apt-get update` and a full-upgrade on every run: every package from every configured
+`vps`, `nut` and `tailscale_router`. `apt-get update` and a full-upgrade on every run: every package from every configured
 repository, Docker Engine included, within the installed release (a new Ubuntu or Debian release
 is never installed). Tailscale stays at its pin.
 
@@ -176,6 +179,8 @@ later.
 - `ansible-playbook site.yaml --limit nut`: also `talosctl` and `kubectl`. When an alert or the audit
   asks for it, never during a power cut: the UPS is not watched while NUT upgrades or the Pi reboots.
   After the reboot the play runs the UPS cascade check and fails if any part of it does.
+- `ansible-playbook site.yaml --limit tailscale_router`: also Tailscale. When an alert asks for it, and
+  only while the NAS router is up: the tailnet fails over to it during the restart.
 
 ### proxmox_disks
 
@@ -575,6 +580,10 @@ VM's `pool` is its backup class (`persistent`, `ephemeral`, `throwaway`).
 
 - **ISOs**: `pve_vm_isos` entries (`url`, `checksum`) are downloaded into the `local` ISO
   directory and checked against the pinned checksum. Pin a release URL, never a `latest` one.
+- **Cloud images**: `pve_vm_images` entries work like ISOs, but go to `pve_vm_image_dir`. A new VM
+  with `image` gets a copy of it as `scsi0`, grown to `disk`, and a cloud-init drive with
+  `cloud_init`: `user`, `ssh_keys`, `ip` (CIDR), `gateway`, `nameserver`, optional `searchdomain`. It needs no
+  installer. Both only matter at creation: changing them later does nothing to an existing VM.
 - **New VM**: q35, OVMF without pre-enrolled Secure Boot keys, EFI vars and `scsi0`
   (discard, iothread, ssd) on `pve_vm_storage`, VirtIO NICs with fixed MACs. Ballooning is
   off unless `balloon` sets a minimum memory (MiB).
@@ -592,8 +601,10 @@ Drop `iso` from a VM once it's installed: the next run empties its CD drive.
 | --- | --- | --- |
 | `pve_vm_isos` | `[]` | `{url, checksum}` of installer images |
 | `pve_vm_iso_storage` / `pve_vm_iso_dir` | `local` / `/var/lib/vz/template/iso` | Where ISOs go |
+| `pve_vm_images` | `[]` | `{url, checksum}` of cloud images |
+| `pve_vm_image_dir` | `/var/lib/vz/import` | Where cloud images go |
 | `pve_vm_storage` | `local-lvm` | Storage of VM disks |
-| `pve_vm_list` | `[]` | `{vmid, name, pool, disk (GiB), networks: [{bridge, mac, mtu}], iso, description}` plus overrides of `pve_vm_defaults` |
+| `pve_vm_list` | `[]` | `{vmid, name, pool, disk (GiB), networks: [{bridge, mac, mtu}], iso, image, cloud_init, description}` plus overrides of `pve_vm_defaults` |
 | `pve_vm_defaults` | 2 cores, 2048 MiB, `host`, `l26`, onboot, agent, start | `cores`, `memory`, `balloon`, `cpu`, `ostype`, `onboot`, `agent`, `start` |
 
 ### pbs_s3
@@ -710,7 +721,7 @@ minted by opentofu, stored in OpenBao. Once logged in, the node identity lives i
 `/var/lib/tailscale` and the key is never used again; a spent key in OpenBao is harmless.
 
 The tailnet has Tailnet Lock on, so the key must be **signed before it goes into
-OpenBao** — an unsigned key joins the node locked out. On a signing device (liadtop, work):
+OpenBao** — an unsigned key joins the node locked out. On a signing device (liadtop, nas):
 
 ```sh
 tofu output -raw tailscale_mandark_auth_key | xargs tailscale lock sign \
@@ -730,8 +741,12 @@ is enough.
 | `tailscale_auth_key` | `""` | First login only; required while logged out |
 | `tailscale_advertise_tags` | `[]` | Must match the tags of the auth key |
 | `tailscale_accept_routes` | `false` | Install subnet routes (needed to reach the LAN) |
+| `tailscale_advertise_routes` | `[]` | Subnets to route for the tailnet; switches IP forwarding on |
+| `tailscale_advertise_exit_node` | `false` | Offer the node as an exit node; switches IP forwarding on |
 | `tailscale_accept_dns` | `true` | Use the tailnet DNS config |
 | `tailscale_auto_update` | `false` | Self-updates; off so `tailscale_version` holds |
+| `tailscale_no_logs` | `false` | No log upload to Tailscale |
+| `tailscale_metrics` | `false` | tailscaled's metrics in the node exporter's textfile directory, every minute |
 | `tailscale_relay_server_port` | `""` | UDP peer relay port; empty disables |
 | `tailscale_ssh_only` | `false` | Drop `tailscale_ssh_port` on every interface but `tailscale_ssh_interface` and `lo` |
 | `tailscale_ssh_port` | `22` | sshd port to restrict |
@@ -751,6 +766,25 @@ a peer relay on UDP 40000 and takes ssh only over the tailnet: day zero runs aga
 IP, every run after that from a tailnet device with `-e vps_host=mandark`. Break-glass is the
 DigitalOcean Recovery Console (password login); the web Droplet Console connects over public ssh
 and no longer works.
+
+`tailgate` (see `group_vars/tailscale_router/main.yaml`) is `tag:router` like the NAS and advertises the same
+routes and exit node; Tailscale fails over between the two. It sits only in VLAN 2 and reaches VLAN 42
+through the gateway: from inside VLAN 42 the BGP-only LoadBalancer IPs look on-link and don't answer.
+Its address and DNS server (the gateway, not blocky) are static, so it works while the cluster is down.
+First install, or a rebuild (then remove the old device and add `-replace=tailscale_tailnet_key.tailgate`):
+
+```sh
+tofu apply
+tofu output -raw tailscale_tailgate_auth_key | xargs tailscale lock sign \
+  | bao kv put deedee/ansible/tailgate TAILSCALE_AUTH_KEY=-
+ansible-playbook site.yaml --limit proxmox_ve        # creates the VM
+ansible-playbook site.yaml --limit tailscale_router
+```
+
+### cloud_guest
+
+For VMs made from a cloud image: installs the QEMU guest agent and removes the passwordless sudo
+cloud-init gave its user. Runs after `user`, which sets up sudo with a password. No variables.
 
 ### docker
 
