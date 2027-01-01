@@ -550,16 +550,16 @@ spec:
         - alert: TailscaleRouterDown
           expr: >-
             (up{job="tailscale",node="nas"} or up{job="node-exporter",node="tailgate"})
-            unless on (node) (tailscaled_advertised_routes > 0)
+            unless on (node)
+            (tailscaled_approved_routes > 0 and tailscaled_approved_routes >= tailscaled_advertised_routes)
           for: 15m
           labels:
             severity: warning
           annotations:
             summary: "The Tailscale subnet router on {{ $labels.node }} is not routing."
             description: >-
-              tailscaled is down or advertises no routes. While the other router works the tailnet uses that one, but
-              there is no spare left.
-        # only the active router is sure to report approved routes, a standby may show 0
+              tailscaled is down, or not all of its routes are approved. While the other router works the tailnet
+              uses that one, but there is no spare left.
         - alert: TailscaleRoutersAllDown
           expr: absent(tailscaled_approved_routes{node=~"nas|tailgate"} > 0)
           for: 5m
