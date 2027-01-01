@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-vars.json
+# BGP-only address of the DNS server this host stands in for while nobody announces it
+dns_fallback_address: 192.168.42.53
+# Resolver the queries are passed on to
+dns_fallback_resolver: 192.168.42.1
+# Interface the queries arrive and leave on
+dns_fallback_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"

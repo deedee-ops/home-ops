@@ -22,7 +22,7 @@ user_remove_packages:
 
 nut_mode: netserver
 
-node_exporter_systemd_unit_include: "(nut-.+|ups-cascade.*)[.](service|timer)"
+node_exporter_systemd_unit_include: "(nut-.+|ups-cascade.*|dns-fallback)[.](service|timer)"
 node_exporter_nut_ups: server-room-rack
 
 nut_admin_password: "{{ openbao_secrets.NUT_ADMIN_PASSWORD }}"

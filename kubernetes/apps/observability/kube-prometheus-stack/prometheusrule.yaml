@@ -95,6 +95,13 @@ spec:
             severity: critical
           annotations:
             summary: "{{ $labels.name }} is not active on nutpi."
+        - alert: NutPiDnsFallbackDown
+          expr: node_systemd_unit_state{node="nutpi",state="active",name="dns-fallback.service"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: nutpi would not answer DNS queries if the cluster went down.
         - alert: UpsCascadeCheckFailing
           expr: ups_cascade_check_success{node="nutpi"} == 0
           for: 90m

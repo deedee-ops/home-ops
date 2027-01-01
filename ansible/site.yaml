@@ -162,6 +162,7 @@
     - role: security_upgrades
       when: security_upgrades_enabled | default(false)
     - role: ups_cascade
+    - role: dns_fallback
 
 # facts need the working connection ssh_access sets up, hence a play of its own
 - name: Set up ssh access to Proxmox Backup Server

@@ -1,0 +1,8 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible.json#/$defs/tasks
+- name: Restart dns-fallback
+  ansible.builtin.systemd_service:
+    name: dns-fallback.service
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode

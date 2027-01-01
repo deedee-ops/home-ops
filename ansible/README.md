@@ -1043,6 +1043,30 @@ export VAULT_TOKEN='...'              # OpenBao: group secrets + the Talos crede
 ansible-playbook site.yaml --limit nut
 ```
 
+### dns_fallback
+
+Keeps DNS working while the cluster is down, e.g. after a UPS handoff. VLANs 2, 3 and 4 get
+only blocky (`192.168.42.53`) as DNS server, and the cluster announces that address over BGP.
+nutpi holds the same address on `lo` all the time:
+
+- **cluster up**: the gateway follows the BGP `/32`, nothing reaches nutpi;
+- **no blocky pod ready, or the nodes are gone**: the route is withdrawn (hold time 9 s), the
+  gateway treats the address as on-link in VLAN 42, ARPs for it, and nutpi answers.
+
+Port 53 is passed on to the gateway's own resolver by nftables (DNAT and masquerade, no
+daemon), so there is **no ad blocking** in that time; `BlockyReplicasCritical` fires. Everything
+else sent to the address is dropped, and nutpi forwards nothing but these queries.
+
+Hosts in VLAN 42 without a host route to blocky always get the unfiltered answer: for them the
+address is on-link. To switch the fallback off: `systemctl stop dns-fallback`. Used queries:
+`nft list table ip dns_fallback` (connections, not packets).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `dns_fallback_address` | `192.168.42.53` | The DNS server's BGP-only address |
+| `dns_fallback_resolver` | `192.168.42.1` | Where the queries go |
+| `dns_fallback_interface` | default route interface | Interface the queries use |
+
 ## Linting
 
 `ansible-lint` runs as a pre-commit hook whenever anything under `ansible/` changes,

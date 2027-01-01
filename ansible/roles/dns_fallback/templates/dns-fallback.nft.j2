@@ -1,0 +1,28 @@
+# {{ ansible_managed }}
+# Create, delete, create: replaces only this table, in one transaction.
+table ip dns_fallback
+delete table ip dns_fallback
+table ip dns_fallback {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		ip daddr {{ dns_fallback_address }} meta l4proto { tcp, udp } th dport 53 counter dnat to {{ dns_fallback_resolver }}
+	}
+
+	# the resolver has to answer through this host
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip daddr {{ dns_fallback_resolver }} ct status dnat masquerade
+	}
+
+	# forwarding is on for the queries only, this host is not a router
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct status dnat accept
+	}
+
+	# none of this host's own services on the borrowed address
+	chain input {
+		type filter hook input priority filter; policy accept;
+		ip daddr {{ dns_fallback_address }} drop
+	}
+}

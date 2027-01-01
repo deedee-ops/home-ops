@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/ansible-meta.json
+galaxy_info:
+  role_name: dns_fallback
+  author: ajgon
+  description: Answer on the LAN DNS server's BGP-only address while the cluster does not announce it
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - networking
+    - dns
+dependencies: []

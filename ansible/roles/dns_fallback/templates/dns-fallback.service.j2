@@ -1,0 +1,22 @@
+[Unit]
+# {{ ansible_managed }}
+Description=Pass DNS queries for {{ dns_fallback_address }} on to {{ dns_fallback_resolver }}
+Wants=sys-subsystem-net-devices-{{ dns_fallback_interface }}.device
+After=sys-subsystem-net-devices-{{ dns_fallback_interface }}.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The rules come first: once the address is up, it must not expose anything else.
+ExecStart=/usr/sbin/nft --file /etc/dns-fallback.nft
+# Queries leave on the interface they came in on, which would trigger ICMP redirects.
+ExecStart=/usr/sbin/sysctl --write net.ipv4.conf.all.send_redirects=0 net.ipv4.conf.{{ dns_fallback_interface }}.send_redirects=0
+ExecStart=/usr/sbin/sysctl --write net.ipv4.conf.{{ dns_fallback_interface }}.forwarding=1
+# On lo NetworkManager leaves it alone, and the kernel answers ARP for it on every interface.
+ExecStart=/usr/sbin/ip address replace {{ dns_fallback_address }}/32 dev lo
+ExecStop=-/usr/sbin/ip address del {{ dns_fallback_address }}/32 dev lo
+ExecStop=-/usr/sbin/sysctl --write net.ipv4.conf.{{ dns_fallback_interface }}.forwarding=0
+ExecStop=-/usr/sbin/nft delete table ip dns_fallback
+
+[Install]
+WantedBy=multi-user.target
