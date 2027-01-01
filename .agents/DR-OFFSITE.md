@@ -16,7 +16,7 @@ Already kept on several clouds and pendrives. Check that every entry below exist
 - [ ] Tailnet Lock disablement secrets
 - [ ] local admins: UniFi gateway, TrueNAS
 - [ ] GitHub, Cloudflare, Migadu, Tailscale, DigitalOcean: logins + 2FA recovery codes (tofu in scenario B)
-- [ ] Secure Boot keys (once liadtop uses Secure Boot)
+- [x] Secure Boot keys of liadtop (checked 2027-01-01)
 
 ## Disk / pendrive
 
@@ -39,7 +39,6 @@ git -C ~/workspace/nixlab fetch origin && git -C ~/workspace/nixlab bundle creat
 git bundle verify "$KIT/home-ops.bundle" && git bundle verify "$KIT/nixlab.bundle"
 ```
 
-- Copy the newest files from `/mnt/fast/backups/truenas` and `/mnt/fast/backups/unifi` (liadtop keeps a synced
-  copy, DR-PLAN T19).
+- Copy the newest files from `/mnt/fast/backups/truenas` and `/mnt/fast/backups/unifi`.
 - Copy the seed image archives from tank (DR-PLAN T1).
 - Replace an ISO when TrueNAS on the NAS gets a newer version than the one on the disk.

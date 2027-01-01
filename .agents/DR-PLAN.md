@@ -12,17 +12,15 @@ Work goes one task at a time, each started only after the user says so (D5 super
 
 | ID | prio | issue | scen | stage |
 | --- | --- | --- | --- | --- |
-| T13 | MUST | TrueNAS config restore onto new hardware untested (NIC names, pool GUIDs) | A+B | A2/B2 |
+| T13 | MUST | TrueNAS config restore onto new hardware untested (NIC names, pool GUIDs) | A+B | A1/B2 |
 | T20 | MUST | off-site kit (ISOs, config backups, bundles, seeds): list in `DR-OFFSITE.md`, nothing prepared | A+B | A0/B0 |
-| T19 | SHOULD | latest UniFi + TrueNAS config backups only on the NAS: copy them to liadtop | A | A1-A2 |
-| T14 | MUST | bootstrap toolchain on liadtop: devenv offline (A), cache.nixos.org until ncps is back (B) | A+B | A0/B0 |
 | T18 | MUST | git mirror on the NAS for Flux + Arcane (GitHub unreachable in A) | A | S5, S10 |
 | T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
 | T6 | MUST | PXE from the pxe bucket (branch `claude/netboot-talos`, accept test open); installer OK via factory cache | A | S7-S8 |
 | T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
 | T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
 | T23 | MUST | garage from scratch: layout, buckets, keys + grants are not in git; mirrors need re-upload | B | B2 |
-| T16 | SHOULD | UniFi console backup onto new/wiped gear: cross-model restore + offline setup untested | A+B | A1/B1 |
+| T16 | SHOULD | UniFi console backup onto new/wiped gear: cross-model restore + offline setup untested | A+B | A2/B1 |
 | T21 | MUST | new-hardware checklist per node / NAS / UniFi device (MACs, NIC names, disks) | B | B0-S7 |
 | T15 | SHOULD | no local time source: fresh offline cluster runs on RTC, Ceph clock skew | A | S7+ |
 | T7 | MUST | one-off cache warm right before a DR / rehearsal (method in T7) | A | before |
@@ -32,7 +30,7 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T17 | COULD | running cluster (not DR): source-controller restart during an outage loses all artifacts | - | - |
 
 Open questions: none (Q7-Q10 answered 2026-12-15). Done: T3, T8 (2026-12-14), T12, T22 (2026-12-15), T2 (2026-12-22,
-branch `claude/nas-zot-cache`). Unavoidable
+branch `claude/nas-zot-cache`), T14 (2027-01-01). Dropped: T19 (2027-01-01). Unavoidable
 internet: section 5.
 
 ## 0. Goal / scope
@@ -50,8 +48,8 @@ internet: section 5.
 
 | item | A | B |
 | --- | --- | --- |
-| TrueNAS config (`deedee/scripts` cron -> `/mnt/fast/backups/truenas`) | fast; liadtop copy (T19) | borg |
-| UniFi `.unifi` + `.unf` (`deedee/scripts` cron -> `/mnt/fast/backups/unifi`) | fast; liadtop copy (T19) | borg |
+| TrueNAS config (`deedee/scripts` cron -> `/mnt/fast/backups/truenas`) | fast | borg |
+| UniFi `.unifi` + `.unf` (`deedee/scripts` cron -> `/mnt/fast/backups/unifi`) | fast | borg |
 | `/mnt/fast/docker` (openbao, Arcane incl. secrets, tailscale state...) | fast | borg |
 | zot-registry images (`fast/registry`, in-house builds) | fast | lost; rebuilt by Forgejo CI after S11 |
 | zot-cache (`fast/cache/oci`), ncps | fast | lost; refill from upstream |
@@ -306,8 +304,9 @@ internet: section 5.
 ```text
 scenario A (no internet, pools survive)
 A0 liadtop: devenv toolchain offline [T14]; off-site kit at hand (ISOs) [T20]
-A1 UniFi: restore the gateway/switch config from liadtop's copy if wiped [T16, T19]
-A2 TrueNAS from ISO; import fast + tank; restore the config backup (liadtop copy) [T13]
+A1 TrueNAS from ISO; import fast + tank; restore the config backup from /mnt/fast/backups/truenas [T13]
+A2 UniFi if wiped: restore the gateway/switch config from /mnt/fast/backups/unifi; until then a factory-reset gateway is one
+   flat network, reach the NAS on a DHCP or static address [T16]
 A3 Docker on the apps pool; `just docker network` [T22]; docker load seeds from tank [T1] (unless the store survived, Q8)
 
 scenario B (fire, internet)
@@ -521,7 +520,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 ### T13 TrueNAS config backup (MUST, added 2026-12-14)
 
 - 2026-12-15 (Q6 answered): a user script already writes the TrueNAS config to `/mnt/fast/backups/truenas` (in
-  borg); liadtop gets a copy (T19). `ix-arcane` is gone (1.5). What is left:
+  borg); `ix-arcane` is gone (1.5). What is left:
   - since 2026-12-15 the backup scripts live in Forgejo `deedee/scripts` (`truenas/backup`, `unifi/backup`;
     clone at `/mnt/fast/scripts`, env files in `/mnt/fast/backups/secrets`, TrueNAS cron jobs run them as root).
     The `.tar` = config DB + secret seed + root SSH keys; restore: System -> Advanced Settings -> Manage
@@ -548,7 +547,11 @@ Format: ID | priority | deps | what | how | acceptance | risks.
   script in git (docker/ or ansible) so it can't be lost.
 - accept: a reinstalled NAS gets its config back from a backup without the internet.
 
-### T14 bootstrap toolchain offline (MUST, added 2026-12-14)
+### T14 bootstrap toolchain offline (MUST, added 2026-12-14; DONE 2027-01-01)
+
+- DONE: on liadtop `devenv shell` starts with networking off and talosctl, helmfile, flux, kubectl and just run
+  (user). Holds as long as the shell was entered online after the last `devenv.lock` change. B: the switch to
+  cache.nixos.org is in nixlab `modules/hosts/claude/RESTORE.md`, step 1.
 
 - gap: talosctl/helmfile/helm/flux/kubectl/just come from devenv (nix). The only substituter on the claude box is
   `nix.ajgon.casa` (ncps on the NAS), a pull-through of cache.nixos.org: offline only already-cached paths work
@@ -575,7 +578,7 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - what: confirm UniFi auto-backup exists and is stored off the gateway (local copy, not cloud-only); keep an
   inventory of static records needed before the cluster runs (unifi-audit baseline has them).
 - accept: replaced gateway restores DNS/BGP/DHCP without the internet.
-- 2026-12-15: a user script writes the UniFi backup to `/mnt/fast/backups/unifi` (in borg; liadtop copy T19).
+- 2026-12-15: a user script writes the UniFi backup to `/mnt/fast/backups/unifi` (in borg).
   Q9: it was the console backup only. Since 2026-12-15 `deedee/scripts` `unifi/backup` saves both: the UniFi OS
   console backup (`.unifi`, all apps + system) and the Network app backup (`.unf`, the portable one); it needs a
   local UniFi OS account (no UI.com SSO/MFA). Restore: Settings -> Control Plane -> Backups -> Restore. A fresh
@@ -606,11 +609,14 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - open: which server (plain `git http-backend` behind traefik, soft-serve, ...) -> design when started.
 - accept: with github.com blocked, Flux on leelee reconciles from the mirror and an Arcane sync pulls from it.
 
-### T19 copy of config backups on liadtop (SHOULD, added 2026-12-15)
+### T19 copy of config backups on liadtop (SHOULD, added 2026-12-15; DROPPED 2027-01-01)
+
+- DROPPED (user): glue for nothing. B restores both from borg (keys in KeePassXC); in A the pools survive, so a fresh TrueNAS
+  imports `fast` first and both backups are there. Restore order in A is therefore TrueNAS, then UniFi.
 
 - why: in A, a wiped gateway (one flat network, no VLANs) or a wiped TrueNAS must be restored before the NAS is
   reachable, so `/mnt/fast/backups/{unifi,truenas}` alone is too late.
-- what: nixlab systemd timer on liadtop, rsync of the latest UniFi + TrueNAS config backups from the NAS over ssh.
+- was: nixlab systemd timer on liadtop, rsync of the latest UniFi + TrueNAS config backups from the NAS over ssh.
   The off-site disk (T20) holds an older copy.
 - accept: liadtop holds backups no older than the timer interval; restore works from that copy in the drills.
 
@@ -673,9 +679,10 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 
 ## 4. Priority order
 
-T13 -> T23 -> T19 -> T20 -> T14 -> T18 -> T2 -> T1 -> T6 -> T4 -> T5 -> T16 -> T21 -> T15 -> T9 -> T10 -> T11;
+T13 -> T23 -> T20 -> T18 -> T2 -> T1 -> T6 -> T4 -> T5 -> T16 -> T21 -> T15 -> T9 -> T10 -> T11;
 T7 (one-off warm) right before the DR/rehearsal; T17 only if running-cluster outages matter.
-T3, T8 done 2026-12-14, T12, T22 2026-12-15. Small, both-scenario items first; the A-only cache work after.
+T3, T8 done 2026-12-14, T12, T22 2026-12-15, T14 2027-01-01; T19 dropped.
+Small, both-scenario items first; the A-only cache work after.
 
 ## 5. Unavoidable internet (document, do not solve unless asked)
 
