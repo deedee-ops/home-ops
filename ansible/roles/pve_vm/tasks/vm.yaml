@@ -58,13 +58,43 @@
                           '--bios', 'ovmf',
                           '--efidisk0', pve_vm_storage ~ ':1,efitype=4m,pre-enrolled-keys=0',
                           '--scsihw', 'virtio-scsi-single',
-                          '--scsi0', pve_vm_storage ~ ':' ~ pve_vm.disk ~ ',discard=on,iothread=1,ssd=1',
+                          '--scsi0', pve_vm_storage ~ ':' ~ pve_vm_disk_source ~ ',discard=on,iothread=1,ssd=1',
                           '--boot', 'order=scsi0;ide2'] -%}
+          {%- if pve_vm.image is defined -%}
+          {%-   set ci = pve_vm.cloud_init -%}
+          {#-   the cloud kernel has no driver for the IDE drive cloud-init usually sits on -#}
+          {%-   set _ = args.extend(['--scsi1', pve_vm_storage ~ ':cloudinit',
+                                     '--serial0', 'socket',
+                                     '--ciuser', ci.user,
+                                     '--sshkeys', ci.ssh_keys | join('\n') | urlencode | replace('/', '%2F'),
+                                     '--ipconfig0', 'ip=' ~ ci.ip ~ ',gw=' ~ ci.gateway,
+                                     '--nameserver', ci.nameserver]) -%}
+          {%-   if ci.searchdomain is defined -%}
+          {%-     set _ = args.extend(['--searchdomain', ci.searchdomain]) -%}
+          {%-   endif -%}
+          {%- endif -%}
           {%- for key, value in pve_vm_wanted.items() -%}
           {%-   set _ = args.extend(['--' ~ key, value ~ (',media=cdrom' if key == 'ide2' else '')]) -%}
           {%- endfor -%}
           {{ args }}
       changed_when: true
+      vars:
+        pve_vm_disk_source: >-
+          {{ ('0,import-from=' ~ pve_vm_image_dir ~ '/' ~ pve_vm.image) if pve_vm.image is defined else pve_vm.disk }}
+
+    # an imported disk has the size of its image
+    - name: Grow the imported disk of {{ pve_vm.name }}
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - set
+          - "{{ pve_vm_path }}/resize"
+          - --disk
+          - scsi0
+          - --size
+          - "{{ pve_vm.disk }}G"
+      changed_when: true
+      when: pve_vm.image is defined
 
     - name: Start the new VM {{ pve_vm.name }}
       ansible.builtin.command:

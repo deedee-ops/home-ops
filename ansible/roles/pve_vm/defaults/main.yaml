@@ -5,10 +5,15 @@ pve_vm_isos: []
 # Directory of the storage that holds ISOs (`local` keeps them in template/iso)
 pve_vm_iso_storage: local
 pve_vm_iso_dir: /var/lib/vz/template/iso
+# Cloud images VMs are created from: {url, checksum} like pve_vm_isos
+pve_vm_images: []
+pve_vm_image_dir: /var/lib/vz/import
 # Storage of the VM disks (system disk and EFI vars)
 pve_vm_storage: local-lvm
 # One entry per VM: vmid, name, pool, disk (GiB), networks ({bridge, mac}, optional mtu, 1 = the bridge's), optional
-# iso (file name of an entry of pve_vm_isos) and description, plus any key of pve_vm_defaults to override it
+# iso (file name of an entry of pve_vm_isos) and description, plus any key of pve_vm_defaults to override it.
+# Instead of an installer, image (file name of an entry of pve_vm_images) with cloud_init ({user, ssh_keys, ip,
+# gateway, nameserver, searchdomain}); both are used only when the VM is created
 pve_vm_list: []
 pve_vm_defaults:
   cores: 2
