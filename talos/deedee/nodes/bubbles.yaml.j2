@@ -20,5 +20,48 @@ bondMode: active-backup
 mtu: 9000
 addresses:
   - address: 192.168.41.22/24
+# onboard port (I225-V, the only one that can PXE boot) = node network, second port (I226-V) = Ceph
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: cluster
+selector:
+  match: glob("48:21:0b:76:*", mac(link.permanent_addr))
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: multus
+selector:
+  match: glob("48:21:0b:51:*", mac(link.permanent_addr))
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: BondConfig
+name: bond1
+addresses:
+  - address: 192.168.42.22/24
+routes:
+  - gateway: 192.168.42.1
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: DHCPv4Config
+name: bond1
+$patch: delete
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 192.168.42.1
+---
+# yaml-language-server: $schema=https://schemas.ajgon.casa/other/talos.config.json
+apiVersion: v1alpha1
+kind: EthernetConfig
+name: eth0
+rings:
+  rx: 4096
 
 # vim:ft=yaml
