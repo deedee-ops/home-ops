@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: ghcr.io/fredrikburmester/streamystats-nextjs
-              tag: v2.23.1@sha256:224d2257e495d331a9a064ccd669745f0b0e6542f5436960b25366e87f4cd6fe
+              tag: v2.24.1@sha256:d91ad111d7bdd75240fabf2e271db804a5be9f0aafdb7187b524328a24963670
             command:
               - "/bin/sh"
               - "-c"
@@ -91,7 +91,7 @@ spec:
           job:
             image:
               repository: ghcr.io/fredrikburmester/streamystats-job-server
-              tag: v2.23.1@sha256:4e7546da8b3f9a55858f7ff06d9ac5ec2e2a72e1156150ad11a73d4c695c0235
+              tag: v2.24.1@sha256:e127fd795325a44d4eec8818fde7e5db288f6be4c5bdcbe5838f8aafa2bc664c
             command:
               - "/bin/sh"
               - "-c"
