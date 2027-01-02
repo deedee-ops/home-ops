@@ -70,6 +70,7 @@ in
   };
 
   packages = lib.optionals isDevShell [
+    pkgs.awscli2
     pkgs.fluxcd
     pkgs.helmfile
     pkgs.jq
@@ -82,6 +83,7 @@ in
     pkgs.minijinja
     pkgs.openbao
     pkgs.openssl
+    pkgs.rclone
     talosctl
     pkgs.yamlfmt
     pkgs.yq-go
