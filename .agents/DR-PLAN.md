@@ -18,7 +18,7 @@ Work goes one task at a time, each started only after the user says so (D5 super
 | T1 | SHOULD | seed image archives (zot, alpine, Arcane, openbao): fallback, the Docker store is on fast (Q8) | A | A3 |
 | T4 | MUST | Flux/helmfile charts and the flux-operator artifact pull straight from ghcr.io etc. | A | S9-S11 |
 | T5 | MUST | Flux syncs from GitHub; switchable git URL, pointed at T18's mirror in A | A | S10 |
-| T23 | MUST | garage from scratch: layout, buckets, keys + grants are not in git; mirrors need re-upload | B | B2 |
+| T23 | MUST | garage from scratch: script done (`just docker garage-setup`), drill + re-upload of the mirrors open | B | B2 |
 | T16 | SHOULD | UniFi console backup onto new/wiped gear: cross-model restore + offline setup untested | A+B | A2/B1 |
 | T21 | MUST | new-hardware checklist per node / NAS / UniFi device (MACs, NIC names, disks) | B | B0-S7 |
 | T15 | SHOULD | no local time source: fresh offline cluster runs on RTC, Ceph clock skew | A | S7+ |
@@ -655,24 +655,32 @@ Format: ID | priority | deps | what | how | acceptance | risks.
 - what: put the creation in git (e.g. `just docker network`, idempotent).
 - accept: on a clean Docker host the recipe creates `internal` with the same subnets/gateway/IPv6 settings.
 
-### T23 garage from scratch (MUST for B, added 2026-12-15)
+### T23 garage from scratch (MUST for B, added 2026-12-15; script 2027-01-02, not yet used in a drill)
 
 - facts: garage keeps meta AND data in `DATA_S3_DIR` (`docker/garage/config/garage.toml`, `replication_factor =
-  1`), which is not in borg. In B garage starts empty. `/mnt/fast/backups/s3` (in borg) holds mirrors of
-  `backup-homelab-archive` (kopiur archive repo) and `states` (tofu state), written by Forgejo `deedee/scripts`
-  `s3/backup` (TrueNAS cron, since 2026-12-15; replaced the s3sync binary). Restore = upload the dir back, e.g.
-  `aws --endpoint-url https://s3.ajgon.casa s3 sync /mnt/fast/backups/s3/states s3://states/` (from liadtop:
-  TrueNAS has no aws CLI).
-- gap: nothing in git creates the garage layout, the buckets or the access keys and their per-bucket grants. Apps
-  read their S3 credentials from OpenBao (restored from borg), so keys must come back with the SAME id + secret
-  (`garage key import`), or every consumer needs new secrets.
-- what: inventory of buckets, keys and grants into git (a script or a README in `docker/garage`, read-only
-  `garage bucket list` / `garage key list` / `garage bucket info` on the NAS by the user), plus the B order:
-  layout -> buckets -> keys import -> grants -> upload the two mirrors -> the rest starts empty (`databases`
-  barman bucket, NAS-only kopiur repos, caches; D14).
-- A: not needed, garage survives on fast.
-- accept: on an empty local garage, the recipe recreates buckets/keys/grants and kopiur lists the snapshots of the
-  re-uploaded archive repo.
+  1`), which is not in borg. In B garage starts empty. A: not needed, garage survives on fast.
+- `scripts/garage/garage.json` = layout, buckets, website/CORS, grants. Keys (id + secret) = OpenBao
+  `deedee/garage-keys`, written by `just docker garage-setup save` (run it after EVERY key change, or the restored key
+  won't match its consumers). Keep `garage.json` in step by hand; `just docker garage-setup apply` (dry run) on the
+  live garage shows drift.
+- B order: OpenBao + traefik up -> garage up -> `just docker garage-setup apply --apply` -> upload the two mirrors from
+  `/mnt/fast/backups/s3` (key `admin`) -> fill `pxe` by hand BEFORE the nodes boot (`scripts/netboot/talos.sh` from
+  liadtop with the `pxe` key, needs talos-factory): Forgejo CI, which normally does it, is in the cluster.
+- don't run `s3/backup` (TrueNAS cron) before the uploads are complete and checked: it deletes local files that are
+  missing in the bucket (its guard only catches an empty bucket). In B it can't run until `/mnt/fast/scripts` is cloned.
+
+| bucket | content | in borg | after a fire |
+| --- | --- | --- | --- |
+| `backup-homelab` | hourly kopiur backups of everything, incl. immich (fast local recovery) | no | empty |
+| `backup-homelab-archive` | kopiur backups of what can't be rebuilt | yes | upload |
+| `databases` | CNPG barman WAL + base backups | no | empty, DBs from pg_dump (D14) |
+| `proxmox` | PBS datastores `persistent` (in borg, nothing in it now) + `ephemeral` (NAS only) | partly | empty |
+| `pxe` | netboot assets | no | rebuilt (talos by hand, rest by CI) |
+| `states` | tofu state | yes | upload |
+| `wikijs` | wiki assets, reproducible (user 2027-01-02) | no | empty |
+
+- tested 2027-01-02 with local garage v2.6.0 + OpenBao containers: save -> wiped garage -> apply gives identical ids,
+  secrets, grants, website and CORS settings. Open: kopiur lists the snapshots of the re-uploaded archive (drill).
 
 ### T11 runbook (MUST, last)
 

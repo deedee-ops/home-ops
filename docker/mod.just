@@ -26,3 +26,8 @@ network:
 [positional-arguments]
 arcane-syncs *args:
     "{{ source_directory() }}/arcane/apply-syncs.sh" "$@"
+
+[doc('Garage buckets, keys and grants: `save` keys to OpenBao, `apply [--apply]` recreates them on an empty garage (DR)')]
+[positional-arguments]
+garage-setup *args:
+    "{{ source_directory() }}/../scripts/garage/garage-setup.sh" "$@"

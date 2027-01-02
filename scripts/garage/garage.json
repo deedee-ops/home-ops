@@ -1,0 +1,57 @@
+{
+  "layout": { "zone": "nas", "capacity": 500000000000 },
+  "buckets": [
+    { "name": "backup-homelab" },
+    { "name": "backup-homelab-archive" },
+    { "name": "databases" },
+    { "name": "proxmox" },
+    {
+      "name": "pxe",
+      "websiteAccess": { "enabled": true, "indexDocument": "index.html" }
+    },
+    { "name": "states" },
+    {
+      "name": "wikijs",
+      "corsRules": [
+        {
+          "AllowedHeader": ["*"],
+          "AllowedMethod": ["GET", "HEAD"],
+          "AllowedOrigin": ["https://wiki.ajgon.casa"],
+          "ExposeHeader": [],
+          "MaxAgeSeconds": 3600
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "admin": {
+      "backup-homelab": "owner,read,write",
+      "backup-homelab-archive": "owner,read,write",
+      "databases": "owner,read,write",
+      "proxmox": "owner,read,write",
+      "states": "owner,read,write",
+      "wikijs": "owner,read,write"
+    },
+    "admin-ro": {
+      "backup-homelab": "read",
+      "backup-homelab-archive": "read",
+      "databases": "read",
+      "proxmox": "read",
+      "states": "read",
+      "wikijs": "read"
+    },
+    "backup-homelab": { "backup-homelab": "read,write" },
+    "backups": {
+      "backup-homelab": "read",
+      "backup-homelab-archive": "read",
+      "proxmox": "read",
+      "states": "read"
+    },
+    "databases": { "databases": "read,write" },
+    "kopiur-archive": { "backup-homelab-archive": "owner,read,write" },
+    "proxmox": { "proxmox": "read,write" },
+    "pxe": { "pxe": "read,write" },
+    "states": { "states": "read,write" },
+    "wikijs": { "wikijs": "read,write" }
+  }
+}
