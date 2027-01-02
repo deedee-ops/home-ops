@@ -20,7 +20,7 @@ spec:
           app:
             image:
               repository: ghcr.io/linuxserver/pyload-ng
-              tag: 0.5.0b3.dev102-ls270@sha256:c8b5e908760d0b596049cfa426fd3e161e6b8a4248d9bc6b7bb6109cda06f896
+              tag: 0.5.0b3.dev102-ls271@sha256:24f50cb42f448c0e8c18bc531b1c6d28a850634026d5e3825b28a88970c23619
             command:
               - sh
               - -c
