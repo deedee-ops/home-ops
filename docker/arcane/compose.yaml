@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://schemas.ajgon.casa/other/docker-compose.json
 services:
   arcane:
-    image: ghcr.io/getarcaneapp/manager:v3.5.0@sha256:9774ca6c132ef1fbf327dac68ff9801605017a4fd20e7a8ae0e24dd047d43e63
+    image: ghcr.io/getarcaneapp/manager:v3.6.0@sha256:a9cdf8fcfd4b3f364a77bf73b2b1fdfaa244da25154a3d6df53c238f4917eb98
     container_name: arcane
     # the openbao image's user: pre-deploy hooks run as it and write .env into the project dirs
     user: 100:1000
